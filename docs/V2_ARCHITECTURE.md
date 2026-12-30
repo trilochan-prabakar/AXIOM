@@ -4,14 +4,14 @@ V2 extends the independently usable V1 application with stronger claim/evidence 
 
 ## V2 components
 
-- Atomic claim decomposition (claims.py): deterministic clause decomposition into testable units. The extractor is rule-based and transparent; it is not represented as an LLM semantic parser.
+- Atomic claim decomposition (claims.py): deterministic clause decomposition by default, or optional provider-backed semantic decomposition using ANSWERPATCH_CLAIM_EXTRACTION_MODE=semantic. The mode is explicit; the deterministic extractor is not represented as an LLM semantic parser.
 - Claim identity and lineage: logical claims have immutable text versions. Lineage candidates record SAME_CLAIM, SAME_FACT_REPHRASED, SPLIT_FROM, MERGED_FROM, and REPLACES_OR_RETIRED. Similarity is a candidate generator; low-confidence links require review.
 - Evidence groups: ALTERNATIVE means OR (one independently sufficient member); JOINT means AND (all required supporting members must validate). Members carry SUPPORTS, CONTRADICTS or CONTEXTUALIZES roles.
 - NLI adapter (nli.py): optional Hugging Face zero-shot NLI pipeline. Configure ANSWERPATCH_NLI_MODEL and install pip install -e ".[nli]". The model is not downloaded automatically. If no model is configured, the system explicitly labels its output as a lexical-overlap baseline, never as NLI.
 - Confidence calibration: temperature scaling can be configured and loaded from a calibration JSON file; ECE is available for evaluation. A temperature must be fitted on a held-out labelled calibration set before claiming calibrated probabilities.
 - Alternative evidence retrieval: when dependencies become stale, current-version chunks are retrieved and registered as a new alternative evidence group. Superseded evidence is excluded from current validation unless its exact content hash survives in the latest source version.
 - Selective revalidation: only claims whose evidence chunk hashes disappeared from current versions are rechecked. Claims with unchanged evidence are retained without a validation pass; claims without recorded evidence are explicitly unresolved, not counted as preserved.
-- Repair proposals: current source sentences can be ranked as candidates using NLI when configured. Suggestions never auto-commit. Existing V1 human approval and exact-source validation remain the commit gate.
+- Repair proposals and commits: current source sentences can be ranked as candidates using NLI when configured. A human explicitly approves a candidate; the commit path rechecks current source version, validation support and the V1 exact-source gate before creating a new answer version.
 - Tamper-evident audit: V2 events form a global SHA-256 hash chain with sequence numbers, previous hashes and immutable database triggers. This detects row edits; it is not protection against an administrator replacing the entire database and recomputing the chain.
 
 ## Evidence decision semantics
