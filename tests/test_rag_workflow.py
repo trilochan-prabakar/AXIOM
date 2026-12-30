@@ -19,3 +19,11 @@ def test_question_without_matching_evidence_abstains(tmp_path):
     result = app.answer_question("Explain quantum entanglement", "handbook")
     assert result["status"] == "NO_RELEVANT_EVIDENCE"
     assert result["answer"] is None
+
+def test_answer_history_retains_original_version(tmp_path):
+    app = AnswerPatch(tmp_path / "answer-history.db")
+    app.add_source("handbook", "Support is open Monday to Friday.")
+    result = app.answer_question("When is support available?", "handbook")
+    history = app.answer_versions(result["answer_id"])
+    assert len(history) == 1
+    assert history[0]["answer_text"] == result["answer"]
