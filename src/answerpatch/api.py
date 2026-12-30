@@ -18,6 +18,7 @@ from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
+from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
 from .audit import append_v3_audit_event, create_v3_audit_checkpoint, verify_v3_audit_chain, verify_v3_audit_checkpoints
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
@@ -897,7 +898,20 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
     ranked = _rank_workspace_chunks(db, workspace_id, request.question, request.limit)
     if not ranked:
         return {"status": "NO_RELEVANT_EVIDENCE", "answer_id": None, "answer": None, "evidence": []}
-    answer_text = " ".join(item[1].content for item in ranked)
+    evidence_items = [
+        {"chunk_id": chunk.id, "source_name": source_name, "source_version": version_number,
+         "content": chunk.content, "score": score}
+        for score, chunk, source_name, version_number in ranked
+    ]
+    generation_mode = "extractive"
+    if llm_configured():
+        try:
+            answer_text = generate_grounded_answer(request.question, evidence_items)
+            generation_mode = "llm"
+        except GenerationError as exc:
+            raise HTTPException(502, "Configured answer provider failed; no answer was persisted") from exc
+    else:
+        answer_text = " ".join(item[1].content for item in ranked)
     answer = Answer(workspace_id=workspace_id, question=request.question)
     db.add(answer)
     db.flush()
@@ -905,44 +919,67 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
     db.add(answer_version)
     db.flush()
     ordinal = 0
-    seen_claims: set[str] = set()
-    for _, chunk, source_name, version_number in ranked:
-        atomic_claims = extract_atomic_claims(chunk.content)
-        claim_texts = [item.text for item in atomic_claims] or [chunk.content]
-        for claim_text in claim_texts:
-            claim_key = " ".join(claim_text.lower().split())
-            if claim_key in seen_claims:
-                continue
-            seen_claims.add(claim_key)
-            claim = Claim()
-            db.add(claim)
-            db.flush()
-            occurrence = ClaimOccurrence(
-                claim_id=claim.id,
-                answer_version_id=answer_version.id,
-                claim_text=claim_text,
-                ordinal=ordinal,
-                status="SUPPORTED",
-            )
-            db.add(occurrence)
-            db.flush()
+    validation_summary = []
+    if generation_mode == "extractive":
+        claim_records = []
+        seen_claims: set[str] = set()
+        for _, chunk, source_name, version_number in ranked:
+            atomic_claims = extract_atomic_claims(chunk.content)
+            claim_texts = [item.text for item in atomic_claims] or [chunk.content]
+            for claim_text in claim_texts:
+                claim_key = " ".join(claim_text.lower().split())
+                if claim_key in seen_claims:
+                    continue
+                seen_claims.add(claim_key)
+                claim_records.append((claim_text, "SUPPORTED", [chunk]))
+    else:
+        import re
+        atomic_claims = extract_atomic_claims(answer_text)
+        claim_records = []
+        for item in atomic_claims:
+            claim_text = item.text
+            refs = [int(value) for value in re.findall(r"\[E(\d+)\]", claim_text)]
+            cited = [ranked[index - 1][1] for index in refs if 1 <= index <= len(ranked)]
+            clean_claim = re.sub(r"\s*\[E\d+\]", "", claim_text).strip()
+            normalized_claim = " ".join(re.findall(r"[a-z0-9]+", clean_claim.lower()))
+            supported = bool(cited) and any(
+                normalized_claim and normalized_claim in " ".join(re.findall(r"[a-z0-9]+", chunk.content.lower()))
+                for chunk in cited
+            ) and len(cited) == len(refs)
+            claim_records.append((claim_text, "SUPPORTED" if supported else "UNRESOLVED", cited))
+    for claim_text, claim_status, supporting_chunks in claim_records:
+        claim = Claim()
+        db.add(claim)
+        db.flush()
+        occurrence = ClaimOccurrence(
+            claim_id=claim.id,
+            answer_version_id=answer_version.id,
+            claim_text=claim_text,
+            ordinal=ordinal,
+            status=claim_status,
+        )
+        db.add(occurrence)
+        db.flush()
+        for chunk in supporting_chunks:
             db.add(EvidenceSnapshot(
                 occurrence_id=occurrence.id,
                 evidence_chunk_id=chunk.id,
                 captured_text=chunk.content,
                 captured_hash=chunk.content_hash,
             ))
-            ordinal += 1
+        validation_summary.append({"ordinal": ordinal, "status": claim_status})
+        ordinal += 1
     answer.current_version_id = answer_version.id
     db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
     append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="ANSWER_CREATED", entity_type="answer", entity_id=answer.id,
         payload={"answer_version_id": answer_version.id, "claim_count": ordinal,
+                 "generation_mode": generation_mode, "claim_validation": validation_summary,
                  "evidence_chunk_ids": [item[1].id for item in ranked]},
     )
     db.flush()
-    return {"status": "ANSWERED_EXTRACTIVELY", "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "evidence": [{"chunk_id": chunk.id, "source": source, "source_version": version, "content": chunk.content, "score": score} for score, chunk, source, version in ranked]}
+    return {"status": "ANSWERED", "generation_mode": generation_mode, "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "claims": validation_summary, "evidence": evidence_items}
 
 
 @app.get("/v3/workspaces/{workspace_id}/answers")
