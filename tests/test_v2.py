@@ -158,3 +158,29 @@ def test_temperature_is_fitted_against_held_out_labels():
     assert result["samples"] == 3
     assert result["temperature"] > 0
     assert result["method"] == "grid_search_temperature_scaling"
+
+def test_claim_identity_and_lineage_survive_answer_repair(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open Monday to Friday.")
+    answer_id = base.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        original_claim_id = db.execute(
+            "SELECT cv.v2_claim_id FROM v2_claim_occurrences co "
+            "JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id "
+            "WHERE co.answer_version_id=(SELECT current_version_id FROM answers WHERE id=?)",
+            (answer_id,),
+        ).fetchone()[0]
+    base.revise_source("policy", "Support is open Tuesday to Friday.")
+    base.maintain(answer_id)
+    base.approve_repair(answer_id, 0, "Support is open Tuesday to Friday.", "policy")
+    lineage = v2.register_answer_claims(answer_id)
+    assert lineage["lineage"][0]["relation"] == "SAME_FACT_REPHRASED"
+    with sqlite3.connect(base.db_path) as db:
+        current_claim_id = db.execute(
+            "SELECT cv.v2_claim_id FROM v2_claim_occurrences co "
+            "JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id "
+            "WHERE co.answer_version_id=(SELECT current_version_id FROM answers WHERE id=?)",
+            (answer_id,),
+        ).fetchone()[0]
+    assert current_claim_id == original_claim_id
