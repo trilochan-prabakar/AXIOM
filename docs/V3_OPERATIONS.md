@@ -5,14 +5,14 @@
 The PostgreSQL volume is persistent, but persistence is not a backup. Create regular logical backups and store them outside the host and outside the Docker volume:
 
 ```bash
-docker compose exec -T db pg_dump -U answerpatch -d answerpatch -Fc > answerpatch-$(date -u +%Y%m%dT%H%M%SZ).dump
+scripts/backup_postgres.sh answerpatch-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
 Encrypt the backup at rest and restrict access. Retain multiple recovery points. Do not place database dumps in the public repository.
 
 ## Restore drill
 
-A restore must be tested on a separate database or isolated deployment before it is relied on:
+A restore must be tested on a separate database or isolated deployment before it is relied on. The guarded helper stops API and worker processes and requires explicit confirmation: `CONFIRM_RESTORE=YES scripts/restore_postgres.sh answerpatch.dump`.
 
 ```bash
 createdb -h localhost -U answerpatch answerpatch_restore
