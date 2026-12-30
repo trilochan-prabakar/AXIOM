@@ -51,3 +51,23 @@ def test_historical_source_and_answer_records_are_database_immutable(tmp_path):
             db.execute("UPDATE document_versions SET content='tampered' WHERE id=?", (version_id,))
         with pytest.raises(sqlite3.IntegrityError, match="immutable"):
             db.execute("UPDATE answer_versions SET answer_text='tampered' WHERE answer_id=?", (answer_id,))
+
+def test_maintenance_is_idempotent_for_same_source_state(tmp_path):
+    app = AnswerPatch(tmp_path / "idempotent.db")
+    app.add_source("policy", "Support is open Monday to Friday.")
+    answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
+    app.revise_source("policy", "Support is open Monday to Saturday.")
+    first = app.maintain(answer_id)
+    second = app.maintain(answer_id)
+    assert first["event_recorded"] is True
+    assert second["event_recorded"] is False
+    assert len([e for e in app.events(answer_id) if e["event_type"] == "REVALIDATION_COMPLETED"]) == 1
+
+
+def test_source_history_is_reconstructable(tmp_path):
+    app = AnswerPatch(tmp_path / "history.db")
+    app.add_source("policy", "Version one.")
+    app.revise_source("policy", "Version two.")
+    history = app.source_versions("policy")
+    assert [item["version_number"] for item in history] == [1, 2]
+    assert history[0]["content"] == "Version one."
