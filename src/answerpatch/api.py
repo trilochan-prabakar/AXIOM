@@ -1,4 +1,4 @@
-"""HTTP API for the AnswerPatch V1 application."""
+"""HTTP API for the AnswerPatch V2 application."""
 from __future__ import annotations
 import os
 from pathlib import Path
