@@ -37,7 +37,7 @@ The default thresholds are conservative configuration defaults, not empirically 
 - POST /v2/answers/{id}/evidence-groups
 - POST /v2/answers/{id}/claims/{ordinal}/validate
 - POST /v2/answers/{id}/revalidate
-- GET /v2/answers/{id}/claims/{ordinal}/repair-proposals
+- POST /v2/answers/{id}/claims/{ordinal}/repair-proposals
 - GET /v2/audit/verify
 - GET /v2/audit/events
 
