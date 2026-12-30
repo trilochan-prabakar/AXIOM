@@ -24,7 +24,7 @@ Store both values in your deployment secret manager. Restrict file permissions i
 chmod 600 .env
 ```
 
-Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, and the OpenAI-compatible provider variables. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access.
+Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, `ANSWERPATCH_ALLOWED_HOSTS`, `ANSWERPATCH_CORS_ORIGINS`, `ANSWERPATCH_AUTH_RATE_LIMIT`, `ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS`, and the OpenAI-compatible provider variables. Authentication/bootstrap endpoints are rate-limited per source IP in the API process. This in-process limiter is suitable for the single API process in the supplied Compose profile; deployments with multiple API replicas must enforce a shared rate limit at their gateway/reverse proxy. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access.
 
 ## Start the stack
 
