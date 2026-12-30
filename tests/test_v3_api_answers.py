@@ -52,6 +52,7 @@ def test_v3_answer_generation_and_revalidation_job_lifecycle(tmp_path, monkeypat
         detail = client.get(f"/v3/workspaces/{workspace_id}/answers/{answer_id}", headers=headers)
         assert detail.status_code == 200
         assert detail.json()["version"] == 1
+        assert len(detail.json()["claims"]) == 2
 
         revised = client.post(
             f"/v3/workspaces/{workspace_id}/documents",
@@ -73,9 +74,17 @@ def test_v3_answer_generation_and_revalidation_job_lifecycle(tmp_path, monkeypat
         )
         assert duplicate.status_code == 202
         assert duplicate.json()["job_id"] == job_id
+        from answerpatch.worker import process_one
+        with factory() as db:
+            outcome = process_one(db)
+            db.commit()
+        assert outcome["status"] == "completed"
         status = client.get(f"/v3/workspaces/{workspace_id}/jobs/{job_id}", headers=headers)
         assert status.status_code == 200
-        assert status.json()["status"] == "queued"
+        assert status.json()["status"] == "completed"
+        after = client.get(f"/v3/workspaces/{workspace_id}/answers/{answer_id}", headers=headers)
+        assert after.json()["version"] == 2
+        assert [claim["status"] for claim in after.json()["claims"]] == ["UNRESOLVED", "SUPPORTED"]
     finally:
         api.app.dependency_overrides.pop(api.get_v3_session, None)
         engine.dispose()
