@@ -71,3 +71,20 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
     finally:
         api.app.dependency_overrides.pop(api.get_v3_session, None)
         engine.dispose()
+
+from pypdf import PdfWriter
+from answerpatch.ingestion import read_document
+
+
+def test_pdf_page_limit_is_enforced_before_parsing(tmp_path):
+    writer = PdfWriter()
+    for _ in range(101):
+        writer.add_blank_page(width=72, height=72)
+    path = tmp_path / "too-many-pages.pdf"
+    with path.open("wb") as handle:
+        writer.write(handle)
+    try:
+        read_document(path)
+        assert False, "expected page limit rejection"
+    except ValueError as exc:
+        assert "100-page" in str(exc)

@@ -38,11 +38,11 @@ def read_document(path: str | Path) -> str:
                 except ImportError as exc:
                     raise ValueError("OCR is enabled but optional OCR dependencies are not installed") from exc
                 try:
-                    pdf = fitz.open(str(file_path))
-                    for index in empty_pages:
-                        pixmap = pdf.load_page(index).get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
-                        page_text[index] = pytesseract.image_to_string(Image.open(BytesIO(pixmap.tobytes("png"))))
-                    pdf.close()
+                    with fitz.open(str(file_path)) as pdf:
+                        for index in empty_pages:
+                            pixmap = pdf.load_page(index).get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                            with Image.open(BytesIO(pixmap.tobytes("png"))) as image:
+                                page_text[index] = pytesseract.image_to_string(image)
                 except Exception as exc:
                     raise ValueError("OCR processing failed; check the PDF and Tesseract installation") from exc
         content = "\n".join(page_text)
