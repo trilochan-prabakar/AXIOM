@@ -352,47 +352,181 @@ class AnswerPatchV2:
                 "requires_human_approval":True,"status":"CANDIDATES_FOUND" if candidates else "NO_SAFE_CANDIDATE"}
 
     def commit_repair(self, answer_id: int, claim_ordinal: int, evidence_chunk_id: int) -> dict:
-        """Human-approved V2 repair commit after rechecking current evidence and NLI support."""
-        from .engine import AnswerPatch
+        """Commit one human-approved atomic-claim repair in a single transaction."""
+        import re
+        from .engine import digest
+        from .text import split_sentences
+
         with connect(self.db_path) as db:
-            claim=db.execute("""SELECT cv.claim_text FROM v2_claim_occurrences co
+            answer=db.execute("""SELECT a.current_version_id,a.question,av.answer_text,av.version_number
+                FROM answers a JOIN answer_versions av ON av.id=a.current_version_id WHERE a.id=?""",
+                (answer_id,)).fetchone()
+            claim=db.execute("""SELECT co.id,co.start_offset,co.end_offset,cv.id AS claim_version_id,
+                cv.v2_claim_id,cv.claim_text FROM v2_claim_occurrences co
                 JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
-                JOIN answers a ON a.current_version_id=co.answer_version_id
-                WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
-            evidence=db.execute("""SELECT ec.id,ec.content,ec.content_hash,d.name AS source_name,dv.id AS version_id,
-                (SELECT id FROM document_versions latest WHERE latest.document_id=d.id ORDER BY version_number DESC LIMIT 1) AS latest_id
+                WHERE co.answer_version_id=? AND co.ordinal=?""",
+                (answer["current_version_id"],claim_ordinal)).fetchone() if answer else None
+            evidence=db.execute("""SELECT ec.id,ec.content,ec.content_hash,d.name AS source_name,
+                dv.id AS version_id,(SELECT id FROM document_versions latest
+                    WHERE latest.document_id=d.id ORDER BY version_number DESC LIMIT 1) AS latest_id
                 FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
                 JOIN documents d ON d.id=dv.document_id WHERE ec.id=?""",(evidence_chunk_id,)).fetchone()
-            if claim is None or evidence is None:
-                raise ValueError("Unknown claim or evidence chunk")
+            if answer is None or claim is None or evidence is None:
+                raise ValueError("Unknown answer, V2 claim or evidence chunk")
             if evidence["version_id"] != evidence["latest_id"]:
                 raise ValueError("Repair candidate is not from the current source version")
-            result=self.validator.validate(claim["claim_text"],evidence["content"]) if self.validator.available else lexical_baseline(claim["claim_text"],evidence["content"])
-            if self.validator.available:
-                if result.entailment < 0.80 or result.contradiction >= 0.20:
-                    raise ValueError("Repair rejected: NLI does not provide sufficient calibrated support")
-            elif normalize(claim["claim_text"]) == normalize(evidence["content"]):
-                pass
-            else:
-                from .text import overlap_score
-                if overlap_score(claim["claim_text"],evidence["content"]) < 0.80:
-                    raise ValueError("Repair rejected: lexical baseline is insufficient; configure NLI for semantic validation")
-            replacement=evidence["content"]
+            prior_review=db.execute("""SELECT payload FROM v2_audit_events
+                WHERE answer_id=? AND event_type='V2_SELECTIVE_REVALIDATION_COMPLETED'
+                ORDER BY sequence DESC LIMIT 1""",(answer_id,)).fetchone()
+            if prior_review is None:
+                raise ValueError("Run V2 selective revalidation and review the claim before repair")
+            review_payload=json.loads(prior_review["payload"])
+            if review_payload.get("answer_version_id") != answer["current_version_id"]:
+                raise ValueError("Answer changed after the latest V2 revalidation; revalidate again")
+            reviewed=next((item for item in review_payload.get("decisions",[])
+                           if item.get("claim_ordinal")==claim_ordinal),None)
+            if reviewed is None or reviewed.get("status") == "SUPPORTED":
+                raise ValueError("Repair rejected: the latest V2 review does not identify this claim as unresolved")
+            linked=db.execute("""SELECT COUNT(*) FROM v2_evidence_groups g
+                JOIN v2_evidence_group_members m ON m.group_id=g.id
+                WHERE g.claim_occurrence_id=? AND m.evidence_chunk_id=?""",
+                (claim["id"],evidence_chunk_id)).fetchone()[0]
+            if not linked:
+                raise ValueError("Repair evidence must be part of the claim's reviewed evidence groups")
+            old_text=answer["answer_text"]
+            start_offset=claim["start_offset"]
+            end_offset=claim["end_offset"]
+            if start_offset is None or end_offset is None or old_text[start_offset:end_offset] != claim["claim_text"]:
+                raise ValueError("Atomic claim span is unavailable or no longer matches the answer; re-register claims")
+            old_v2=db.execute("""SELECT co.id,co.ordinal,co.start_offset,co.end_offset,
+                cv.id AS claim_version_id,cv.v2_claim_id,cv.claim_text
+                FROM v2_claim_occurrences co JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                WHERE co.answer_version_id=? ORDER BY co.ordinal""",(answer["current_version_id"],)).fetchall()
+            old_v1=db.execute("""SELECT * FROM claim_occurrences WHERE answer_version_id=?
+                ORDER BY ordinal""",(answer["current_version_id"],)).fetchall()
+            question=answer["question"]
+            current_version_id=answer["current_version_id"]
+            next_version=answer["version_number"]+1
             source_name=evidence["source_name"]
-        base=AnswerPatch(self.db_path)
-        review=base.maintain(answer_id)
-        decision=next((d for d in review["decisions"] if d.get("claim")==claim["claim_text"]),None)
-        if decision is None or decision.get("status") != "UNRESOLVED":
-            raise ValueError("Repair not committed: the V1 maintenance gate does not classify this claim as unresolved")
-        committed=base.approve_repair(answer_id,claim_ordinal,replacement,source_name)
-        registered=self.register_answer_claims(answer_id)
+            replacement=evidence["content"]
+            target_claim_text=claim["claim_text"]
+            target_claim_id=claim["v2_claim_id"]
+
+        validation=self.validator.validate(target_claim_text,replacement) if self.validator.available else lexical_baseline(target_claim_text,replacement)
+        if self.validator.available:
+            if validation.entailment < 0.80 or validation.contradiction >= 0.20:
+                raise ValueError("Repair rejected: NLI does not provide sufficient support")
+        else:
+            from .text import overlap_score
+            if normalize(target_claim_text) != normalize(replacement) and overlap_score(target_claim_text,replacement) < 0.80:
+                raise ValueError("Repair rejected: lexical baseline is insufficient; configure NLI for semantic validation")
+
+        suffix=old_text[end_offset:]
+        replacement_for_span=replacement.rstrip(".!?") if re.match(r"\s+(?:and|but|while)\b",suffix,re.I) else replacement
+        new_text=old_text[:start_offset]+replacement_for_span+old_text[end_offset:]
+        new_claims=self._extract(new_text,question)
+        if not new_claims:
+            raise ValueError("Repair would produce an answer without extractable claims")
+        new_texts=[item.text for item in new_claims]
+        old_texts=[row["claim_text"] for row in old_v2]
+        lineage=infer_lineage(old_texts,new_texts) if old_texts else []
+        prior_targets={}
+        for relation in lineage:
+            if relation["target_index"] is not None and relation["relation"] in {"SAME_CLAIM","SAME_FACT_REPHRASED","MERGED_FROM"}:
+                prior_targets.setdefault(relation["target_index"],old_v2[relation["source_index"]]["v2_claim_id"])
+
         with connect(self.db_path) as db:
-            append_audit_event(db,answer_id,"V2_REPAIR_COMMITTED",
-                {"claim_ordinal":claim_ordinal,"evidence_chunk_id":evidence_chunk_id,
-                 "source":source_name,"method":result.method,"entailment":result.entailment,
-                 "contradiction":result.contradiction,"answer_version":committed["version"]})
-        return {"repair":committed,"claim_registration":registered,"validation_method":result.method,
-                "entailment":result.entailment,"contradiction":result.contradiction}
+            db.execute("BEGIN IMMEDIATE")
+            current=db.execute("SELECT current_version_id FROM answers WHERE id=?",(answer_id,)).fetchone()
+            latest_evidence=db.execute("""SELECT dv.id FROM evidence_chunks ec
+                JOIN document_versions dv ON dv.id=ec.document_version_id
+                WHERE ec.id=?""",(evidence_chunk_id,)).fetchone()
+            if current is None or current["current_version_id"] != current_version_id:
+                raise ValueError("Answer changed during repair; retry after revalidation")
+            if latest_evidence is None:
+                raise ValueError("Repair evidence disappeared")
+            latest_doc=db.execute("SELECT document_id FROM document_versions WHERE id=?",(latest_evidence["id"],)).fetchone()
+            current_source=db.execute("SELECT id FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1",
+                                      (latest_doc["document_id"],)).fetchone()
+            if current_source["id"] != latest_evidence["id"]:
+                raise ValueError("Source changed during repair; revalidate before retrying")
+            new_av=db.execute("""INSERT INTO answer_versions(answer_id,version_number,answer_text,parent_version_id)
+                VALUES (?,?,?,?)""",(answer_id,next_version,new_text,current_version_id)).lastrowid
+
+            new_sentence_occurrences=[]
+            for ordinal,sentence in enumerate(split_sentences(new_text)):
+                old_match=next((row for row in old_v1 if normalize(row["claim_text"])==normalize(sentence)),None)
+                claim_id=old_match["claim_id"] if old_match else db.execute("INSERT INTO claims DEFAULT VALUES").lastrowid
+                occ_id=db.execute("""INSERT INTO claim_occurrences(claim_id,answer_version_id,claim_text,ordinal,status)
+                    VALUES (?,?,?,?,?)""",(claim_id,new_av,sentence,ordinal,"REPAIRED" if replacement_for_span in sentence else "SUPPORTED")).lastrowid
+                new_sentence_occurrences.append((sentence,occ_id,old_match))
+                copied=set()
+                if old_match:
+                    snapshots=db.execute("SELECT evidence_chunk_id,captured_text,captured_hash FROM evidence_snapshots WHERE occurrence_id=?",
+                                         (old_match["id"],)).fetchall()
+                    for snapshot in snapshots:
+                        db.execute("""INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash)
+                            VALUES (?,?,?,?)""",(occ_id,snapshot["evidence_chunk_id"],snapshot["captured_text"],snapshot["captured_hash"]))
+                        copied.add(snapshot["evidence_chunk_id"])
+                if replacement_for_span in sentence and evidence_chunk_id not in copied:
+                    db.execute("""INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash)
+                        VALUES (?,?,?,?)""",(occ_id,evidence_chunk_id,evidence["content"],evidence["content_hash"]))
+
+            new_v2_occurrences=[]
+            for item in new_claims:
+                logical_id=prior_targets.get(item.ordinal)
+                if logical_id is None:
+                    logical_id=db.execute("INSERT INTO v2_claims(answer_id,logical_key) VALUES (?,?)",
+                                           (answer_id,f"claim-{next_version}-{item.ordinal+1}")).lastrowid
+                version_id=db.execute("""INSERT INTO v2_claim_versions(v2_claim_id,claim_text,text_hash)
+                    VALUES (?,?,?)""",(logical_id,item.text,digest(normalize(item.text)))).lastrowid
+                occurrence_id=db.execute("""INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,
+                    ordinal,start_offset,end_offset,status) VALUES (?,?,?,?,?,?)""",
+                    (version_id,new_av,item.ordinal,item.start_offset,item.end_offset,
+                     "REPAIRED" if item.start_offset <= start_offset < item.end_offset else "PENDING")).lastrowid
+                new_v2_occurrences.append(occurrence_id)
+
+            for relation in lineage:
+                target_index=relation["target_index"]
+                if target_index is None:
+                    continue
+                source_occ=old_v2[relation["source_index"]]
+                target_occ_id=new_v2_occurrences[target_index]
+                target_item=new_claims[target_index]
+                is_repaired=target_item.start_offset <= start_offset < target_item.end_offset
+                if is_repaired:
+                    group_id=db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
+                                         (target_occ_id,"ALTERNATIVE")).lastrowid
+                    db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
+                               (group_id,evidence_chunk_id,"SUPPORTS"))
+                else:
+                    groups=db.execute("SELECT id,group_type FROM v2_evidence_groups WHERE claim_occurrence_id=?",
+                                      (source_occ["id"],)).fetchall()
+                    for old_group in groups:
+                        new_group=db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
+                                             (target_occ_id,old_group["group_type"])).lastrowid
+                        members=db.execute("SELECT evidence_chunk_id,relationship FROM v2_evidence_group_members WHERE group_id=?",
+                                           (old_group["id"],)).fetchall()
+                        for member in members:
+                            db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
+                                       (new_group,member["evidence_chunk_id"],member["relationship"]))
+                db.execute("""INSERT INTO v2_claim_lineage(answer_id,from_claim_version_id,to_claim_version_id,relation,score)
+                    VALUES (?,?,?,?,?)""",(answer_id,source_occ["claim_version_id"],
+                    db.execute("SELECT v2_claim_version_id FROM v2_claim_occurrences WHERE id=?",(target_occ_id,)).fetchone()[0],
+                    relation["relation"],relation["score"]))
+
+            db.execute("UPDATE answers SET current_version_id=? WHERE id=?",(new_av,answer_id))
+            event_payload={"claim_ordinal":claim_ordinal,"claim":target_claim_text,"replacement":replacement,
+                "evidence_chunk_id":evidence_chunk_id,"source":source_name,"validation_method":validation.method,
+                "entailment":validation.entailment,"contradiction":validation.contradiction,
+                "answer_version":next_version}
+            db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)",
+                       (answer_id,"V2_REPAIR_COMMITTED",json.dumps(event_payload,sort_keys=True)))
+            append_audit_event(db,answer_id,"V2_REPAIR_COMMITTED",event_payload)
+        return {"status":"REPAIR_COMMITTED","answer_id":answer_id,"answer_version":next_version,
+                "answer":new_text,"claim_ordinal":claim_ordinal,"replacement":replacement,
+                "validation_method":validation.method,"entailment":validation.entailment,
+                "contradiction":validation.contradiction,"lineage":lineage}
 
     def evidence_catalog(self, source_name: str | None = None) -> list[dict]:
         with connect(self.db_path) as db:
