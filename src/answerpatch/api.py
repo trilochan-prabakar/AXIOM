@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .auth import (
@@ -280,12 +280,28 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
         raise HTTPException(422, "Document name and content must not be blank")
     import hashlib
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    document = db.scalar(select(Document).where(Document.workspace_id == workspace_id, Document.name == name))
+    if db.bind.dialect.name == "postgresql":
+        lock_key = f"answerpatch:document:{workspace_id}:{name}"
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"), {"lock_key": lock_key})
+    document = db.scalar(
+        select(Document).where(Document.workspace_id == workspace_id, Document.name == name).with_for_update()
+    )
     if document is None:
         document = Document(workspace_id=workspace_id, name=name)
         db.add(document)
         db.flush()
     latest = db.scalar(select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == document.id)) or 0
+    current = db.scalar(select(DocumentVersion).where(
+        DocumentVersion.document_id == document.id,
+        DocumentVersion.version_number == latest,
+    )) if latest else None
+    if current is not None and current.content_hash == digest:
+        chunk_count = db.scalar(select(func.count(EvidenceChunk.id)).where(
+            EvidenceChunk.document_version_id == current.id
+        )) or 0
+        return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name,
+                "version_id": current.id, "version_number": current.version_number,
+                "content_hash": digest, "chunk_count": chunk_count, "unchanged": True}
     version = DocumentVersion(document_id=document.id, version_number=latest + 1, content_hash=digest, content=content)
     db.add(version)
     db.flush()
@@ -293,7 +309,7 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     for index, chunk in enumerate(chunks):
         db.add(EvidenceChunk(document_version_id=version.id, chunk_index=index, content=chunk, content_hash=hashlib.sha256(chunk.encode("utf-8")).hexdigest()))
     db.flush()
-    return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name, "version_id": version.id, "version_number": version.version_number, "content_hash": digest, "chunk_count": len(chunks)}
+    return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name, "version_id": version.id, "version_number": version.version_number, "content_hash": digest, "chunk_count": len(chunks), "unchanged": False}
 
 
 @app.get("/v3/workspaces/{workspace_id}/documents")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import secrets
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import and_, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .models import BackgroundJob
 class JobStateError(ValueError): pass
@@ -15,7 +16,19 @@ def enqueue_job(session: Session, *, workspace_id: int, actor_user_id: int, job_
         if existing.workspace_id != workspace_id or existing.job_type != job_type: raise JobStateError("idempotency key is already bound to a different job")
         return existing
     job = BackgroundJob(workspace_id=workspace_id, actor_user_id=actor_user_id, job_type=job_type, idempotency_key=idempotency_key, payload=payload or {}, max_attempts=max_attempts)
-    session.add(job); session.flush(); return job
+    try:
+        with session.begin_nested():
+            session.add(job)
+            session.flush()
+        return job
+    except IntegrityError:
+        # A concurrent request may have won the unique-key race after our first lookup.
+        existing = session.scalar(select(BackgroundJob).where(BackgroundJob.idempotency_key == idempotency_key))
+        if existing is None:
+            raise
+        if existing.workspace_id != workspace_id or existing.job_type != job_type:
+            raise JobStateError("idempotency key is already bound to a different job")
+        return existing
 def claim_next_job(session: Session) -> tuple[BackgroundJob, str] | None:
     now = datetime.now(timezone.utc)
     statement = select(BackgroundJob).where(BackgroundJob.status == "queued", BackgroundJob.available_at <= now, BackgroundJob.attempts < BackgroundJob.max_attempts).order_by(BackgroundJob.available_at, BackgroundJob.id).limit(1).with_for_update(skip_locked=True)
