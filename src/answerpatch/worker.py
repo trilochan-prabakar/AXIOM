@@ -142,13 +142,15 @@ def process_one(session: Session) -> dict | None:
     job, lease = claimed
     job_id = job.id
     try:
-        if job.job_type == "revalidate_answer":
-            result = _revalidate_answer(session, job)
-        else:
-            raise ValueError(f"Unsupported job type: {job.job_type}")
-        complete_job(session, job_id, lease)
+        with session.begin_nested():
+            if job.job_type == "revalidate_answer":
+                result = _revalidate_answer(session, job)
+            else:
+                raise ValueError(f"Unsupported job type: {job.job_type}")
+            complete_job(session, job_id, lease)
         return {"job_id": job_id, "status": "completed", "result": result}
     except Exception as exc:
+        # The savepoint rolls back all partial answer/evidence writes before retry metadata is recorded.
         fail_job(session, job_id, lease, f"{type(exc).__name__}: {exc}")
         return {"job_id": job_id, "status": "failed_or_requeued", "error": str(exc)}
 
