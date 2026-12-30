@@ -98,6 +98,18 @@ def test_repair_rejects_text_not_present_in_latest_source(tmp_path):
     app.add_source("policy", "Support is open Monday to Friday.")
     answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
     app.revise_source("policy", "Support is open Monday to Saturday.")
+    app.maintain(answer_id)
     with pytest.raises(ValueError, match="exactly match"):
         app.approve_repair(answer_id, 0, "Support is open every day.", "policy")
     assert app.show_answer(answer_id)["version"] == 1
+
+def test_repair_requires_a_current_unresolved_maintenance_decision(tmp_path):
+    app = AnswerPatch(tmp_path / "repair-gate.db")
+    app.add_source("policy", "Support is open Monday to Friday.")
+    answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
+    app.revise_source("policy", "Support is open Tuesday to Friday.")
+    with pytest.raises(ValueError, match="Run maintenance"):
+        app.approve_repair(answer_id, 0, "Support is open Tuesday to Friday.", "policy")
+    app.maintain(answer_id)
+    result = app.approve_repair(answer_id, 0, "Support is open Tuesday to Friday.", "policy")
+    assert result["status"] == "REPAIR_COMMITTED"
