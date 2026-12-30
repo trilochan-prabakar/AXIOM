@@ -114,3 +114,26 @@ def test_repair_requires_a_current_unresolved_maintenance_decision(tmp_path):
     app.maintain(answer_id)
     result = app.approve_repair(answer_id, 0, "Support is open Tuesday to Friday.", "policy")
     assert result["status"] == "REPAIR_COMMITTED"
+
+def test_answer_citation_maps_to_the_retrieved_evidence_snapshot(tmp_path):
+    import sqlite3
+
+    app = AnswerPatch(tmp_path / "citation.db")
+    app.add_source("handbook", "The emergency phone number is 112. The library closes at 6 PM.")
+    retrieved = app.retrieve("emergency phone number", "handbook", limit=2)
+    assert retrieved[0]["content"] == "The emergency phone number is 112."
+    answer_id = app.create_answer(
+        "What time does the library close?",
+        "The library closes at 6 PM. [E1]",
+        "handbook",
+        retrieved_evidence=retrieved,
+    )
+    with sqlite3.connect(app.db_path) as db:
+        row = db.execute(
+            "SELECT es.captured_text FROM evidence_snapshots es "
+            "JOIN claim_occurrences co ON co.id=es.occurrence_id "
+            "JOIN answer_versions av ON av.id=co.answer_version_id "
+            "WHERE av.answer_id=?",
+            (answer_id,),
+        ).fetchone()
+    assert row[0] == retrieved[0]["content"]
