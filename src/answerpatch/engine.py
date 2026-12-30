@@ -192,6 +192,20 @@ class AnswerPatch:
             ).fetchall()
             return [dict(row) for row in rows]
 
+    def source_versions(self, source_name: str) -> list[dict]:
+        """Return immutable version metadata for a registered source."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT dv.id, d.name, dv.version_number, dv.content_hash, dv.created_at, "
+                "dv.content, (SELECT COUNT(*) FROM evidence_chunks ec "
+                "WHERE ec.document_version_id=dv.id) AS chunks "
+                "FROM document_versions dv JOIN documents d ON d.id=dv.document_id "
+                "WHERE d.name=? ORDER BY dv.version_number", (source_name,)
+            ).fetchall()
+            if not rows:
+                raise ValueError(f"Unknown source: {source_name}")
+            return [dict(row) for row in rows]
+
     def answer_versions(self, answer_id: int) -> list[dict]:
         """Return immutable answer history in version order."""
         with self._db() as db:
