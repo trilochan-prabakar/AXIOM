@@ -20,6 +20,8 @@ def test_atomic_claim_extraction_splits_independent_clauses():
         "The portal is offline",
         "users can call support.",
     ]
+    source = "The service is available. The portal is offline and users can call support."
+    assert all(source[item.start_offset:item.end_offset] == item.text for item in claims)
 
 
 def test_claim_lineage_detects_rephrasing_and_split():
