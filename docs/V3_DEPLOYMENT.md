@@ -24,7 +24,7 @@ Store both values in your deployment secret manager. Restrict file permissions i
 chmod 600 .env
 ```
 
-Optional scanned-PDF OCR is available by building with `ANSWERPATCH_DOCKER_OCR=true` and setting `ANSWERPATCH_OCR_ENABLED=true`; the image then installs Tesseract and the optional PyMuPDF/Pillow/pytesseract dependencies. OCR is disabled by default. PDF parsing is capped at 100 pages and 25 MiB per file. Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, `ANSWERPATCH_ALLOWED_HOSTS`, `ANSWERPATCH_CORS_ORIGINS`, `ANSWERPATCH_AUTH_RATE_LIMIT`, `ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS`, and the OpenAI-compatible provider variables. Authentication, password-change and bootstrap endpoints are rate-limited per source IP in the API process. This in-process limiter is suitable for the single API process in the supplied Compose profile; deployments with multiple API replicas must enforce a shared rate limit at their gateway/reverse proxy. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access.
+Optional scanned-PDF OCR is available by building with `ANSWERPATCH_DOCKER_OCR=true` and setting `ANSWERPATCH_OCR_ENABLED=true`; the image then installs Tesseract and the optional PyMuPDF/Pillow/pytesseract dependencies. OCR is disabled by default. PDF parsing is capped at 100 pages and 25 MiB per file. Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, `ANSWERPATCH_ALLOWED_HOSTS`, `ANSWERPATCH_CORS_ORIGINS`, `ANSWERPATCH_AUDIT_SIGNING_KEY`, `ANSWERPATCH_AUDIT_KEY_ID`, `ANSWERPATCH_AUTH_RATE_LIMIT`, `ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS`, and the OpenAI-compatible provider variables. Authentication, password-change and bootstrap endpoints are rate-limited per source IP in the API process. This in-process limiter is suitable for the single API process in the supplied Compose profile; deployments with multiple API replicas must enforce a shared rate limit at their gateway/reverse proxy. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access.
 
 ## Start the stack
 
@@ -75,6 +75,8 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` — inspect job status.
 - `GET /v3/workspaces/{workspace_id}/audit/verify` — verify the workspace hash chain.
 - `GET /v3/workspaces/{workspace_id}/audit/events` — list audit events (admin/owner).
+- `POST /v3/workspaces/{workspace_id}/audit/checkpoints` — create an HMAC-signed chain checkpoint (requires a signing key).
+- `GET /v3/workspaces/{workspace_id}/audit/checkpoints/verify` — verify signed checkpoints against the current chain.
 
 All endpoints except health, login and one-time bootstrap require a bearer token. Workspace data endpoints enforce membership server-side. Viewer membership is read-only; member membership is required for document and answer creation or revalidation.
 
@@ -95,5 +97,7 @@ Do not use `docker compose down -v` unless intentionally deleting the database v
 - The V1/V2 CLI, UI and domain engines still use their legacy SQLite storage path. The V3 Compose profile blocks legacy HTTP routes; it does not claim PostgreSQL parity for those legacy interfaces.
 - Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
 - Add TLS, rate limiting, request-size controls, monitoring, secret rotation and a managed backup policy at the reverse proxy/hosting layer before public exposure.
+
+Set `ANSWERPATCH_AUDIT_SIGNING_KEY` to a secret of at least 32 characters and preserve previous keys for verification during key rotation. Export checkpoint signatures/hashes to an independent immutable store; the application records an optional external reference but does not itself provide WORM storage.
 
 Use the V3 acceptance checklist as the authoritative release gate.
