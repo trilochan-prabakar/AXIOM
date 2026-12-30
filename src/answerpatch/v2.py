@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS v2_claim_occurrences (
  id INTEGER PRIMARY KEY, v2_claim_version_id INTEGER NOT NULL REFERENCES v2_claim_versions(id),
  answer_version_id INTEGER NOT NULL REFERENCES answer_versions(id),
  ordinal INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING',
+ start_offset INTEGER, end_offset INTEGER,
  UNIQUE(answer_version_id, ordinal)
 );
 CREATE TABLE IF NOT EXISTS v2_claim_lineage (
@@ -66,6 +67,11 @@ class AnswerPatchV2:
         initialize(self.db_path)
         with connect(self.db_path) as db:
             db.executescript(V2_SCHEMA)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(v2_claim_occurrences)").fetchall()}
+            if "start_offset" not in columns:
+                db.execute("ALTER TABLE v2_claim_occurrences ADD COLUMN start_offset INTEGER")
+            if "end_offset" not in columns:
+                db.execute("ALTER TABLE v2_claim_occurrences ADD COLUMN end_offset INTEGER")
         self.validator = NLIValidator(nli_model, temperature)
         self.claim_extraction_mode = os.getenv("ANSWERPATCH_CLAIM_EXTRACTION_MODE", "deterministic").lower()
         if self.claim_extraction_mode not in {"deterministic", "semantic"}:
@@ -74,7 +80,15 @@ class AnswerPatchV2:
     def _extract(self, text: str, question: str = ""):
         if self.claim_extraction_mode == "semantic":
             values = llm_extract_atomic_claims(question, text)
-            return [AtomicClaim(value, index) for index, value in enumerate(values)]
+            claims=[]
+            cursor=0
+            for index,value in enumerate(values):
+                start=text.find(value,cursor)
+                end=start+len(value) if start >= 0 else -1
+                claims.append(AtomicClaim(value,index,start,end))
+                if start >= 0:
+                    cursor=end
+            return claims
         return extract_atomic_claims(text)
 
     def extract_claims(self, text: str, question: str = "") -> list[dict]:
@@ -117,8 +131,8 @@ class AnswerPatchV2:
                                              (answer_id, f"claim-{item.ordinal+1}")).lastrowid
                 version_id = db.execute("INSERT INTO v2_claim_versions(v2_claim_id,claim_text,text_hash) VALUES (?,?,?)",
                     (logical_id, item.text, __import__("hashlib").sha256(normalize(item.text).encode()).hexdigest())).lastrowid
-                db.execute("INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,ordinal) VALUES (?,?,?)",
-                           (version_id, av_id, item.ordinal))
+                db.execute("INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,ordinal,start_offset,end_offset) VALUES (?,?,?,?,?)",
+                           (version_id, av_id, item.ordinal, item.start_offset, item.end_offset))
             for relation in lineage:
                 source = old[relation["source_index"]]["id"]
                 target = db.execute("SELECT v2_claim_version_id FROM v2_claim_occurrences WHERE answer_version_id=? AND ordinal=?",
