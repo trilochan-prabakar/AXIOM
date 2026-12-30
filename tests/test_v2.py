@@ -117,6 +117,7 @@ def test_selective_revalidation_preserves_claim_with_surviving_evidence(tmp_path
     v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": ids[0]}])
     v2.add_evidence_group(answer_id, 1, "ALTERNATIVE", [{"evidence_chunk_id": ids[1]}])
     base.revise_source("policy", "Support is open Tuesday to Friday. Replies take two days.")
+    v2.validator.model_name = "test-model"
     v2.validator._pipeline = lambda **kwargs: {
         "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
     }
