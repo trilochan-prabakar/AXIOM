@@ -147,11 +147,28 @@ with tab_v2:
                 st.error(str(exc))
         if st.button("Generate repair proposals"):
             try:
-                proposal = v2_engine.propose_repairs(int(v2_answer_id), selected_claim)
-                st.json(proposal)
-                st.info("Proposals are suggestions only. Human review and the V1 approval workflow are still required.")
+                st.session_state["v2_repair_proposals"] = v2_engine.propose_repairs(int(v2_answer_id), selected_claim)
             except Exception as exc:
                 st.error(str(exc))
+        proposal = st.session_state.get("v2_repair_proposals", {})
+        if proposal and proposal.get("candidates"):
+            st.markdown("**Evidence-backed repair candidates**")
+            candidate_options = {
+                f"Chunk {item['evidence_chunk_id']} · {item['source_name']} v{item['source_version']} · {item['replacement']}": item
+                for item in proposal["candidates"]
+            }
+            chosen_candidate_label = st.selectbox("Candidate to review", list(candidate_options), key="v2_repair_candidate")
+            chosen_candidate = candidate_options[chosen_candidate_label]
+            st.write(f"Entailment: {chosen_candidate['entailment']:.3f} · Contradiction: {chosen_candidate['contradiction']:.3f}")
+            if st.button("Approve and commit selected repair"):
+                try:
+                    st.json(v2_engine.commit_repair(
+                        int(v2_answer_id), selected_claim, chosen_candidate["evidence_chunk_id"]
+                    ))
+                    st.session_state.pop("v2_repair_proposals", None)
+                    st.success("New answer version committed after evidence validation.")
+                except Exception as exc:
+                    st.error(str(exc))
         if st.button("Run V2 selective revalidation"):
             try:
                 st.json(v2_engine.revalidate_answer(int(v2_answer_id)))
