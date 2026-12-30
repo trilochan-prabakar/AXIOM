@@ -238,7 +238,7 @@ class AnswerPatchV2:
                 results.append({"group_id":row["id"],"group_type":row["group_type"],
                     "evidence_chunk_id":row["evidence_chunk_id"],"relationship":row["relationship"],
                     "entailment":result.entailment,"contradiction":result.contradiction,
-                    "neutral":result.neutral,"predicted":result.predicted,"method":result.method})
+                    "neutral":result.neutral,"predicted":result.predicted,"method":result.method,"relevance":result.relevance})
             by_group={}
             for item in results: by_group.setdefault(item["group_id"],[]).append(item)
             group_decisions=[]
@@ -362,6 +362,9 @@ class AnswerPatchV2:
                 WHERE dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2
                     WHERE v2.document_id=d.id) ORDER BY d.name,ec.chunk_index""").fetchall()
         from .text import overlap_score
+        if not self.validator.available:
+            return {"claim":claim["claim_text"],"candidates":[],"requires_human_approval":True,
+                    "status":"NLI_REQUIRED","reason":"Configure an NLI model before proposing semantic repairs."}
         ranked=sorted(chunks,key=lambda row:overlap_score(claim["claim_text"],row["content"]),reverse=True)
         candidates=[]
         for row in ranked:
@@ -444,10 +447,8 @@ class AnswerPatchV2:
         if self.validator.available:
             if validation.entailment < 0.80 or validation.contradiction >= 0.20:
                 raise ValueError("Repair rejected: NLI does not provide sufficient support")
-        else:
-            from .text import overlap_score
-            if normalize(target_claim_text) != normalize(replacement) and overlap_score(target_claim_text,replacement) < 0.80:
-                raise ValueError("Repair rejected: lexical baseline is insufficient; configure NLI for semantic validation")
+        elif normalize(target_claim_text) != normalize(replacement):
+            raise ValueError("Repair rejected: lexical overlap is not entailment; configure NLI for semantic validation")
 
         suffix=old_text[end_offset:]
         replacement_for_span=replacement.rstrip(".!?") if re.match(r"\s+(?:and|but|while)\b",suffix,re.I) else replacement
