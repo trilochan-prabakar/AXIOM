@@ -1,0 +1,148 @@
+from answerpatch.engine import AnswerPatch
+from answerpatch.v2 import AnswerPatchV2
+from answerpatch.claims import extract_atomic_claims, infer_lineage
+from answerpatch.nli import TemperatureCalibrator, expected_calibration_error
+import sqlite3
+import pytest
+
+
+def _app(tmp_path):
+    base = AnswerPatch(tmp_path / "v2.db")
+    v2 = AnswerPatchV2(tmp_path / "v2.db")
+    return base, v2
+
+
+def test_atomic_claim_extraction_splits_independent_clauses():
+    claims = extract_atomic_claims("The service is available. The portal is offline and users can call support.")
+    assert [c.text for c in claims] == [
+        "The service is available.",
+        "The portal is offline",
+        "users can call support.",
+    ]
+
+
+def test_claim_lineage_detects_rephrasing_and_split():
+    result = infer_lineage(
+        ["Support is open Monday to Friday."],
+        ["Support operates from Monday through Friday.", "Support is closed on weekends."],
+        threshold=0.25,
+    )
+    assert result[0]["relation"] == "SPLIT_FROM"
+
+
+def test_register_claims_is_idempotent(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    first = v2.register_answer_claims(answer_id)
+    second = v2.register_answer_claims(answer_id)
+    assert first["claims"] == second["claims"]
+    assert second["already_registered"] is True
+
+
+def test_alternative_group_uses_or_semantics(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays. Support is available by phone.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    group = v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [
+        {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
+    ])
+    assert group > 0
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
+    }
+    result = v2.validate_claim(answer_id, 0)
+    assert result["status"] == "SUPPORTED"
+    assert result["groups"][0]["supported"] is True
+
+
+def test_joint_group_requires_all_supporting_members(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "The office opens at 9 AM. The office closes at 5 PM.")
+    answer_id = base.create_answer("Hours?", "The office opens at 9 AM and the office closes at 5 PM.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    v2.add_evidence_group(answer_id, 0, "JOINT", [
+        {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
+    ])
+    calls = {"n": 0}
+    def fake_pipeline(**kwargs):
+        calls["n"] += 1
+        scores = [0.92, 0.02, 0.06] if calls["n"] == 1 else [0.1, 0.1, 0.8]
+        return {"labels": ["entailment", "contradiction", "neutral"], "scores": scores}
+    v2.validator._pipeline = fake_pipeline
+    result = v2.validate_claim(answer_id, 0)
+    assert result["status"] == "UNRESOLVED"
+    assert result["groups"][0]["supported"] is False
+
+
+def test_selective_revalidation_only_rechecks_stale_dependencies(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
+    answer_id = base.create_answer(
+        "Support details?", "Support is open Monday to Friday. Replies take two days.", "policy"
+    )
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": ids[0]}])
+    v2.add_evidence_group(answer_id, 1, "ALTERNATIVE", [{"evidence_chunk_id": ids[1]}])
+    base.revise_source("policy", "Support is open Tuesday to Friday. Replies take two days.")
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
+    }
+    result = v2.revalidate_answer(answer_id)
+    assert result["total_claims"] == 2
+    assert result["revalidated_claims"] == 2
+    assert result["full_regeneration_claims"] == 2
+    assert result["preserved_without_revalidation"] == 0
+
+
+def test_selective_revalidation_preserves_claim_without_dependency_group(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
+    answer_id = base.create_answer(
+        "Support details?", "Support is open Monday to Friday. Replies take two days.", "policy"
+    )
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        first = db.execute("SELECT id FROM evidence_chunks ORDER BY id LIMIT 1").fetchone()[0]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": first}])
+    base.revise_source("policy", "Support is open Tuesday to Friday. Replies take two days.")
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
+    }
+    result = v2.revalidate_answer(answer_id)
+    assert result["revalidated_claims"] == 1
+    assert result["preserved_without_revalidation"] == 1
+    assert result["avoided_revalidations"] == 1
+
+
+def test_audit_chain_verifies_and_database_prevents_edits(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    v2.register_answer_claims(answer_id)
+    assert v2.verify_audit()["valid"] is True
+    with sqlite3.connect(base.db_path) as db:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("UPDATE v2_audit_events SET payload='{}' WHERE sequence=1")
+    assert v2.verify_audit()["valid"] is True
+
+
+def test_temperature_calibration_and_ece():
+    calibrated = TemperatureCalibrator(temperature=2.0).calibrate(
+        {"entailment": 0.9, "contradiction": 0.05, "neutral": 0.05}
+    )
+    assert abs(sum(calibrated.values()) - 1.0) < 1e-9
+    assert calibrated["entailment"] < 0.9
+    assert expected_calibration_error([0.9, 0.8], [True, False], bins=2) >= 0
+
+
+def test_calibrator_rejects_invalid_temperature():
+    with pytest.raises(ValueError):
+        TemperatureCalibrator(0)
