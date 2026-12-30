@@ -8,7 +8,9 @@ AnswerPatch is a research prototype for maintaining previously generated, source
 
 ## What it does
 
-- Register immutable versions of source documents (SHA-256).
+- Ingest TXT and Markdown documents into immutable versions (SHA-256).
+- Retrieve relevant evidence chunks with a transparent lexical ranking baseline.
+- Produce extractive, source-grounded answers and abstain when no evidence matches.
 - Split answer text into atomic sentence-level claims and persist their evidence links.
 - Record the exact evidence snapshot used for each claim.
 - Detect changed, added, and removed evidence when a source is revised.
@@ -19,7 +21,7 @@ AnswerPatch is a research prototype for maintaining previously generated, source
 
 ## Current implementation
 
-The initial release is a Python 3.12 package using SQLite and the standard library. This keeps the core deterministic and easy to run. Semantic NLI and LLM-based repair are deliberately behind future interfaces; they are not simulated by keyword matching.
+V1 is a local-first Python 3.12 application using SQLite and the standard library. It supports TXT/Markdown ingestion, lexical evidence retrieval, extractive answer generation, persistent claim/evidence records, source revision tracking, selective revalidation and audit events. Retrieval uses a transparent lexical baseline; it is not semantic search or an LLM. NLI-based validation and automatic repair are intentionally reserved for later versions.
 
 ### Quick start
 
@@ -34,6 +36,10 @@ answerpatch --db answerpatch.db create-answer --question "What is the support wi
 answerpatch --db answerpatch.db revise-source --name handbook --file examples/handbook_v2.txt
 answerpatch --db answerpatch.db maintain --answer-id 1
 answerpatch --db answerpatch.db show-answer --answer-id 1
+# Ask a question against an indexed source
+answerpatch --db answerpatch.db ask --source handbook --question 'When is support available?'
+# Inspect retrieved evidence without generating an answer
+answerpatch --db answerpatch.db search --question 'support response time' --source handbook
 ```
 
 Run tests:
@@ -53,6 +59,8 @@ python -m pytest
 
 ## Current limitations
 
+- Answer generation is extractive, not free-form LLM generation.
+- Retrieval is lexical, not embedding-based semantic search.
 - Sentence-level extraction is a baseline, not a full atomic-claim decomposition model.
 - The baseline validator uses conservative lexical/structural checks, not NLI or human-level entailment.
 - Repair suggestions are deterministic and only use explicit candidate sentences from the current source. The engine refuses ambiguous cases.
