@@ -1,16 +1,30 @@
-import os, secrets
+import os
+import secrets
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from answerpatch.auth import create_session, create_user, resolve_session
 from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
-from answerpatch.jobs import claim_next_job, complete_job, enqueue_job
-from answerpatch.models import BackgroundJob, User, Workspace
+from answerpatch.jobs import enqueue_job
+from answerpatch.models import (
+    Answer, AnswerVersion, BackgroundJob, Claim, ClaimOccurrence, Document,
+    DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
+    User, UserSession, Workspace, WorkspaceMembership,
+)
+from answerpatch.worker import process_one
 
 URL = os.getenv("ANSWERPATCH_DATABASE_URL", "")
-pytestmark = pytest.mark.skipif(not URL.startswith(("postgresql://", "postgresql+psycopg://")), reason="PostgreSQL integration runs in CI")
+pytestmark = pytest.mark.skipif(
+    not URL.startswith(("postgresql://", "postgresql+psycopg://")),
+    reason="PostgreSQL integration runs in CI",
+)
 
 
-def test_postgresql_transactions_authentication_and_durable_jobs():
+def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
+    from answerpatch.api import (
+        V3AskRequest, V3DocumentCreateRequest, V3RepairRequest,
+        v3_approve_repair, v3_create_answer, v3_create_document,
+    )
+
     engine = make_engine(URL)
     factory = make_session_factory(engine)
     slug = "ci-" + secrets.token_hex(8)
@@ -20,20 +34,80 @@ def test_postgresql_transactions_authentication_and_durable_jobs():
         db.flush()
         user = create_user(db, slug + "@example.test", "postgres-integration-password")
         token, _ = create_session(db, user)
-        job = enqueue_job(db, workspace_id=workspace.id, actor_user_id=user.id, job_type="ci-check", idempotency_key=slug)
-        workspace_id, user_id, job_id = workspace.id, user.id, job.id
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        workspace_id, user_id = workspace.id, user.id
 
     assert check_database(engine)
     with session_scope(factory) as db:
+        user = db.get(User, user_id)
         assert resolve_session(db, token).id == user_id
-        claimed, lease = claim_next_job(db)
-        assert claimed.id == job_id and claimed.status == "running"
-        assert complete_job(db, job_id, lease).status == "completed"
+        original = v3_create_document(
+            workspace_id,
+            V3DocumentCreateRequest(name="policy.md", content="Retention is 30 days."),
+            user,
+            db,
+        )
+        answer = v3_create_answer(
+            workspace_id, V3AskRequest(question="What is the retention period?"),
+            user, db,
+        )
+        assert answer["status"] == "ANSWERED_EXTRACTIVELY"
+        answer_id = answer["answer_id"]
+        v3_create_document(
+            workspace_id,
+            V3DocumentCreateRequest(name="policy.md", content="Retention is 45 days."),
+            user,
+            db,
+        )
+        enqueue_job(
+            db, workspace_id=workspace_id, actor_user_id=user_id,
+            job_type="revalidate_answer", idempotency_key=slug + "-revalidate",
+            payload={"answer_id": answer_id},
+        )
 
-    with factory() as db:
-        assert db.scalar(select(BackgroundJob.status).where(BackgroundJob.id == job_id)) == "completed"
-        db.delete(db.get(BackgroundJob, job_id))
-        db.delete(db.get(Workspace, workspace_id))
-        db.delete(db.get(User, user_id))
-        db.commit()
+    with session_scope(factory) as db:
+        outcome = process_one(db)
+        assert outcome["status"] == "completed"
+        assert outcome["result"]["decisions"][0]["status"] == "UNRESOLVED"
+
+    with session_scope(factory) as db:
+        user = db.get(User, user_id)
+        repaired = v3_approve_repair(
+            workspace_id,
+            answer_id,
+            V3RepairRequest(
+                claim_ordinal=0,
+                document_id=original["document_id"],
+                replacement_text="Retention is 45 days.",
+            ),
+            user,
+            db,
+        )
+        assert repaired["status"] == "REPAIR_COMMITTED"
+        assert "Retention is 45 days." in repaired["answer"]
+        assert db.scalar(select(BackgroundJob.status).where(
+            BackgroundJob.idempotency_key == slug + "-revalidate"
+        )) == "completed"
+
+    with session_scope(factory) as db:
+        # Clean up this isolated CI fixture in foreign-key order.
+        answer_ids = select(Answer.id).where(Answer.workspace_id == workspace_id)
+        version_ids = select(AnswerVersion.id).where(AnswerVersion.answer_id.in_(answer_ids))
+        occurrence_ids = select(ClaimOccurrence.id).where(ClaimOccurrence.answer_version_id.in_(version_ids))
+        db.execute(delete(EvidenceSnapshot).where(EvidenceSnapshot.occurrence_id.in_(occurrence_ids)))
+        db.execute(delete(MaintenanceEvent).where(MaintenanceEvent.answer_id.in_(answer_ids)))
+        db.execute(delete(ClaimOccurrence).where(ClaimOccurrence.answer_version_id.in_(version_ids)))
+        db.execute(delete(Claim).where(Claim.id.not_in(select(ClaimOccurrence.claim_id))))
+        db.execute(delete(AnswerVersion).where(AnswerVersion.answer_id.in_(answer_ids)))
+        db.execute(delete(Answer).where(Answer.workspace_id == workspace_id))
+        document_ids = select(Document.id).where(Document.workspace_id == workspace_id)
+        document_version_ids = select(DocumentVersion.id).where(DocumentVersion.document_id.in_(document_ids))
+        db.execute(delete(EvidenceChunk).where(EvidenceChunk.document_version_id.in_(document_version_ids)))
+        db.execute(delete(DocumentVersion).where(DocumentVersion.document_id.in_(document_ids)))
+        db.execute(delete(Document).where(Document.workspace_id == workspace_id))
+        db.execute(delete(BackgroundJob).where(BackgroundJob.workspace_id == workspace_id))
+        db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+        db.execute(delete(WorkspaceMembership).where(WorkspaceMembership.workspace_id == workspace_id))
+        db.execute(delete(Workspace).where(Workspace.id == workspace_id))
+        db.execute(delete(User).where(User.id == user_id))
     engine.dispose()
