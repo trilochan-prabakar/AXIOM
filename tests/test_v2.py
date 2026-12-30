@@ -43,7 +43,8 @@ def test_register_claims_is_idempotent(tmp_path):
 
 def test_alternative_group_uses_or_semantics(tmp_path):
     base, v2 = _app(tmp_path)
-    base.add_source("policy", "Support is open weekdays. Support is available by phone.")
+    base.add_source("policy", "Support is open weekdays.")
+    base.add_source("faq", "Support is available by phone.")
     answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
     v2.register_answer_claims(answer_id)
     with sqlite3.connect(base.db_path) as db:
