@@ -47,7 +47,7 @@ if _allowed_hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed_hosts)
 _allowed_origins = [origin.strip() for origin in os.getenv("ANSWERPATCH_CORS_ORIGINS", "").split(",") if origin.strip()]
 if _allowed_origins:
-    app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Bootstrap-Token"])
+    app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Bootstrap-Token", "X-Request-ID"], expose_headers=["X-Request-ID"])
 
 
 _auth_attempts: dict[str, deque] = defaultdict(deque)
@@ -98,11 +98,12 @@ async def restrict_legacy_routes(request, call_next):
             response = await call_next(request)
     except Exception as exc:
         duration_ms = round((time.perf_counter() - started) * 1000, 3)
+        route_template = getattr(request.scope.get("route"), "path", "unmatched")
         logging.getLogger("answerpatch.request").error(json.dumps({
             "event": "http_request_failed",
             "request_id": request_id,
             "method": request.method,
-            "path": path,
+            "path": route_template,
             "status_code": 500,
             "duration_ms": duration_ms,
             "client_ip": client_ip,
@@ -110,12 +111,13 @@ async def restrict_legacy_routes(request, call_next):
         }, separators=(",", ":"), sort_keys=True))
         raise
     duration_ms = round((time.perf_counter() - started) * 1000, 3)
+    route_template = getattr(request.scope.get("route"), "path", "unmatched")
     response.headers["X-Request-ID"] = request_id
     logging.getLogger("answerpatch.request").info(json.dumps({
         "event": "http_request",
         "request_id": request_id,
         "method": request.method,
-        "path": path,
+        "path": route_template,
         "status_code": response.status_code,
         "duration_ms": duration_ms,
         "client_ip": client_ip,
