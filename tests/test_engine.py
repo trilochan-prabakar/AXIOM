@@ -124,7 +124,7 @@ def test_answer_citation_maps_to_the_retrieved_evidence_snapshot(tmp_path):
     assert retrieved[0]["content"] == "The emergency phone number is 112."
     answer_id = app.create_answer(
         "What time does the library close?",
-        "The library closes at 6 PM. [E1]",
+        "The library closes at 6 PM [E1].",
         "handbook",
         retrieved_evidence=retrieved,
     )
