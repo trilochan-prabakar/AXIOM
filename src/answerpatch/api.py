@@ -242,6 +242,11 @@ def v3_bootstrap(
         db.add(workspace)
         db.flush()
         db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        append_v3_audit_event(
+            db, workspace_id=workspace.id, actor_user_id=user.id,
+            event_type="WORKSPACE_BOOTSTRAPPED", entity_type="workspace", entity_id=workspace.id,
+            payload={"name": workspace.name, "owner_user_id": user.id},
+        )
         token, _ = create_session(db, user)
         db.commit()
         return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email},
@@ -325,6 +330,12 @@ def v3_create_workspace(
     db.add(workspace)
     db.flush()
     db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+    db.flush()
+    append_v3_audit_event(
+        db, workspace_id=workspace.id, actor_user_id=user.id,
+        event_type="WORKSPACE_CREATED", entity_type="workspace", entity_id=workspace.id,
+        payload={"name": workspace.name, "owner_user_id": user.id},
+    )
     db.commit()
     return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": "owner"}
 
