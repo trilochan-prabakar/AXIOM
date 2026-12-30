@@ -1,8 +1,26 @@
-# Evaluation protocol
+# AnswerPatch V1 Evaluation Protocol
 
 ## Research question
 
 Does dependency-aware selective revalidation reduce unnecessary answer regeneration while maintaining factual correctness and preserving unaffected claims when source documents evolve?
+
+## Implemented V1 harness
+
+Run:
+
+```bash
+answerpatch --db answerpatch.db evaluate --output evaluation.json
+```
+
+The current reference benchmark creates a two-claim answer, changes the evidence for one claim, leaves the other claim unchanged, runs maintenance and reports confusion-matrix metrics. It is a deterministic smoke test for the evaluation pipeline, not a statistically meaningful performance estimate. Its hand-authored expected labels must not be presented as general system accuracy.
+
+The automated tests also cover:
+- changed and unchanged evidence in one answer;
+- formatting/lexically equivalent evidence;
+- source version recurrence;
+- repeated maintenance idempotency;
+- explicit repair validation and immutable answer history;
+- full ingest → ask → revise → maintain → approve repair flow.
 
 ## Baselines
 
@@ -13,7 +31,7 @@ Does dependency-aware selective revalidation reduce unnecessary answer regenerat
 
 ## Scenario construction
 
-Create source histories with controlled edits: unchanged sentences, formatting-only edits, factual value changes, deletion, additions, conflicting updates, and irrelevant edits. Generate multi-claim answers with explicit evidence links. Include claims supported by one source and claims requiring multiple sources.
+Build a larger versioned dataset with controlled edits: unchanged sentences, formatting-only edits, factual value changes, deletion, additions, conflicting updates, and irrelevant edits. Generate multi-claim answers with explicit evidence links. Include claims supported by one source and claims requiring multiple sources.
 
 ## Metrics
 
