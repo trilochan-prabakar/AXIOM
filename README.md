@@ -68,6 +68,10 @@ answerpatch --db answerpatch.db v2-fit-calibration --input calibration-data.json
 - GET /v2/audit/verify
 - GET /v2/audit/events
 
+## V3 development status
+
+V3 development is active on the `v3-development` branch. The branch adds a SQLAlchemy/Alembic persistence foundation, PostgreSQL CI coverage, authenticated workspaces, text document versioning, extractive answers and durable revalidation jobs. It is not yet a released production-ready replacement for V1/V2. The current V3-only deployment boundary and known gaps are documented in [V3 deployment](docs/V3_DEPLOYMENT.md), with the release gates in [V3 acceptance](docs/V3_ACCEPTANCE.md).
+
 ## Quick start
 
 Python 3.12+ is required.

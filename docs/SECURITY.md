@@ -44,3 +44,8 @@ These boundaries are explicit V1 limitations and must be addressed before multi-
 - NLI inference runs locally through Transformers when ANSWERPATCH_NLI_MODEL is configured. The model may be downloaded from the configured Hugging Face source on first use; pin and review the model revision for controlled deployments.
 - V2 audit hashes detect changes to retained event rows, but an administrator able to replace the entire database and recompute the chain can defeat this control. Export and protect audit checkpoints externally for stronger assurance.
 - NLI thresholds and calibration are application configuration, not a substitute for human review or domain-specific validation.
+
+
+## V3 deployment boundary
+
+The V3-only Compose profile sets `ANSWERPATCH_V3_ONLY=true`, which returns 404 for legacy unauthenticated V1/V2 HTTP routes. The V3 API uses PostgreSQL and bearer sessions; the legacy V1/V2 CLI and Streamlit UI still use SQLite and are not multi-tenant. Do not expose those legacy interfaces in a multi-user deployment. The default Compose API bind is loopback-only. Add TLS, a trusted reverse proxy, rate limiting, monitoring and managed backups before remote/public exposure. See [V3 deployment](V3_DEPLOYMENT.md) and [V3 operations](V3_OPERATIONS.md).

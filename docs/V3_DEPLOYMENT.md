@@ -1,0 +1,86 @@
+# V3 deployment guide
+
+V3 is under active development on `v3-development`. Do not treat this guide as a declaration that every V3 acceptance gate is complete. The production Compose profile below runs the authenticated V3 API against PostgreSQL and starts a durable worker. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy Streamlit interface.
+
+## Requirements
+
+- Docker Engine and Docker Compose v2.
+- A dedicated deployment host and persistent storage for PostgreSQL.
+- A strong random PostgreSQL password and one-time bootstrap token.
+- TLS termination and network access controls before exposing the API outside localhost.
+
+## Configure secrets
+
+Create a private `.env` file in the repository root (do not commit it). Use hexadecimal secrets so the PostgreSQL URL remains unambiguous:
+
+```bash
+ANSWERPATCH_POSTGRES_PASSWORD=$(openssl rand -hex 32)
+ANSWERPATCH_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
+```
+
+Store both values in your deployment secret manager. Restrict file permissions if using `.env`:
+
+```bash
+chmod 600 .env
+```
+
+Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, and the OpenAI-compatible provider variables. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access.
+
+## Start the stack
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f api worker
+```
+
+The API container runs `alembic upgrade head` before starting. PostgreSQL health is checked before API startup, and the worker waits for the API readiness check. Containers run as an unprivileged user. PostgreSQL data is persisted in the `answerpatch-postgres` volume.
+
+## One-time bootstrap
+
+The bootstrap endpoint is enabled only when `ANSWERPATCH_BOOTSTRAP_TOKEN` contains at least 32 characters. It permanently closes after the first user is created. Run it from the deployment host:
+
+```bash
+curl --fail-with-body -X POST http://127.0.0.1:8000/v3/bootstrap \
+  -H "Content-Type: application/json" \
+  -H "X-Bootstrap-Token: $ANSWERPATCH_BOOTSTRAP_TOKEN" \
+  -d '{"email":"owner@example.com","password":"replace-with-a-unique-password","workspace_name":"Default"}'
+```
+
+The response contains an opaque bearer token. Store it securely; the database stores only its SHA-256 digest. The bootstrap secret is not the user's login password. Remove the bootstrap secret from the runtime environment after initialization and restart the API. The bootstrap endpoint will reject further attempts after the first account exists.
+
+## API workflow
+
+- `POST /v3/auth/login` — exchange email/password for a bearer token.
+- `POST /v3/auth/logout` — revoke the current session.
+- `GET /v3/me` — inspect the authenticated user.
+- `GET /v3/workspaces` — list workspaces the user belongs to.
+- `POST /v3/workspaces/{workspace_id}/documents` — create a document version.
+- `GET /v3/workspaces/{workspace_id}/documents` — list documents.
+- `GET /v3/workspaces/{workspace_id}/documents/{document_id}/versions` — list immutable versions.
+- `POST /v3/workspaces/{workspace_id}/answers` — create an extractive answer from workspace evidence.
+- `GET /v3/workspaces/{workspace_id}/answers/{answer_id}` — read an answer and claim statuses.
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/revalidate` — enqueue revalidation with an idempotency key.
+- `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` — inspect job status.
+
+All endpoints except health, login and one-time bootstrap require a bearer token. Workspace data endpoints enforce membership server-side. Viewer membership is read-only; member membership is required for document and answer creation or revalidation.
+
+## Operations
+
+```bash
+docker compose logs --tail=200 api worker
+docker compose restart worker
+docker compose down
+```
+
+Do not use `docker compose down -v` unless intentionally deleting the database volume. Back up PostgreSQL before upgrades. See [V3 operations](V3_OPERATIONS.md) for backup/restore and incident procedures.
+
+## Current scope and limitations
+
+- The V3 API currently supports text-body document ingestion, immutable source versions, evidence chunking, extractive answers and queued conservative revalidation.
+- PDF/DOCX upload, OCR, full V2 claim/evidence-group semantics, human-approved V3 repair, external audit checkpoint signing, metrics and a web UI are not yet integrated into the V3-only application surface.
+- The V1/V2 CLI, UI and domain engines still use their legacy SQLite storage path. The V3 Compose profile blocks legacy HTTP routes; it does not claim PostgreSQL parity for those legacy interfaces.
+- Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
+- Add TLS, rate limiting, request-size controls, monitoring, secret rotation and a managed backup policy at the reverse proxy/hosting layer before public exposure.
+
+Use the V3 acceptance checklist as the authoritative release gate.
