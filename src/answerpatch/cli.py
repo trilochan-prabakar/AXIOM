@@ -1,10 +1,13 @@
-"""Command-line interface for AnswerPatch V1."""
+"""Command-line interface for AnswerPatch V2."""
 from __future__ import annotations
 import argparse
 import json
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .evaluation import write_report
+from .v2 import AnswerPatchV2
+from .v2_evaluation import write_v2_report
+from .nli import fit_calibration_file
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="answerpatch", description="Maintain source-grounded answers across source revisions")
@@ -23,8 +26,18 @@ def main() -> None:
     sub.add_parser("sources")
     p = sub.add_parser("evaluate"); p.add_argument("--output", default="answerpatch-evaluation.json")
     p = sub.add_parser("events"); p.add_argument("--answer-id", type=int, required=True)
+    p = sub.add_parser("v2-register-claims"); p.add_argument("--answer-id", type=int, required=True)
+    p = sub.add_parser("v2-add-evidence-group"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--group-type", choices=["ALTERNATIVE","JOINT"], required=True); p.add_argument("--members-json", required=True)
+    p = sub.add_parser("v2-validate-claim"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--lexical-only", action="store_true")
+    p = sub.add_parser("v2-revalidate"); p.add_argument("--answer-id", type=int, required=True)
+    p = sub.add_parser("v2-repair-proposals"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--limit", type=int, default=5); p.add_argument("--lexical-only", action="store_true")
+    p = sub.add_parser("v2-commit-repair"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--evidence-chunk-id", type=int, required=True)
+    sub.add_parser("v2-audit-verify")
+    p = sub.add_parser("v2-evaluate"); p.add_argument("--output", default="answerpatch-v2-evaluation.json")
+    p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="answerpatch-nli-calibration.json")
     args = parser.parse_args()
     app = AnswerPatch(args.db)
+    v2 = AnswerPatchV2(args.db)
     if args.command == "init": result = {"initialized": True, "database": args.db}
     elif args.command == "add-source": result = {"version_id": app.add_source(args.name, read_document(args.file))}
     elif args.command == "revise-source": result = app.revise_source(args.name, read_document(args.file))
@@ -37,6 +50,15 @@ def main() -> None:
     elif args.command == "repair": result = app.approve_repair(args.answer_id, args.claim_ordinal, args.replacement, args.source)
     elif args.command == "sources": result = app.list_sources()
     elif args.command == "evaluate": result = write_report(args.output)
+    elif args.command == "v2-register-claims": result = v2.register_answer_claims(args.answer_id)
+    elif args.command == "v2-add-evidence-group": result = {"group_id": v2.add_evidence_group(args.answer_id, args.claim_ordinal, args.group_type, json.loads(args.members_json))}
+    elif args.command == "v2-validate-claim": result = v2.validate_claim(args.answer_id, args.claim_ordinal, use_nli=not args.lexical_only)
+    elif args.command == "v2-revalidate": result = v2.revalidate_answer(args.answer_id)
+    elif args.command == "v2-repair-proposals": result = v2.propose_repairs(args.answer_id, args.claim_ordinal, args.limit, use_nli=not args.lexical_only)
+    elif args.command == "v2-commit-repair": result = v2.commit_repair(args.answer_id, args.claim_ordinal, args.evidence_chunk_id)
+    elif args.command == "v2-audit-verify": result = v2.verify_audit()
+    elif args.command == "v2-evaluate": result = write_v2_report(args.output)
+    elif args.command == "v2-fit-calibration": result = fit_calibration_file(args.input, args.output)
     else: result = app.events(args.answer_id)
     print(json.dumps(result, indent=2))
 

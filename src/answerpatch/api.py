@@ -1,4 +1,4 @@
-"""HTTP API for the AnswerPatch V1 application."""
+"""HTTP API for the AnswerPatch V2 application."""
 from __future__ import annotations
 import os
 from pathlib import Path
@@ -7,10 +7,12 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
+from .v2 import AnswerPatchV2
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
-app = FastAPI(title="AnswerPatch API", version="1.0.0")
+app = FastAPI(title="AnswerPatch API", version="2.0.0")
 engine = AnswerPatch(DB_PATH)
+v2_engine = AnswerPatchV2(DB_PATH)
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=4000)
@@ -26,6 +28,20 @@ class RepairRequest(BaseModel):
     claim_ordinal: int = Field(ge=0)
     replacement_text: str = Field(min_length=1, max_length=4000)
     source: str = Field(min_length=1, max_length=200)
+
+class EvidenceMemberRequest(BaseModel):
+    evidence_chunk_id: int = Field(gt=0)
+    relationship: str = "SUPPORTS"
+
+class EvidenceGroupRequest(BaseModel):
+    claim_ordinal: int = Field(ge=0)
+    group_type: str
+    members: list[EvidenceMemberRequest] = Field(min_length=1, max_length=50)
+
+class V2RepairCommitRequest(BaseModel):
+    claim_ordinal: int = Field(ge=0)
+    evidence_chunk_id: int = Field(gt=0)
+
 
 @app.get("/health")
 def health():
@@ -111,3 +127,55 @@ def answer_versions(answer_id: int):
 @app.get("/answers/{answer_id}/events")
 def events(answer_id: int):
     return engine.events(answer_id)
+
+@app.post("/v2/answers/{answer_id}/claims")
+def v2_register_claims(answer_id: int):
+    try:
+        return v2_engine.register_answer_claims(answer_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/v2/answers/{answer_id}/evidence-groups")
+def v2_add_evidence_group(answer_id: int, request: EvidenceGroupRequest):
+    try:
+        return {"group_id": v2_engine.add_evidence_group(
+            answer_id, request.claim_ordinal, request.group_type,
+            [member.model_dump() for member in request.members])}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/v2/answers/{answer_id}/claims/{claim_ordinal}/validate")
+def v2_validate_claim(answer_id: int, claim_ordinal: int, use_nli: bool = True):
+    try:
+        return v2_engine.validate_claim(answer_id, claim_ordinal, use_nli)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/v2/answers/{answer_id}/revalidate")
+def v2_revalidate_answer(answer_id: int):
+    try:
+        return v2_engine.revalidate_answer(answer_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/v2/answers/{answer_id}/claims/{claim_ordinal}/repair-proposals")
+def v2_repair_proposals(answer_id: int, claim_ordinal: int, limit: int = 5, use_nli: bool = True):
+    try:
+        return v2_engine.propose_repairs(answer_id, claim_ordinal, limit, use_nli)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.get("/v2/audit/verify")
+def v2_audit_verify():
+    return v2_engine.verify_audit()
+
+@app.get("/v2/audit/events")
+def v2_audit_events(answer_id: int | None = None):
+    return v2_engine.audit_events(answer_id)
+
+@app.post("/v2/answers/{answer_id}/repair")
+def v2_commit_repair(answer_id: int, request: V2RepairCommitRequest):
+    try:
+        return v2_engine.commit_repair(answer_id, request.claim_ordinal, request.evidence_chunk_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
