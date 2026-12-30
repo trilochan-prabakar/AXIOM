@@ -155,3 +155,86 @@ class AuditCheckpoint(Base):
     signature: Mapped[bytes | None] = mapped_column(LargeBinary)
     external_reference: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2Claim(Base):
+    __tablename__ = "v2_claims"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id"), nullable=False, index=True)
+    logical_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2ClaimVersion(Base):
+    __tablename__ = "v2_claim_versions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    v2_claim_id: Mapped[int] = mapped_column(ForeignKey("v2_claims.id"), nullable=False, index=True)
+    claim_text: Mapped[str] = mapped_column(Text, nullable=False)
+    text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2ClaimOccurrence(Base):
+    __tablename__ = "v2_claim_occurrences"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    v2_claim_version_id: Mapped[int] = mapped_column(ForeignKey("v2_claim_versions.id"), nullable=False)
+    answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False, index=True)
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING")
+    start_offset: Mapped[int | None] = mapped_column(Integer)
+    end_offset: Mapped[int | None] = mapped_column(Integer)
+    __table_args__ = (UniqueConstraint("answer_version_id", "ordinal", name="uq_v2_occurrence_ordinal"),)
+
+
+class V2ClaimLineage(Base):
+    __tablename__ = "v2_claim_lineage"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id"), nullable=False, index=True)
+    from_claim_version_id: Mapped[int | None] = mapped_column(ForeignKey("v2_claim_versions.id"))
+    to_claim_version_id: Mapped[int | None] = mapped_column(ForeignKey("v2_claim_versions.id"))
+    relation: Mapped[str] = mapped_column(String(40), nullable=False)
+    score: Mapped[float] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2EvidenceGroup(Base):
+    __tablename__ = "v2_evidence_groups"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    claim_occurrence_id: Mapped[int] = mapped_column(ForeignKey("v2_claim_occurrences.id"), nullable=False, index=True)
+    group_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2EvidenceGroupMember(Base):
+    __tablename__ = "v2_evidence_group_members"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("v2_evidence_groups.id"), nullable=False)
+    evidence_chunk_id: Mapped[int] = mapped_column(ForeignKey("evidence_chunks.id"), nullable=False)
+    relationship: Mapped[str] = mapped_column(String(20), nullable=False)
+    __table_args__ = (UniqueConstraint("group_id", "evidence_chunk_id", name="uq_v2_group_chunk"),)
+
+
+class V2ClaimValidation(Base):
+    __tablename__ = "v2_claim_validations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    claim_occurrence_id: Mapped[int] = mapped_column(ForeignKey("v2_claim_occurrences.id"), nullable=False, index=True)
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("v2_evidence_groups.id"))
+    evidence_chunk_id: Mapped[int] = mapped_column(ForeignKey("evidence_chunks.id"), nullable=False)
+    entailment: Mapped[float] = mapped_column(nullable=False)
+    contradiction: Mapped[float] = mapped_column(nullable=False)
+    neutral: Mapped[float] = mapped_column(nullable=False)
+    predicted: Mapped[str] = mapped_column(String(20), nullable=False)
+    method: Mapped[str] = mapped_column(String(80), nullable=False)
+    calibrated: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V2AuditEvent(Base):
+    __tablename__ = "v2_audit_events"
+    sequence: Mapped[int] = mapped_column(Integer, primary_key=True)
+    answer_id: Mapped[int | None] = mapped_column(ForeignKey("answers.id"), index=True)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[str] = mapped_column(Text, nullable=False)
+    previous_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
