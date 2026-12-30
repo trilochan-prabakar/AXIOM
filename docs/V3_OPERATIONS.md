@@ -36,6 +36,10 @@ Downgrades are not a routine recovery method. Restore a verified backup when a m
 
 Every API response includes an `X-Request-ID`. Supply a safe caller-generated value (1–64 letters, digits, dots, underscores or hyphens) to correlate a request across the caller and API logs; otherwise the API generates one. API request logs are single-line JSON and include request ID, method, path, status code, elapsed milliseconds and peer IP. They intentionally omit query strings, request bodies, bearer tokens and document contents. Use `/live` for process liveness and `/ready` for database readiness; `/v3/health` remains a compatibility alias for readiness.
 
+## Prometheus metrics
+
+Set `ANSWERPATCH_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint. It exports per-process request counters by HTTP method, normalized route template and status code, plus request-duration histograms. It deliberately omits request IDs, client IPs, workspace/user identifiers, query strings and payloads to avoid sensitive data and unbounded label cardinality. The endpoint is disabled by default; keep it on a private network or restrict scraping at the reverse proxy. Metrics are process-local and reset when the API process restarts. Job outcome and queue-depth metrics are not yet exposed.
+
 ## Worker recovery
 
 The worker uses database-backed leases. On startup and during polling it recovers expired running-job leases. Jobs retry with bounded exponential backoff and become terminally failed after their configured attempt limit. Inspect `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` and worker logs. Do not manually reset a running job until its lease expiry and worker state are understood.
@@ -49,4 +53,4 @@ The worker uses database-backed leases. On startup and during polling it recover
 
 ## Current operational gaps
 
-Automated scheduled backups, tested point-in-time recovery, signed external audit checkpoints, centralized metrics/alerts, and automated secret rotation are not included yet. Operators must supply these controls before production internet exposure.
+Automated scheduled backups, tested point-in-time recovery, signed external audit checkpoints, job/queue metrics, centralized alerting, and automated secret rotation are not included yet. Operators must supply these controls before production internet exposure.

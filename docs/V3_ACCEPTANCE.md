@@ -54,7 +54,8 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] Durable revalidation jobs have explicit states, idempotency keys, bounded retries, failure records and stale-lease recovery.
 - [x] Structured request logs include a validated request ID, method, path, status, duration and peer IP without logging credentials, query strings or document contents; responses return `X-Request-ID`.
 - [x] Liveness (`/live`) is separate from database readiness (`/ready`); Compose gates API-dependent services on readiness.
-- [ ] Metrics expose request latency, job outcomes, queue depth and processing failures without sensitive labels.
+- [x] Opt-in Prometheus metrics expose request counts and latency by normalized route/method/status without sensitive or high-cardinality labels.
+- [ ] Job outcomes, queue depth and processing failures are not yet exposed as metrics.
 - [x] V3 audit-chain verification supports HMAC-signed checkpoints and operator-supplied external references; independent WORM anchoring remains operator-managed.
 - [x] Backup/restore procedures are documented and the PostgreSQL dump/restore path is exercised in CI.
 

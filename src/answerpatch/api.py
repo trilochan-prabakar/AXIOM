@@ -13,7 +13,7 @@ from collections import defaultdict, deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -28,6 +28,13 @@ from .audit import append_v3_audit_event, create_v3_audit_checkpoint, verify_v3_
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+    generate_latest,
+)
 from .auth import (
     ROLE_LEVEL, AuthenticationError, AuthorizationError, authenticate, create_session,
     create_user, hash_password, verify_password, require_workspace_role, resolve_session, revoke_session,
@@ -41,6 +48,24 @@ app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.gete
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
 bearer_scheme = HTTPBearer(auto_error=False)
+_metrics_registry = CollectorRegistry()
+_http_requests = Counter(
+    "answerpatch_http_requests_total",
+    "Total HTTP requests handled by this AnswerPatch process.",
+    ("method", "route", "status_code"),
+    registry=_metrics_registry,
+)
+_http_request_duration = Histogram(
+    "answerpatch_http_request_duration_seconds",
+    "HTTP request duration in seconds.",
+    ("method", "route"),
+    registry=_metrics_registry,
+)
+
+
+def _metrics_enabled() -> bool:
+    return os.getenv("ANSWERPATCH_METRICS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
 
 _allowed_hosts = [host.strip() for host in os.getenv("ANSWERPATCH_ALLOWED_HOSTS", "").split(",") if host.strip()]
 if _allowed_hosts:
@@ -67,6 +92,7 @@ async def restrict_legacy_routes(request, call_next):
         if (
             os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true"
             and path not in {"/health", "/live", "/ready"}
+            and not (path == "/metrics" and _metrics_enabled())
             and not path.startswith("/v3/")
         ):
             response = JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
@@ -99,6 +125,9 @@ async def restrict_legacy_routes(request, call_next):
     except Exception as exc:
         duration_ms = round((time.perf_counter() - started) * 1000, 3)
         route_template = getattr(request.scope.get("route"), "path", "unmatched")
+        if _metrics_enabled():
+            _http_requests.labels(request.method, route_template, "500").inc()
+            _http_request_duration.labels(request.method, route_template).observe(duration_ms / 1000)
         logging.getLogger("answerpatch.request").error(json.dumps({
             "event": "http_request_failed",
             "request_id": request_id,
@@ -113,6 +142,9 @@ async def restrict_legacy_routes(request, call_next):
     duration_ms = round((time.perf_counter() - started) * 1000, 3)
     route_template = getattr(request.scope.get("route"), "path", "unmatched")
     response.headers["X-Request-ID"] = request_id
+    if _metrics_enabled():
+        _http_requests.labels(request.method, route_template, str(response.status_code)).inc()
+        _http_request_duration.labels(request.method, route_template).observe(duration_ms / 1000)
     logging.getLogger("answerpatch.request").info(json.dumps({
         "event": "http_request",
         "request_id": request_id,
@@ -256,6 +288,14 @@ class V2RepairCommitRequest(StrictRequest):
 def liveness():
     """Liveness probe: the API process is accepting requests."""
     return {"status": "ok", "service": "answerpatch-v3"}
+
+
+@app.get("/metrics")
+def metrics():
+    """Expose low-cardinality Prometheus metrics only when explicitly enabled."""
+    if not _metrics_enabled():
+        raise HTTPException(404, "Metrics endpoint is disabled")
+    return Response(generate_latest(_metrics_registry), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/ready")
