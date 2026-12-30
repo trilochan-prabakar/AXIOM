@@ -515,6 +515,16 @@ class AnswerPatchV2:
                     db.execute("SELECT v2_claim_version_id FROM v2_claim_occurrences WHERE id=?",(target_occ_id,)).fetchone()[0],
                     relation["relation"],relation["score"]))
 
+            for index,item in enumerate(new_claims):
+                if item.start_offset <= start_offset < item.end_offset:
+                    target_occurrence=new_v2_occurrences[index]
+                    existing_group=db.execute("SELECT COUNT(*) FROM v2_evidence_groups WHERE claim_occurrence_id=?",
+                                               (target_occurrence,)).fetchone()[0]
+                    if not existing_group:
+                        group_id=db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
+                                             (target_occurrence,"ALTERNATIVE")).lastrowid
+                        db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
+                                   (group_id,evidence_chunk_id,"SUPPORTS"))
             db.execute("UPDATE answers SET current_version_id=? WHERE id=?",(new_av,answer_id))
             event_payload={"claim_ordinal":claim_ordinal,"claim":target_claim_text,"replacement":replacement,
                 "evidence_chunk_id":evidence_chunk_id,"source":source_name,"validation_method":validation.method,
