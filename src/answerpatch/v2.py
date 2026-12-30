@@ -158,14 +158,17 @@ class AnswerPatchV2:
                 WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
             if claim is None:
                 raise ValueError("V2 claim occurrence not found; register answer claims first")
-            groups=db.execute("""SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content
-                FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id
-                JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
-                WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id""",(claim["id"],)).fetchall()
+            groups=db.execute("""`SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content,dv.id AS evidence_version, (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id ORDER BY version_number DESC LIMIT 1) AS latest_version FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id JOIN document_versions dv ON dv.id=ec.document_version_id WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id`""",(claim["id"],)).fetchall()
             if not groups:
                 return {"status":"UNRESOLVED","reason":"No evidence groups are registered","groups":[]}
+            if not any(row["evidence_version"] == row["latest_version"] for row in groups):
+                return {"claim":claim["claim_text"],"status":"UNRESOLVED",
+                        "reason":"All registered evidence is stale; no current evidence group is available",
+                        "groups":[],"evidence_results":[]}
             results=[]
             for row in groups:
+                if row["evidence_version"] != row["latest_version"]:
+                    continue
                 if use_nli and self.validator.available:
                     result=self.validator.validate(claim["claim_text"],row["content"])
                 else:
@@ -230,6 +233,35 @@ class AnswerPatchV2:
                     unchanged.append(claim["ordinal"])
         decisions=[]
         for ordinal in impacted:
+            with connect(self.db_path) as db:
+                claim_row=db.execute("""SELECT co.id,cv.claim_text FROM v2_claim_occurrences co
+                    JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                    JOIN answers a ON a.current_version_id=co.answer_version_id
+                    WHERE a.id=? AND co.ordinal=?""",(answer_id,ordinal)).fetchone()
+                latest_chunks=db.execute("""SELECT ec.id,ec.content,ec.chunk_index,d.name AS source_name,
+                    dv.version_number,dv.id AS document_version_id
+                    FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
+                    JOIN documents d ON d.id=dv.document_id
+                    WHERE dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2
+                        WHERE v2.document_id=d.id) ORDER BY d.name,ec.chunk_index""").fetchall()
+                current_group=db.execute("""SELECT COUNT(*) FROM v2_evidence_groups g
+                    JOIN v2_evidence_group_members m ON m.group_id=g.id
+                    JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
+                    JOIN document_versions dv ON dv.id=ec.document_version_id
+                    WHERE g.claim_occurrence_id=? AND dv.id IN (
+                        SELECT MAX(v2.id) FROM document_versions v2 GROUP BY v2.document_id)""",
+                    (claim_row["id"],)).fetchone()[0]
+                if not current_group and latest_chunks:
+                    from .retrieval import rank_chunks
+                    ranked=rank_chunks(claim_row["claim_text"],[dict(row) for row in latest_chunks],limit=5)
+                    if ranked:
+                        group_id=db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
+                                            (claim_row["id"],"ALTERNATIVE")).lastrowid
+                        for candidate in ranked:
+                            db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
+                                       (group_id,candidate["id"],"SUPPORTS"))
+                        append_audit_event(db,answer_id,"V2_ALTERNATIVE_EVIDENCE_RETRIEVED",
+                            {"claim_ordinal":ordinal,"group_id":group_id,"evidence_chunk_ids":[x["id"] for x in ranked]})
             decisions.append(self.validate_claim(answer_id,ordinal))
         result={"answer_id":answer_id,"selective":True,"method":"dependency_aware_nli_or_explicit_lexical_baseline",
                 "total_claims":len(claims),"revalidated_claims":len(impacted),
