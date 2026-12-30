@@ -27,7 +27,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 ### 2. Identity, access and application security
 - [x] Authentication has secure password/session handling, token-hash storage, guarded bootstrap, password rotation, and secret guidance.
 - [x] RBAC is enforced server-side for workspace membership, invitations and administrative actions.
-- [ ] Cross-workspace access is denied for every source, answer, claim, evidence, audit and job endpoint.
+- [x] Cross-workspace access is denied for V3 document, answer, claim-evidence, audit, invitation, workspace and job endpoints.
 - [x] Request schemas reject invalid/oversized/unexpected input; authentication rate limits are configurable.
 - [x] CORS and trusted hosts are explicit/configurable; V3 uses bearer headers rather than cookies and does not trust forwarded proxy headers by default.
 - [ ] Uploaded files are bounded, normalized, type-checked by content, stored outside executable paths and processed defensively.
