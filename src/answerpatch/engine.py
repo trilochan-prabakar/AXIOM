@@ -106,7 +106,7 @@ class AnswerPatch:
                 latest_chunks=db.execute("SELECT content FROM evidence_chunks WHERE document_version_id=?",(latest["id"],)).fetchall()
                 best=max((overlap_score(occ["claim_text"],c["content"]) for c in latest_chunks),default=0.0)
                 exact=any(normalize(occ["claim_text"]) == normalize(c["content"]) for c in latest_chunks)
-                if exact or best >= 0.8:
+                if exact or best >= 0.9:
                     decisions.append({"claim":occ["claim_text"],"status":"REVALIDATED_SUPPORTED","reason":"Current source retains a close lexical match","score":round(best,3)})
                 else:
                     decisions.append({"claim":occ["claim_text"],"status":"UNRESOLVED","reason":"Previous evidence changed or disappeared; baseline cannot safely infer a replacement","score":round(best,3)})
