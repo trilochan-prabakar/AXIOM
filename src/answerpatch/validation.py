@@ -71,6 +71,9 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
         "contradiction": result.contradiction,
         "neutral": result.neutral,
         "calibrated": result.calibrated,
+        "temperature": validator.calibrator.temperature,
+        "entailment_threshold": entailment_threshold,
+        "contradiction_threshold": contradiction_threshold,
         "reason": None if supported else "NLI did not meet conservative support thresholds",
     }
 
