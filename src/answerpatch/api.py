@@ -18,7 +18,7 @@ from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
-from .audit import append_audit_event, verify_audit_chain
+from .audit import append_audit_event, create_audit_checkpoint, verify_audit_chain, verify_audit_checkpoints
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -139,6 +139,10 @@ class WorkspaceCreateRequest(StrictRequest):
 class WorkspaceMemberRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     role: str = Field(default="member", min_length=1, max_length=20)
+
+
+class AuditCheckpointRequest(StrictRequest):
+    external_reference: str | None = Field(default=None, max_length=500)
 
 
 class WorkspaceInvitationRequest(StrictRequest):
@@ -438,6 +442,46 @@ def v3_accept_invitation(
         "user": {"id": target.id, "email": target.email},
         "workspace": {"id": workspace.id, "name": workspace.name, "role": invitation.role},
     }
+
+
+@app.post("/v3/workspaces/{workspace_id}/audit/checkpoints", status_code=201)
+def v3_create_audit_checkpoint(
+    workspace_id: int,
+    request: AuditCheckpointRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    try:
+        checkpoint = create_audit_checkpoint(db, workspace_id)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if request.external_reference:
+        checkpoint.external_reference = request.external_reference
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="AUDIT_CHECKPOINT_CREATED", entity_type="audit_checkpoint", entity_id=checkpoint.id,
+        payload={"sequence": checkpoint.sequence, "chain_hash": checkpoint.chain_hash,
+                 "key_id": checkpoint.key_id, "external_reference": checkpoint.external_reference},
+    )
+    return {"id": checkpoint.id, "sequence": checkpoint.sequence, "chain_hash": checkpoint.chain_hash,
+            "signature": checkpoint.signature, "key_id": checkpoint.key_id,
+            "external_reference": checkpoint.external_reference}
+
+
+@app.get("/v3/workspaces/{workspace_id}/audit/checkpoints/verify")
+def v3_verify_audit_checkpoints(
+    workspace_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    try:
+        return verify_audit_checkpoints(db, workspace_id)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 @app.get("/v3/workspaces/{workspace_id}/audit/verify")

@@ -152,9 +152,17 @@ def verify_audit_checkpoints(session: Session, workspace_id: int) -> dict:
     for checkpoint in checkpoints:
         message = f"{workspace_id}:{checkpoint.sequence}:{checkpoint.chain_hash}".encode("utf-8")
         expected = hmac.new(key.encode("utf-8"), message, hashlib.sha256).hexdigest()
+        event = session.scalar(select(V3AuditEvent).where(
+            V3AuditEvent.workspace_id == workspace_id,
+            V3AuditEvent.sequence == checkpoint.sequence,
+        )) if checkpoint.sequence else None
+        chain_anchor_valid = (
+            checkpoint.chain_hash == GENESIS_HASH if checkpoint.sequence == 0
+            else event is not None and event.event_hash == checkpoint.chain_hash
+        )
         verified.append({
             "sequence": checkpoint.sequence,
-            "valid": hmac.compare_digest(expected, checkpoint.signature),
+            "valid": hmac.compare_digest(expected, checkpoint.signature) and chain_anchor_valid,
             "key_id": checkpoint.key_id,
             "external_reference": checkpoint.external_reference,
         })
