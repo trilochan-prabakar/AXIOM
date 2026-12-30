@@ -52,6 +52,20 @@ def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatc
         assert client.get("/v3/workspaces", headers=login_headers).status_code == 200
         assert client.post("/v3/auth/logout", headers=login_headers).status_code == 200
         assert client.get("/v3/me", headers=login_headers).status_code == 401
+        active_login = client.post("/v3/auth/login", json={
+            "email": "owner@example.test", "password": "a-very-long-test-password",
+        })
+        active_headers = {"Authorization": "Bearer " + active_login.json()["access_token"]}
+        changed = client.post("/v3/auth/change-password", headers=active_headers, json={
+            "current_password": "a-very-long-test-password",
+            "new_password": "a-different-long-password",
+        })
+        assert changed.status_code == 200
+        assert changed.json()["reauthentication_required"] is True
+        assert client.get("/v3/me", headers=active_headers).status_code == 401
+        assert client.post("/v3/auth/login", json={
+            "email": "owner@example.test", "password": "a-different-long-password",
+        }).status_code == 200
 
         # A separate user cannot enumerate or read another user's workspace.
         with factory() as db:
