@@ -329,8 +329,12 @@ class AnswerPatchV2:
                                        (group_id,candidate["id"],"SUPPORTS"))
                         append_audit_event(db,answer_id,"V2_ALTERNATIVE_EVIDENCE_RETRIEVED",
                             {"claim_ordinal":ordinal,"group_id":group_id,"evidence_chunk_ids":[x["id"] for x in ranked]})
-            decisions.append(self.validate_claim(answer_id,ordinal))
-        result={"answer_id":answer_id,"selective":True,"method":"dependency_aware_nli_or_explicit_lexical_baseline",
+            decision=self.validate_claim(answer_id,ordinal)
+            decision["claim_ordinal"]=ordinal
+            decisions.append(decision)
+        with connect(self.db_path) as db:
+            current_answer=db.execute("SELECT current_version_id FROM answers WHERE id=?",(answer_id,)).fetchone()
+        result={"answer_id":answer_id,"answer_version_id":current_answer["current_version_id"],"selective":True,"method":"dependency_aware_nli_or_explicit_lexical_baseline",
                 "total_claims":len(claims),"revalidated_claims":len(impacted),
                 "preserved_without_revalidation":len(unchanged),"full_regeneration_claims":len(claims),
                 "avoided_revalidations":len(unchanged),"missing_evidence_claim_ordinals":missing_evidence,
