@@ -122,3 +122,10 @@ def expected_calibration_error(confidences: list[float], correct: list[bool], bi
             accuracy = sum(correct[j] for j in indices) / len(indices)
             error += len(indices) / len(confidences) * abs(avg_conf - accuracy)
     return error
+
+def fit_calibration_file(input_path: str | Path, output_path: str | Path) -> dict:
+    """Fit temperature from JSON {probabilities: [...], labels: [...]} and write calibration metadata."""
+    source = json.loads(Path(input_path).read_text(encoding="utf-8"))
+    report = fit_temperature(source["probabilities"], source["labels"])
+    Path(output_path).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return report
