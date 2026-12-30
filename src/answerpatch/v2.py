@@ -246,7 +246,7 @@ class AnswerPatchV2:
                 results.append({"group_id":row["id"],"group_type":row["group_type"],
                     "evidence_chunk_id":row["evidence_chunk_id"],"relationship":row["relationship"],
                     "entailment":result.entailment,"contradiction":result.contradiction,
-                    "neutral":result.neutral,"predicted":result.predicted,"method":result.method,"relevance":result.relevance})
+                    "neutral":result.neutral,"predicted":result.predicted,"method":result.method,"relevance":result.relevance,"calibrated":result.calibrated})
             by_group={}
             for item in results: by_group.setdefault(item["group_id"],[]).append(item)
             group_decisions=[]
