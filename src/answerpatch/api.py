@@ -1,9 +1,10 @@
 """HTTP API for the AnswerPatch V2 application."""
 from __future__ import annotations
 import os
+import hmac
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
@@ -116,8 +117,17 @@ def v3_health(db: Session = Depends(get_v3_session)):
 
 
 @app.post("/v3/bootstrap", status_code=201)
-def v3_bootstrap(request: BootstrapRequest, db: Session = Depends(get_v3_session)):
-    """Create the first owner/workspace exactly once; this endpoint then permanently closes."""
+def v3_bootstrap(
+    request: BootstrapRequest,
+    bootstrap_token: str | None = Header(default=None, alias="X-Bootstrap-Token"),
+    db: Session = Depends(get_v3_session),
+):
+    """Create the first owner/workspace exactly once, guarded by an operator secret."""
+    configured_token = os.getenv("ANSWERPATCH_BOOTSTRAP_TOKEN", "")
+    if len(configured_token) < 32:
+        raise HTTPException(503, "Initial bootstrap is disabled until a strong ANSWERPATCH_BOOTSTRAP_TOKEN is configured")
+    if not bootstrap_token or not hmac.compare_digest(bootstrap_token, configured_token):
+        raise HTTPException(403, "Invalid bootstrap token")
     if db.scalar(select(User.id).limit(1)) is not None:
         raise HTTPException(409, "Initial bootstrap is already complete")
     try:

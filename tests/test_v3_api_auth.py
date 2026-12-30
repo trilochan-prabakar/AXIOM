@@ -19,11 +19,13 @@ def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatc
                 raise
 
     monkeypatch.setattr(api, "v3_session_factory", factory)
+    monkeypatch.setenv("ANSWERPATCH_BOOTSTRAP_TOKEN", "test-bootstrap-secret-that-is-long-enough")
     api.app.dependency_overrides[api.get_v3_session] = override_session
     client = TestClient(api.app)
     try:
         assert client.get("/v3/me").status_code == 401
-        created = client.post("/v3/bootstrap", json={
+        assert client.post("/v3/bootstrap", json={"email": "blocked@example.test", "password": "a-very-long-test-password", "workspace_name": "Blocked"}).status_code == 403
+        created = client.post("/v3/bootstrap", headers={"X-Bootstrap-Token": "test-bootstrap-secret-that-is-long-enough"}, json={
             "email": "owner@example.test",
             "password": "a-very-long-test-password",
             "workspace_name": "Primary Workspace",
@@ -34,7 +36,7 @@ def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatc
         assert client.post("/v3/bootstrap", json={
             "email": "other@example.test", "password": "another-long-password",
             "workspace_name": "Other",
-        }).status_code == 409
+        }, headers={"X-Bootstrap-Token": "test-bootstrap-secret-that-is-long-enough"}).status_code == 409
         assert client.get("/v3/me", headers=owner_headers).json()["email"] == "owner@example.test"
         assert len(client.get("/v3/workspaces", headers=owner_headers).json()) == 1
 
