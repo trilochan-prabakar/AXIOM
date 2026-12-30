@@ -73,8 +73,20 @@ class NLIValidator:
     def validate(self, claim: str, evidence: str) -> NLIResult:
         if not claim.strip() or not evidence.strip():
             raise ValueError("claim and evidence must be non-empty")
-        raw = self._load()(sequences=evidence, candidate_labels=list(LABELS), hypothesis_template="This evidence {} the claim: " + claim)
-        scores = dict(zip(raw["labels"], raw["scores"]))
+        candidate_map = {
+            "supports": "entailment",
+            "contradicts": "contradiction",
+            "is neutral with respect to": "neutral",
+            "entailment": "entailment",
+            "contradiction": "contradiction",
+            "neutral": "neutral",
+        }
+        raw = self._load()(
+            sequences=evidence,
+            candidate_labels=["supports", "contradicts", "is neutral with respect to"],
+            hypothesis_template="This evidence {} the following claim: " + claim,
+        )
+        scores = {candidate_map[label]: score for label, score in zip(raw["labels"], raw["scores"])}
         calibrated = self.calibrator.calibrate(scores)
         predicted = max(calibrated, key=calibrated.get)
         return NLIResult(**calibrated, predicted=predicted, method=f"transformers:{self.model_name}", calibrated=self.is_calibrated)
