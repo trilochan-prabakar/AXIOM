@@ -48,10 +48,10 @@ def test_complete_source_evolution_and_approved_repair_workflow(tmp_path):
     assert maintenance["status"] == "REVIEW_REQUIRED"
     repaired = app.approve_repair(
         answer["answer_id"], 0,
-        "Employees may work remotely on Mondays, Wednesdays and Fridays.",
+        "Employees may work remotely on Mondays, Tuesdays and Fridays.",
         "handbook",
     )
     assert repaired["status"] == "REPAIR_COMMITTED"
-    assert "Wednesdays" in app.show_answer(answer["answer_id"])["answer"]
-    assert "Wednesdays" not in app.answer_versions(answer["answer_id"])[0]["answer_text"]
+    assert "Tuesdays" in app.show_answer(answer["answer_id"])["answer"]
+    assert "Tuesdays" not in app.answer_versions(answer["answer_id"])[0]["answer_text"]
     assert app.events(answer["answer_id"])[-1]["event_type"] == "CLAIM_REPAIR_APPROVED"
