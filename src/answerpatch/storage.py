@@ -12,8 +12,7 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE TABLE IF NOT EXISTS document_versions (
  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES documents(id),
  version_number INTEGER NOT NULL, content_hash TEXT NOT NULL, content TEXT NOT NULL,
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(document_id, version_number),
- 
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(document_id, version_number)
 );
 CREATE TABLE IF NOT EXISTS evidence_chunks (
  id INTEGER PRIMARY KEY, document_version_id INTEGER NOT NULL REFERENCES document_versions(id),
