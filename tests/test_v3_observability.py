@@ -1,5 +1,5 @@
 import json
-import logging
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from answerpatch import api
@@ -9,11 +9,13 @@ from answerpatch.models import Base
 
 def test_request_id_is_returned_and_logged_as_structured_event(caplog):
     client = TestClient(api.app)
-    with caplog.at_level(logging.INFO, logger="answerpatch.request"):
+    logger = __import__("logging").getLogger("answerpatch.request")
+    with patch.object(logger, "info") as info:
         response = client.get("/live", headers={"X-Request-ID": "trace-2026.12.31"})
     assert response.status_code == 200
     assert response.headers["X-Request-ID"] == "trace-2026.12.31"
-    event = json.loads(next(record.message for record in caplog.records if record.name == "answerpatch.request"))
+    info.assert_called_once()
+    event = json.loads(info.call_args.args[0])
     assert event["event"] == "http_request"
     assert event["request_id"] == "trace-2026.12.31"
     assert event["method"] == "GET"
