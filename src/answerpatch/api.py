@@ -158,7 +158,7 @@ def v2_revalidate_answer(answer_id: int):
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
 
-@app.get("/v2/answers/{answer_id}/claims/{claim_ordinal}/repair-proposals")
+@app.post("/v2/answers/{answer_id}/claims/{claim_ordinal}/repair-proposals")
 def v2_repair_proposals(answer_id: int, claim_ordinal: int, limit: int = 5, use_nli: bool = True):
     try:
         return v2_engine.propose_repairs(answer_id, claim_ordinal, limit, use_nli)
