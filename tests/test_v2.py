@@ -1,8 +1,9 @@
 from answerpatch.engine import AnswerPatch
 from answerpatch.v2 import AnswerPatchV2
 from answerpatch.claims import extract_atomic_claims, infer_lineage
-from answerpatch.nli import TemperatureCalibrator, expected_calibration_error, fit_temperature
+from answerpatch.nli import TemperatureCalibrator, expected_calibration_error, fit_temperature, fit_calibration_file
 import sqlite3
+import json
 import pytest
 
 
@@ -322,3 +323,14 @@ def test_joint_group_does_not_pass_when_a_required_member_becomes_stale(tmp_path
     assert result["status"] == "UNRESOLVED"
     assert result["groups"][0]["supported"] is False
     assert result["groups"][0]["stale_required_count"] == 1
+
+def test_calibration_file_round_trip(tmp_path):
+    source = tmp_path / "calibration-input.json"
+    target = tmp_path / "calibration.json"
+    source.write_text(json.dumps({
+        "probabilities": [{"entailment": 0.8, "contradiction": 0.1, "neutral": 0.1}],
+        "labels": ["entailment"],
+    }), encoding="utf-8")
+    report = fit_calibration_file(source, target)
+    assert json.loads(target.read_text(encoding="utf-8"))["temperature"] == report["temperature"]
+    assert TemperatureCalibrator.from_file(target).temperature == report["temperature"]
