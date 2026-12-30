@@ -1,4 +1,6 @@
 import pytest
+from docx import Document
+from pypdf import PdfWriter
 
 from answerpatch.ingestion import read_document, read_directory
 
@@ -10,12 +12,37 @@ def test_reads_text_and_markdown(tmp_path):
     assert len(read_directory(tmp_path)) == 2
 
 
-def test_rejects_unsupported_and_empty_files(tmp_path):
-    pdf = tmp_path / "scan.pdf"
-    pdf.write_text("not parsed", encoding="utf-8")
+def test_reads_docx_paragraphs_and_tables(tmp_path):
+    path = tmp_path / "policy.docx"
+    doc = Document()
+    doc.add_paragraph("Support is open weekdays.")
+    table = doc.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Response"
+    table.cell(0, 1).text = "Two days"
+    doc.save(path)
+    content = read_document(path)
+    assert "Support is open weekdays." in content
+    assert "Response | Two days" in content
+
+
+def test_reads_text_pdf_or_rejects_empty_pdf(tmp_path):
+    path = tmp_path / "empty.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    with path.open("wb") as stream:
+        writer.write(stream)
+    with pytest.raises(ValueError, match="No extractable text"):
+        read_document(path)
+
+
+def test_rejects_unsupported_empty_and_missing_files(tmp_path):
+    unsupported = tmp_path / "scan.csv"
+    unsupported.write_text("not parsed", encoding="utf-8")
     empty = tmp_path / "empty.txt"
     empty.write_text("", encoding="utf-8")
     with pytest.raises(ValueError):
-        read_document(pdf)
+        read_document(unsupported)
     with pytest.raises(ValueError):
         read_document(empty)
+    with pytest.raises(ValueError):
+        read_document(tmp_path / "missing.txt")
