@@ -46,6 +46,14 @@ async def upload_source(file: UploadFile = File(...), name: str | None = None):
     except (ValueError, OSError) as exc:
         raise HTTPException(400, str(exc)) from exc
 
+@app.get("/sources/{source_name}/versions")
+def source_versions(source_name: str):
+    try:
+        return engine.source_versions(source_name)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @app.post("/ask")
 def ask(request: AskRequest):
     try:
