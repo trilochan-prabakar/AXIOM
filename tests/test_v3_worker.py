@@ -22,7 +22,8 @@ def test_revalidation_worker_preserves_claim_when_current_source_contains_it(tmp
         db.add_all([old, new])
         db.flush()
         old_chunk = EvidenceChunk(document_version_id=old.id, chunk_index=0, content="Retention is 30 days.", content_hash="c"*64)
-        db.add(old_chunk)
+        new_chunk = EvidenceChunk(document_version_id=new.id, chunk_index=0, content="Retention is 30 days. Backups run nightly.", content_hash="g"*64)
+        db.add_all([old_chunk, new_chunk])
         db.flush()
         answer = Answer(workspace_id=workspace.id, question="What is the retention period?")
         db.add(answer)
@@ -48,6 +49,14 @@ def test_revalidation_worker_preserves_claim_when_current_source_contains_it(tmp
         job = db.query(BackgroundJob).filter_by(idempotency_key="worker-test").one()
         assert job.status == "completed"
         assert db.query(EvidenceSnapshot).count() == 2
+        answer = db.get(Answer, answer_id)
+        versions = db.query(AnswerVersion).filter_by(answer_id=answer_id).order_by(AnswerVersion.version_number).all()
+        assert db.get(AnswerVersion, answer.current_version_id).version_number == 2
+        assert versions[0].answer_text == versions[1].answer_text
+        historical = db.query(ClaimOccurrence).filter_by(answer_version_id=versions[0].id).one()
+        current = db.query(ClaimOccurrence).filter_by(answer_version_id=versions[1].id).one()
+        assert historical.status == "SUPPORTED"
+        assert current.status == "SUPPORTED"
     engine.dispose()
 
 
