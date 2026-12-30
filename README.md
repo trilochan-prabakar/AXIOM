@@ -108,6 +108,10 @@ python -m pytest
 ruff check .
 ```
 
+## Security
+
+Read [docs/SECURITY.md](docs/SECURITY.md) before deployment. V1 is local-first and has no authentication; do not expose its ports to untrusted networks.
+
 ## V1 limitations
 
 - Retrieval is lexical; semantic embeddings and reranking are later-version work.
