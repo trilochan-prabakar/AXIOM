@@ -976,13 +976,37 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
         )
         db.add(claim_version)
         db.flush()
-        db.add(V2ClaimOccurrence(
+        v2_occurrence = V2ClaimOccurrence(
             v2_claim_version_id=claim_version.id,
             answer_version_id=answer_version.id,
             ordinal=ordinal,
             status=claim_status,
-        ))
+        )
+        db.add(v2_occurrence)
+        db.flush()
+        group = None
+        if supporting_chunks:
+            group = V2EvidenceGroup(claim_occurrence_id=v2_occurrence.id, group_type="ALTERNATIVE")
+            db.add(group)
+            db.flush()
         for chunk in supporting_chunks:
+            if group is not None:
+                db.add(V2EvidenceGroupMember(
+                    group_id=group.id,
+                    evidence_chunk_id=chunk.id,
+                    relationship="SUPPORTS" if claim_status == "SUPPORTED" else "CONTEXTUALIZES",
+                ))
+                db.add(V2ClaimValidation(
+                    claim_occurrence_id=v2_occurrence.id,
+                    group_id=group.id,
+                    evidence_chunk_id=chunk.id,
+                    entailment=float(validation.get("entailment", 0.0)),
+                    contradiction=float(validation.get("contradiction", 0.0)),
+                    neutral=float(validation.get("neutral", 1.0)),
+                    predicted="entailment" if claim_status == "SUPPORTED" else "neutral",
+                    method=validation.get("method", "unresolved"),
+                    calibrated=bool(validation.get("calibrated", False)),
+                ))
             db.add(EvidenceSnapshot(
                 occurrence_id=occurrence.id,
                 evidence_chunk_id=chunk.id,
