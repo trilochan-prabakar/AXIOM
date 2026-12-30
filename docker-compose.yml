@@ -56,6 +56,19 @@ services:
       retries: 5
     restart: unless-stopped
 
+  ui:
+    build:
+      context: .
+    command: ["streamlit", "run", "src/answerpatch/ui_v3.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+    ports:
+      - "127.0.0.1:${ANSWERPATCH_UI_PORT:-8501}:8501"
+    environment:
+      ANSWERPATCH_V3_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
   worker:
     build:
       context: .

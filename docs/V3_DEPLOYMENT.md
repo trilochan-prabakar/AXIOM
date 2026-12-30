@@ -1,6 +1,6 @@
 # V3 deployment guide
 
-V3 is under active development on `v3-development`. Do not treat this guide as a declaration that every V3 acceptance gate is complete. The production Compose profile below runs the authenticated V3 API against PostgreSQL and starts a durable worker. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy Streamlit interface.
+V3 is under active development on `v3-development`. Do not treat this guide as a declaration that every V3 acceptance gate is complete. The Compose profile below runs the authenticated V3 API against PostgreSQL, a durable worker, and a separate authenticated multi-workspace Streamlit UI. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy V1/V2 interface.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ docker compose ps
 docker compose logs -f api worker
 ```
 
-The API container runs `alembic upgrade head` before starting. PostgreSQL health is checked before API startup, and the worker waits for the API readiness check. Containers run as an unprivileged user. PostgreSQL data is persisted in the `answerpatch-postgres` volume.
+The API container runs `alembic upgrade head` before starting. PostgreSQL health is checked before API startup, and the worker and V3 UI wait for the API readiness check. Containers run as an unprivileged user. PostgreSQL data is persisted in the `answerpatch-postgres` volume. The V3 UI is available at `http://127.0.0.1:8501` by default; set `ANSWERPATCH_UI_PORT` to change its local port. The UI connects to the internal API service and never receives database credentials.
 
 ## One-time bootstrap
 
@@ -95,7 +95,7 @@ Do not use `docker compose down -v` unless intentionally deleting the database v
 ## Current scope and limitations
 
 - The V3 API currently supports workspace invitations, TXT/Markdown/PDF/DOCX document ingestion, immutable source versions, evidence chunking, atomic claim extraction, extractive answers, queued conservative revalidation, explicitly approved evidence-checked repair, immutable answer history and append-only hash-chained workspace audit events. OCR is optional and disabled by default.
-- full V2 claim/evidence-group semantics, human-approved V3 repair, external audit checkpoint signing, metrics and a web UI are not yet integrated into the V3-only application surface.
+- Full V2 claim/evidence-group semantics, metrics, request correlation, parser sandboxing and external WORM audit anchoring are not yet integrated into the V3-only application surface.
 - The V1/V2 CLI, UI and domain engines still use their legacy SQLite storage path. The V3 Compose profile blocks legacy HTTP routes; it does not claim PostgreSQL parity for those legacy interfaces.
 - Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
 - Add TLS, rate limiting, request-size controls, monitoring, secret rotation and a managed backup policy at the reverse proxy/hosting layer before public exposure.
