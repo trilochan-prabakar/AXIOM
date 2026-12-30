@@ -18,6 +18,7 @@ from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
+from .audit import append_audit_event, verify_audit_chain
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -429,6 +430,23 @@ def v3_accept_invitation(
     }
 
 
+@app.get("/v3/workspaces/{workspace_id}/audit/verify")
+def v3_verify_audit_chain(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    return verify_audit_chain(db, workspace_id)
+
+
+@app.get("/v3/workspaces/{workspace_id}/audit/events")
+def v3_list_audit_events(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "admin")
+    from .models import V3AuditEvent
+    events = db.scalars(select(V3AuditEvent).where(V3AuditEvent.workspace_id == workspace_id).order_by(V3AuditEvent.sequence)).all()
+    return [{"sequence": event.sequence, "actor_user_id": event.actor_user_id, "event_type": event.event_type,
+             "entity_type": event.entity_type, "entity_id": event.entity_id, "payload": event.payload,
+             "previous_hash": event.previous_hash, "event_hash": event.event_hash, "created_at": event.created_at}
+            for event in events]
+
+
 @app.get("/v3/workspaces/{workspace_id}/members")
 def v3_list_members(
     workspace_id: int,
@@ -626,6 +644,13 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     for index, chunk in enumerate(chunks):
         db.add(EvidenceChunk(document_version_id=version.id, chunk_index=index, content=chunk, content_hash=hashlib.sha256(chunk.encode("utf-8")).hexdigest()))
     db.flush()
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="DOCUMENT_VERSION_CREATED", entity_type="document",
+        entity_id=document.id,
+        payload={"version_id": version.id, "version_number": version.version_number,
+                 "content_hash": digest, "chunk_count": len(chunks)},
+    )
     return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name, "version_id": version.id, "version_number": version.version_number, "content_hash": digest, "chunk_count": len(chunks), "unchanged": False}
 
 
@@ -755,6 +780,12 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
             ordinal += 1
     answer.current_version_id = answer_version.id
     db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="ANSWER_CREATED", entity_type="answer", entity_id=answer.id,
+        payload={"answer_version_id": answer_version.id, "claim_count": ordinal,
+                 "evidence_chunk_ids": [item[1].id for item in ranked]},
+    )
     db.flush()
     return {"status": "ANSWERED_EXTRACTIVELY", "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "evidence": [{"chunk_id": chunk.id, "source": source, "source_version": version, "content": chunk.content, "score": score} for score, chunk, source, version in ranked]}
 
@@ -841,6 +872,11 @@ def v3_enqueue_revalidation(workspace_id: int, answer_id: int, request: V3Revali
         job = enqueue_job(db, workspace_id=workspace_id, actor_user_id=user.id, job_type="revalidate_answer", idempotency_key=request.idempotency_key, payload={"answer_id": answer_id})
     except JobStateError as exc:
         raise HTTPException(409, str(exc)) from exc
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="ANSWER_REVALIDATION_QUEUED", entity_type="answer", entity_id=answer.id,
+        payload={"job_id": job.id, "idempotency_key": job.idempotency_key},
+    )
     return {"job_id": job.id, "status": job.status, "idempotency_key": job.idempotency_key}
 
 
@@ -973,6 +1009,14 @@ def v3_approve_repair(
             "answer_version": next_version.version_number,
         }, sort_keys=True),
     ))
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="CLAIM_REPAIR_APPROVED", entity_type="answer", entity_id=answer.id,
+        payload={"claim_ordinal": request.claim_ordinal, "source_document_id": document.id,
+                 "source_version_id": latest.id, "evidence_chunk_id": matched.id,
+                 "previous_claim": target.claim_text, "replacement_claim": replacement_text,
+                 "answer_version": next_version.version_number},
+    )
     db.flush()
     return {"status": "REPAIR_COMMITTED", "answer_id": answer.id, "answer_version": next_version.version_number, "answer": updated_text, "repaired_claim": replacement_text, "evidence_chunk_id": matched.id}
 
