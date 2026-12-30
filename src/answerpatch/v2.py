@@ -183,20 +183,97 @@ class AnswerPatchV2:
             group_decisions=[]
             for gid,items in by_group.items():
                 gtype=items[0]["group_type"]
-                supporting=[x for x in items if x["relationship"]=="SUPPORTS" and x["predicted"]=="entailment"]
-                contradicting=[x for x in items if x["relationship"]=="CONTRADICTS" and x["predicted"]=="entailment"]
+                supporting=[x for x in items if x["relationship"]=="SUPPORTS" and
+                            x["entailment"] >= 0.80 and x["contradiction"] < 0.20]
+                contradicting=[x for x in items if x["contradiction"] >= 0.80]
+                required=[x for x in items if x["relationship"]=="SUPPORTS"]
                 if gtype=="ALTERNATIVE":
                     passed=bool(supporting)
                 else:
-                    passed=len(supporting)==len([x for x in items if x["relationship"]=="SUPPORTS"]) and bool(supporting)
+                    passed=bool(required) and len(supporting)==len(required)
                 group_decisions.append({"group_id":gid,"group_type":gtype,"supported":passed,
-                                        "support_count":len(supporting),"contradiction_count":len(contradicting)})
+                                        "support_count":len(supporting),"required_support_count":len(required),
+                                        "contradiction_count":len(contradicting)})
             any_support=any(x["supported"] for x in group_decisions)
             any_contradiction=any(x["contradiction_count"] for x in group_decisions)
             status="CONFLICTED" if any_support and any_contradiction else ("SUPPORTED" if any_support else ("CONTRADICTED" if any_contradiction else "UNRESOLVED"))
             append_audit_event(db,answer_id,"V2_CLAIM_VALIDATED",
                 {"claim_ordinal":claim_ordinal,"status":status,"results":results,"groups":group_decisions})
             return {"claim":claim["claim_text"],"status":status,"groups":group_decisions,"evidence_results":results}
+
+    def revalidate_answer(self, answer_id: int) -> dict:
+        """Revalidate only claims whose registered evidence groups reference superseded versions."""
+        with connect(self.db_path) as db:
+            answer=db.execute("SELECT current_version_id FROM answers WHERE id=?",(answer_id,)).fetchone()
+            if answer is None:
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            av_id=answer["current_version_id"]
+            claims=db.execute("""SELECT co.ordinal,cv.claim_text,co.id FROM v2_claim_occurrences co
+                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                WHERE co.answer_version_id=? ORDER BY co.ordinal""",(av_id,)).fetchall()
+            if not claims:
+                raise ValueError("Register V2 claims before revalidation")
+            impacted=[]
+            unchanged=[]
+            for claim in claims:
+                refs=db.execute("""SELECT DISTINCT dv.document_id,dv.id AS evidence_version,
+                    (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id
+                     ORDER BY version_number DESC LIMIT 1) AS latest_version
+                    FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id
+                    JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
+                    JOIN document_versions dv ON dv.id=ec.document_version_id
+                    WHERE g.claim_occurrence_id=?""",(claim["id"],)).fetchall()
+                stale=any(row["evidence_version"] != row["latest_version"] for row in refs)
+                if stale:
+                    impacted.append(claim["ordinal"])
+                else:
+                    unchanged.append(claim["ordinal"])
+        decisions=[]
+        for ordinal in impacted:
+            decisions.append(self.validate_claim(answer_id,ordinal))
+        result={"answer_id":answer_id,"selective":True,"method":"dependency_aware_nli_or_explicit_lexical_baseline",
+                "total_claims":len(claims),"revalidated_claims":len(impacted),
+                "preserved_without_revalidation":len(unchanged),"full_regeneration_claims":len(claims),
+                "avoided_revalidations":len(unchanged),"decisions":decisions,
+                "status":"REVIEW_REQUIRED" if any(d["status"]!="SUPPORTED" for d in decisions) else "REVALIDATED"}
+        with connect(self.db_path) as db:
+            append_audit_event(db,answer_id,"V2_SELECTIVE_REVALIDATION_COMPLETED",result)
+        return result
+
+    def propose_repairs(self, answer_id: int, claim_ordinal: int, limit: int = 5,
+                        use_nli: bool = True) -> dict:
+        """Rank current-source sentences that may repair a claim; proposals never auto-commit."""
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        with connect(self.db_path) as db:
+            claim=db.execute("""SELECT cv.claim_text FROM v2_claim_occurrences co
+                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                JOIN answers a ON a.current_version_id=co.answer_version_id
+                WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
+            if claim is None:
+                raise ValueError("V2 claim occurrence not found")
+            chunks=db.execute("""SELECT ec.id,ec.content,ec.content_hash,d.name AS source_name,dv.version_number
+                FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
+                JOIN documents d ON d.id=dv.document_id
+                WHERE dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2
+                    WHERE v2.document_id=d.id) ORDER BY d.name,ec.chunk_index""").fetchall()
+        from .text import overlap_score
+        ranked=sorted(chunks,key=lambda row:overlap_score(claim["claim_text"],row["content"]),reverse=True)
+        candidates=[]
+        for row in ranked:
+            result=self.validator.validate(claim["claim_text"],row["content"]) if use_nli and self.validator.available else lexical_baseline(claim["claim_text"],row["content"])
+            if result.entailment >= 0.80 and result.contradiction < 0.20:
+                candidates.append({"evidence_chunk_id":row["id"],"replacement":row["content"],
+                    "source_name":row["source_name"],"source_version":row["version_number"],
+                    "entailment":result.entailment,"contradiction":result.contradiction,
+                    "method":result.method})
+            if len(candidates)>=limit:
+                break
+        with connect(self.db_path) as db:
+            append_audit_event(db,answer_id,"V2_REPAIR_PROPOSALS_GENERATED",
+                {"claim_ordinal":claim_ordinal,"candidate_count":len(candidates),"candidates":candidates})
+        return {"claim":claim["claim_text"],"candidates":candidates,
+                "requires_human_approval":True,"status":"CANDIDATES_FOUND" if candidates else "NO_SAFE_CANDIDATE"}
 
     def verify_audit(self) -> dict:
         with connect(self.db_path) as db:
