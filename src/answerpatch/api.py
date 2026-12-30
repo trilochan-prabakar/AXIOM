@@ -10,7 +10,7 @@ from .ingestion import read_document
 from .v2 import AnswerPatchV2
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
-app = FastAPI(title="AnswerPatch API", version="1.0.0")
+app = FastAPI(title="AnswerPatch API", version="2.0.0")
 engine = AnswerPatch(DB_PATH)
 v2_engine = AnswerPatchV2(DB_PATH)
 
