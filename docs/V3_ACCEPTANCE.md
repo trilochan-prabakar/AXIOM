@@ -30,7 +30,8 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] Cross-workspace access is denied for V3 document, answer, claim-evidence, audit, invitation, workspace and job endpoints.
 - [x] Request schemas reject invalid/oversized/unexpected input; authentication rate limits are configurable.
 - [x] CORS and trusted hosts are explicit/configurable; V3 uses bearer headers rather than cookies and does not trust forwarded proxy headers by default.
-- [ ] Uploaded files are bounded, normalized, type-checked by content, stored outside executable paths and processed defensively.
+- [x] Uploads have byte and extracted-text limits; PDF page count is capped; DOCX package member paths, duplicate names, encryption, entry count, expanded size and compression ratio are checked before parsing.
+- [ ] Parser sandboxing, enforceable CPU/memory budgets and comprehensive file-signature validation remain incomplete.
 - [ ] Prompt-injection boundaries treat document contents and retrieved evidence as untrusted data.
 - [ ] Security tests cover authentication bypass, privilege escalation, IDOR/tenant escape, upload abuse and injection cases.
 

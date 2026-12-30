@@ -44,6 +44,10 @@ Set `ANSWERPATCH_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint.
 
 The worker uses database-backed leases. On startup and during polling it recovers expired running-job leases. Jobs retry with bounded exponential backoff and become terminally failed after their configured attempt limit. Inspect `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` and worker logs. Do not manually reset a running job until its lease expiry and worker state are understood.
 
+## Document parser boundary
+
+The V3 upload path enforces the 25 MiB source-file limit, a 100-page PDF limit, a 2,000,000-character extracted-text limit, and bounded DOCX ZIP metadata (member count, per-member/aggregate expanded size, compression ratio, duplicate names, unsafe paths and encrypted entries). These are defensive input checks, not a parser sandbox: PDF/DOCX libraries still execute inside the API process. Keep the service private, apply OS/container resource limits and update parser dependencies until isolated parsing with enforceable CPU/memory budgets is delivered.
+
 ## Security incidents
 
 - Revoke affected sessions by logging them out; for broad compromise, disable affected users in the database and rotate deployment secrets.

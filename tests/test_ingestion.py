@@ -46,3 +46,37 @@ def test_rejects_unsupported_empty_and_missing_files(tmp_path):
         read_document(empty)
     with pytest.raises(ValueError):
         read_document(tmp_path / "missing.txt")
+
+
+
+def test_rejects_docx_with_extreme_compression_ratio(tmp_path):
+    import zipfile
+
+    path = tmp_path / "compressed-bomb.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "A" * 1_000_000)
+    with pytest.raises(ValueError, match="compression ratio"):
+        read_document(path)
+
+
+def test_rejects_docx_with_unsafe_package_path(tmp_path):
+    import zipfile
+
+    path = tmp_path / "unsafe-path.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "<document/>")
+        archive.writestr("../outside.xml", "not extracted")
+    with pytest.raises(ValueError, match="unsafe or duplicate"):
+        read_document(path)
+
+
+def test_rejects_docx_missing_required_package_parts(tmp_path):
+    import zipfile
+
+    path = tmp_path / "incomplete.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+    with pytest.raises(ValueError, match="missing required"):
+        read_document(path)
