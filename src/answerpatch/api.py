@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
@@ -27,6 +29,13 @@ app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.gete
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
 bearer_scheme = HTTPBearer(auto_error=False)
+
+_allowed_hosts = [host.strip() for host in os.getenv("ANSWERPATCH_ALLOWED_HOSTS", "").split(",") if host.strip()]
+if _allowed_hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed_hosts)
+_allowed_origins = [origin.strip() for origin in os.getenv("ANSWERPATCH_CORS_ORIGINS", "").split(",") if origin.strip()]
+if _allowed_origins:
+    app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Bootstrap-Token"])
 
 
 @app.middleware("http")
@@ -163,6 +172,8 @@ def v3_bootstrap(
     configured_token = os.getenv("ANSWERPATCH_BOOTSTRAP_TOKEN", "")
     if len(configured_token) < 32:
         raise HTTPException(503, "Initial bootstrap is disabled until a strong ANSWERPATCH_BOOTSTRAP_TOKEN is configured")
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(734928104)"))
     if not bootstrap_token or not hmac.compare_digest(bootstrap_token, configured_token):
         raise HTTPException(403, "Invalid bootstrap token")
     if db.scalar(select(User.id).limit(1)) is not None:
