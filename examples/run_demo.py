@@ -30,7 +30,7 @@ def main() -> None:
         repair = app.approve_repair(
             answer["answer_id"],
             0,
-            "Employees may work remotely on Mondays, Wednesdays and Fridays.",
+            "Employees may work remotely on Tuesdays and Fridays.",
             "employee-handbook",
         )
         print("\nAPPROVED REPAIR")
