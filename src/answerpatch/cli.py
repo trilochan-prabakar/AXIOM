@@ -7,6 +7,7 @@ from .ingestion import read_document
 from .evaluation import write_report
 from .v2 import AnswerPatchV2
 from .v2_evaluation import write_v2_report
+from .nli import fit_calibration_file
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="answerpatch", description="Maintain source-grounded answers across source revisions")
@@ -33,6 +34,7 @@ def main() -> None:
     p = sub.add_parser("v2-commit-repair"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--evidence-chunk-id", type=int, required=True)
     sub.add_parser("v2-audit-verify")
     p = sub.add_parser("v2-evaluate"); p.add_argument("--output", default="answerpatch-v2-evaluation.json")
+    p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="answerpatch-nli-calibration.json")
     args = parser.parse_args()
     app = AnswerPatch(args.db)
     v2 = AnswerPatchV2(args.db)
@@ -56,6 +58,7 @@ def main() -> None:
     elif args.command == "v2-commit-repair": result = v2.commit_repair(args.answer_id, args.claim_ordinal, args.evidence_chunk_id)
     elif args.command == "v2-audit-verify": result = v2.verify_audit()
     elif args.command == "v2-evaluate": result = write_v2_report(args.output)
+    elif args.command == "v2-fit-calibration": result = fit_calibration_file(args.input, args.output)
     else: result = app.events(args.answer_id)
     print(json.dumps(result, indent=2))
 
