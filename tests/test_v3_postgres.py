@@ -4,7 +4,7 @@ from sqlalchemy import select
 from answerpatch.auth import create_session, create_user, resolve_session
 from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
 from answerpatch.jobs import claim_next_job, complete_job, enqueue_job
-from answerpatch.models import BackgroundJob, Workspace
+from answerpatch.models import BackgroundJob, User, Workspace
 URL = os.getenv("ANSWERPATCH_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL.startswith(("postgresql://", "postgresql+psycopg://")), reason="PostgreSQL integration runs in CI")
 def test_postgresql_transactions_authentication_and_durable_jobs():
@@ -24,5 +24,5 @@ def test_postgresql_transactions_authentication_and_durable_jobs():
         assert complete_job(db, job_id, lease).status == "completed"
     with factory() as db:
         assert db.scalar(select(BackgroundJob.status).where(BackgroundJob.id == job_id)) == "completed"
-        db.delete(db.get(Workspace, workspace_id))
+        db.delete(db.get(BackgroundJob, job_id))\n        db.delete(db.get(Workspace, workspace_id))\n        db.delete(db.get(User, user_id))
     engine.dispose()
