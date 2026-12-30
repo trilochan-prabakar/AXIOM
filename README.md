@@ -50,6 +50,7 @@ answerpatch --db answerpatch.db v2-repair-proposals --answer-id 1 --claim-ordina
 answerpatch --db answerpatch.db v2-commit-repair --answer-id 1 --claim-ordinal 0 --evidence-chunk-id 12
 answerpatch --db answerpatch.db v2-audit-verify
 answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json
+answerpatch --db answerpatch.db v2-fit-calibration --input calibration-data.json --output nli-calibration.json
 ```
 
 ### V2 API
