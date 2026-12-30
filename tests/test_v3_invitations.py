@@ -40,13 +40,21 @@ def test_invitation_acceptance_is_one_time_and_creates_membership(tmp_path, monk
         assert invited.status_code == 201, invited.text
         secret = invited.json()["invitation_token"]
         accepted = client.post("/v3/auth/accept-invitation", json={
-            "email": "joiner@example.test", "invitation_token": secret, "password": "y" * 24,
+            "email": "joiner@example.test",
+            "invitation_token": secret,
+            "password": "y" * 24,
         })
         assert accepted.status_code == 201, accepted.text
         member_token = accepted.json()["access_token"]
-        assert len(client.get("/v3/workspaces", headers={"Authorization": "Bearer " + member_token}).json()) == 1
+        workspaces = client.get(
+            "/v3/workspaces",
+            headers={"Authorization": "Bearer " + member_token},
+        )
+        assert len(workspaces.json()) == 1
         replay = client.post("/v3/auth/accept-invitation", json={
-            "email": "joiner@example.test", "invitation_token": secret, "password": "y" * 24,
+            "email": "joiner@example.test",
+            "invitation_token": secret,
+            "password": "y" * 24,
         })
         assert replay.status_code == 400
     finally:
