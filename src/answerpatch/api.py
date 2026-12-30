@@ -639,6 +639,60 @@ def v3_get_answer(workspace_id: int, answer_id: int, user: User = Depends(get_cu
     return {"id": answer.id, "question": answer.question, "version": version.version_number, "answer": version.answer_text, "claims": [{"text": occurrence.claim_text, "status": occurrence.status} for occurrence in occurrences]}
 
 
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/versions")
+def v3_answer_versions(
+    workspace_id: int,
+    answer_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    answer = db.scalar(select(Answer).where(
+        Answer.id == answer_id, Answer.workspace_id == workspace_id
+    ))
+    if answer is None:
+        raise HTTPException(404, "Answer not found")
+    versions = db.scalars(
+        select(AnswerVersion).where(AnswerVersion.answer_id == answer_id)
+        .order_by(AnswerVersion.version_number)
+    ).all()
+    result = []
+    for version in versions:
+        claims = db.scalars(
+            select(ClaimOccurrence).where(ClaimOccurrence.answer_version_id == version.id)
+            .order_by(ClaimOccurrence.ordinal)
+        ).all()
+        result.append({
+            "id": version.id,
+            "version_number": version.version_number,
+            "answer_text": version.answer_text,
+            "parent_version_id": version.parent_version_id,
+            "claims": [{"ordinal": claim.ordinal, "text": claim.claim_text, "status": claim.status} for claim in claims],
+            "created_at": version.created_at,
+        })
+    return result
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/events")
+def v3_answer_events(
+    workspace_id: int,
+    answer_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    answer = db.scalar(select(Answer).where(
+        Answer.id == answer_id, Answer.workspace_id == workspace_id
+    ))
+    if answer is None:
+        raise HTTPException(404, "Answer not found")
+    events = db.scalars(
+        select(MaintenanceEvent).where(MaintenanceEvent.answer_id == answer_id)
+        .order_by(MaintenanceEvent.id)
+    ).all()
+    return [{"id": event.id, "event_type": event.event_type, "payload": event.payload, "created_at": event.created_at} for event in events]
+
+
 @app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/revalidate", status_code=202)
 def v3_enqueue_revalidation(workspace_id: int, answer_id: int, request: V3RevalidationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
     _require_workspace(db, user, workspace_id, "member")
