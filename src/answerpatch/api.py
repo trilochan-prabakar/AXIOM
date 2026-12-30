@@ -98,6 +98,14 @@ def answer(answer_id: int):
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
 
+@app.get("/answers/{answer_id}/versions")
+def answer_versions(answer_id: int):
+    try:
+        return engine.answer_versions(answer_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @app.get("/answers/{answer_id}/events")
 def events(answer_id: int):
     return engine.events(answer_id)
