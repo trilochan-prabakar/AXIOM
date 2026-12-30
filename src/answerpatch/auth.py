@@ -8,7 +8,7 @@ from .models import User, UserSession, WorkspaceMembership
 PASSWORD_SCHEME = "scrypt"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 1 << 14, 8, 1
 SESSION_TTL = timedelta(hours=12)
-ROLE_LEVEL = {"viewer": 1, "member": 1, "editor": 2, "admin": 3, "owner": 4}
+ROLE_LEVEL = {"viewer": 1, "member": 2, "editor": 3, "admin": 4, "owner": 5}
 class AuthenticationError(ValueError): pass
 class AuthorizationError(PermissionError): pass
 def hash_password(password: str) -> str:

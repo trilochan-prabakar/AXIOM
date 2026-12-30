@@ -37,6 +37,7 @@ def test_workspace_role_enforcement_is_server_side(tmp_path):
     with factory() as db:
         user = db.scalar(select(User).where(User.email == "reader@example.test"))
         assert require_workspace_role(db, user, workspace_id, "viewer").role == "viewer"
+        with pytest.raises(AuthorizationError): require_workspace_role(db, user, workspace_id, "member")
         with pytest.raises(AuthorizationError): require_workspace_role(db, user, workspace_id, "editor")
         with pytest.raises(AuthorizationError): require_workspace_role(db, user, workspace_id + 100, "viewer")
     engine.dispose()
