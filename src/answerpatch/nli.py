@@ -44,7 +44,12 @@ class TemperatureCalibrator:
 class NLIValidator:
     def __init__(self, model_name: str | None = None, temperature: float = 1.0):
         self.model_name = model_name or os.getenv("ANSWERPATCH_NLI_MODEL")
-        self.calibrator = TemperatureCalibrator(temperature)
+        calibration_path = os.getenv("ANSWERPATCH_NLI_CALIBRATION")
+        if calibration_path:
+            self.calibrator = TemperatureCalibrator.from_file(calibration_path)
+        else:
+            configured_temperature = float(os.getenv("ANSWERPATCH_NLI_TEMPERATURE", temperature))
+            self.calibrator = TemperatureCalibrator(configured_temperature)
         self._pipeline = None
 
     @property
