@@ -6,6 +6,9 @@ services:
       - "8000:8000"
     environment:
       ANSWERPATCH_DB: /data/answerpatch.db
+      ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
+      ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
+      ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
     volumes:
       - answerpatch-data:/data
     restart: unless-stopped
@@ -17,6 +20,9 @@ services:
       - "8501:8501"
     environment:
       ANSWERPATCH_DB: /data/answerpatch.db
+      ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
+      ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
+      ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
     volumes:
       - answerpatch-data:/data
     depends_on:
