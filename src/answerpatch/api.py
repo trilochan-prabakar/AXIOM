@@ -777,6 +777,78 @@ async def v3_upload_document(
         raise HTTPException(400, "Document parser rejected the uploaded file") from exc
 
 
+@app.get("/v3/workspaces/{workspace_id}/documents/{document_id}/evidence")
+def v3_document_evidence(
+    workspace_id: int,
+    document_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    document = db.scalar(select(Document).where(
+        Document.id == document_id, Document.workspace_id == workspace_id
+    ))
+    if document is None:
+        raise HTTPException(404, "Document not found")
+    rows = db.execute(
+        select(DocumentVersion, EvidenceChunk)
+        .join(EvidenceChunk, EvidenceChunk.document_version_id == DocumentVersion.id)
+        .where(DocumentVersion.document_id == document_id)
+        .order_by(DocumentVersion.version_number, EvidenceChunk.chunk_index)
+    ).all()
+    return [{
+        "version_id": version.id,
+        "version_number": version.version_number,
+        "source_hash": version.content_hash,
+        "chunk_id": chunk.id,
+        "chunk_index": chunk.chunk_index,
+        "content": chunk.content,
+        "content_hash": chunk.content_hash,
+    } for version, chunk in rows]
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/claims/{claim_ordinal}/evidence")
+def v3_claim_evidence(
+    workspace_id: int,
+    answer_id: int,
+    claim_ordinal: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    answer = db.scalar(select(Answer).where(
+        Answer.id == answer_id, Answer.workspace_id == workspace_id
+    ))
+    if answer is None or answer.current_version_id is None:
+        raise HTTPException(404, "Answer not found")
+    occurrence = db.scalar(select(ClaimOccurrence).where(
+        ClaimOccurrence.answer_version_id == answer.current_version_id,
+        ClaimOccurrence.ordinal == claim_ordinal,
+    ))
+    if occurrence is None:
+        raise HTTPException(404, "Claim not found")
+    rows = db.execute(
+        select(EvidenceSnapshot, EvidenceChunk, DocumentVersion, Document)
+        .join(EvidenceChunk, EvidenceChunk.id == EvidenceSnapshot.evidence_chunk_id)
+        .join(DocumentVersion, DocumentVersion.id == EvidenceChunk.document_version_id)
+        .join(Document, Document.id == DocumentVersion.document_id)
+        .where(EvidenceSnapshot.occurrence_id == occurrence.id)
+        .where(Document.workspace_id == workspace_id)
+        .order_by(EvidenceSnapshot.id)
+    ).all()
+    return [{
+        "claim": occurrence.claim_text,
+        "claim_status": occurrence.status,
+        "evidence_chunk_id": chunk.id,
+        "document_id": document.id,
+        "document_name": document.name,
+        "source_version": version.version_number,
+        "captured_text": snapshot.captured_text,
+        "captured_hash": snapshot.captured_hash,
+        "current_source_hash": chunk.content_hash,
+    } for snapshot, chunk, version, document in rows]
+
+
 @app.get("/v3/workspaces/{workspace_id}/documents")
 def v3_list_documents(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
     _require_workspace(db, user, workspace_id, "viewer")
