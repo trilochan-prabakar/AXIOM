@@ -4,6 +4,7 @@ import argparse
 import json
 from .engine import AnswerPatch
 from .ingestion import read_document
+from .evaluation import write_report
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="answerpatch", description="Maintain source-grounded answers across source revisions")
@@ -20,6 +21,7 @@ def main() -> None:
     p = sub.add_parser("answer-history"); p.add_argument("--answer-id", type=int, required=True)
     p = sub.add_parser("repair"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--replacement", required=True); p.add_argument("--source", required=True)
     sub.add_parser("sources")
+    p = sub.add_parser("evaluate"); p.add_argument("--output", default="answerpatch-evaluation.json")
     p = sub.add_parser("events"); p.add_argument("--answer-id", type=int, required=True)
     args = parser.parse_args()
     app = AnswerPatch(args.db)
@@ -34,6 +36,7 @@ def main() -> None:
     elif args.command == "answer-history": result = app.answer_versions(args.answer_id)
     elif args.command == "repair": result = app.approve_repair(args.answer_id, args.claim_ordinal, args.replacement, args.source)
     elif args.command == "sources": result = app.list_sources()
+    elif args.command == "evaluate": result = write_report(args.output)
     else: result = app.events(args.answer_id)
     print(json.dumps(result, indent=2))
 
