@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
@@ -109,46 +109,50 @@ def _workspace_slug(db: Session, name: str) -> str:
     return f"{base}-{secrets.token_hex(4)}"
 
 
-class BootstrapRequest(BaseModel):
+class StrictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class BootstrapRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=1024)
     workspace_name: str = Field(min_length=1, max_length=200)
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
 
 
-class PasswordChangeRequest(BaseModel):
+class PasswordChangeRequest(StrictRequest):
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=12, max_length=1024)
 
 
-class WorkspaceCreateRequest(BaseModel):
+class WorkspaceCreateRequest(StrictRequest):
     name: str = Field(min_length=1, max_length=200)
 
 
-class WorkspaceMemberRequest(BaseModel):
+class WorkspaceMemberRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     role: str = Field(default="member", min_length=1, max_length=20)
 
 
-class V3DocumentCreateRequest(BaseModel):
+class V3DocumentCreateRequest(StrictRequest):
     name: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=2_000_000)
 
 
-class V3AskRequest(BaseModel):
+class V3AskRequest(StrictRequest):
     question: str = Field(min_length=3, max_length=4000)
     limit: int = Field(default=5, ge=1, le=20)
 
 
-class V3RevalidationRequest(BaseModel):
+class V3RevalidationRequest(StrictRequest):
     idempotency_key: str = Field(min_length=1, max_length=128)
 
 
-class V3RepairRequest(BaseModel):
+class V3RepairRequest(StrictRequest):
     claim_ordinal: int = Field(ge=0)
     document_id: int = Field(gt=0)
     replacement_text: str = Field(min_length=1, max_length=4000)
@@ -157,31 +161,31 @@ class V3RepairRequest(BaseModel):
 engine = AnswerPatch(DB_PATH)
 v2_engine = AnswerPatchV2(DB_PATH)
 
-class AskRequest(BaseModel):
+class AskRequest(StrictRequest):
     question: str = Field(min_length=3, max_length=4000)
     source: str = Field(min_length=1, max_length=200)
     limit: int = Field(default=5, ge=1, le=20)
 
-class SourceRevisionRequest(BaseModel):
+class SourceRevisionRequest(StrictRequest):
     name: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=2_000_000)
 
 
-class RepairRequest(BaseModel):
+class RepairRequest(StrictRequest):
     claim_ordinal: int = Field(ge=0)
     replacement_text: str = Field(min_length=1, max_length=4000)
     source: str = Field(min_length=1, max_length=200)
 
-class EvidenceMemberRequest(BaseModel):
+class EvidenceMemberRequest(StrictRequest):
     evidence_chunk_id: int = Field(gt=0)
     relationship: str = "SUPPORTS"
 
-class EvidenceGroupRequest(BaseModel):
+class EvidenceGroupRequest(StrictRequest):
     claim_ordinal: int = Field(ge=0)
     group_type: str
     members: list[EvidenceMemberRequest] = Field(min_length=1, max_length=50)
 
-class V2RepairCommitRequest(BaseModel):
+class V2RepairCommitRequest(StrictRequest):
     claim_ordinal: int = Field(ge=0)
     evidence_chunk_id: int = Field(gt=0)
 
