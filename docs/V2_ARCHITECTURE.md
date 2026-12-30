@@ -29,6 +29,7 @@ The default thresholds are conservative configuration defaults, not empirically 
     answerpatch --db answerpatch.db v2-repair-proposals --answer-id 1 --claim-ordinal 0
     answerpatch --db answerpatch.db v2-audit-verify
     answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json
+    answerpatch --db answerpatch.db v2-fit-calibration --input calibration-data.json --output nli-calibration.json
 
 ## API
 
