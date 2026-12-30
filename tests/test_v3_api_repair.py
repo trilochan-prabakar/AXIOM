@@ -1,9 +1,10 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy import select
 from answerpatch import api
 from answerpatch.auth import create_session, create_user
 from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base, Answer, AnswerVersion, ClaimOccurrence, Workspace, WorkspaceMembership
+from answerpatch.models import Base, Answer, AnswerVersion, ClaimOccurrence, V3AuditEvent, Workspace, WorkspaceMembership
 
 
 def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_path, monkeypatch):
@@ -81,6 +82,26 @@ def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_pat
         )
         assert events.status_code == 200
         assert any(item["event_type"] == "V3_CLAIM_REPAIR_APPROVED" for item in events.json())
+        audit_events = client.get(
+            f"/v3/workspaces/{workspace_id}/audit/events",
+            headers=headers,
+        )
+        assert audit_events.status_code == 200
+        assert [item["sequence"] for item in audit_events.json()] == list(range(1, len(audit_events.json()) + 1))
+        verified = client.get(f"/v3/workspaces/{workspace_id}/audit/verify", headers=headers)
+        assert verified.json()["valid"] is True
+        assert verified.json()["checked"] >= 3
+        with factory() as db:
+            first_event = db.scalar(
+                select(V3AuditEvent).where(V3AuditEvent.workspace_id == workspace_id)
+                .order_by(V3AuditEvent.sequence).limit(1)
+            )
+            first_event.payload = {**first_event.payload, "tampered": True}
+            db.commit()
+        tampered = client.get(f"/v3/workspaces/{workspace_id}/audit/verify", headers=headers)
+        assert tampered.status_code == 200
+        assert tampered.json()["valid"] is False
+        assert tampered.json()["reason"] == "payload_hash_mismatch"
         with factory() as db:
             answer = db.get(Answer, answer_id)
             versions = db.scalars(select(AnswerVersion).where(AnswerVersion.answer_id == answer_id).order_by(AnswerVersion.version_number)).all()
