@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -49,7 +50,10 @@ class AnswerPatch:
                 db.execute("INSERT INTO evidence_chunks(document_version_id,chunk_index,content,content_hash) VALUES (?,?,?,?)", (version_id, idx, chunk, digest(chunk)))
             return version_id
 
-    def create_answer(self, question: str, answer_text: str, source_name: str) -> int:
+    def create_answer(
+        self, question: str, answer_text: str, source_name: str,
+        retrieved_evidence: list[dict] | None = None,
+    ) -> int:
         claims = split_sentences(answer_text)
         if not claims:
             raise ValueError("Answer text cannot be empty")
@@ -65,10 +69,24 @@ class AnswerPatch:
             for idx, claim_text in enumerate(claims):
                 claim_id = db.execute("INSERT INTO claims DEFAULT VALUES").lastrowid
                 occ_id = db.execute("INSERT INTO claim_occurrences(claim_id,answer_version_id,claim_text,ordinal) VALUES (?,?,?,?)", (claim_id, av_id, claim_text, idx)).lastrowid
-                ranked = sorted(chunks, key=lambda c: overlap_score(claim_text, c["content"]), reverse=True)
-                if ranked and overlap_score(claim_text, ranked[0]["content"]) > 0:
-                    chosen = ranked[0]
-                    db.execute("INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) VALUES (?,?,?,?)", (occ_id, chosen["id"], chosen["content"], chosen["content_hash"]))
+                cited = re.search(r"\[E(\d+)\]", claim_text)
+                chosen = None
+                if cited and retrieved_evidence:
+                    evidence_index = int(cited.group(1)) - 1
+                    if 0 <= evidence_index < len(retrieved_evidence):
+                        candidate = retrieved_evidence[evidence_index]
+                        if candidate.get("source_name") == source_name and candidate.get("document_version_id") == version["id"]:
+                            chosen = next((chunk for chunk in chunks if chunk["id"] == candidate.get("id")), None)
+                if chosen is None:
+                    ranked = sorted(chunks, key=lambda c: overlap_score(claim_text, c["content"]), reverse=True)
+                    if ranked and overlap_score(claim_text, ranked[0]["content"]) > 0:
+                        chosen = ranked[0]
+                if chosen is not None:
+                    db.execute(
+                        "INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) "
+                        "VALUES (?,?,?,?)",
+                        (occ_id, chosen["id"], chosen["content"], chosen["content_hash"]),
+                    )
             db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)", (answer_id, "ANSWER_CREATED", json.dumps({"source": source_name, "claims": len(claims)})))
             return answer_id
 
@@ -109,7 +127,7 @@ class AnswerPatch:
         else:
             answer_text = " ".join(item["content"] for item in retrieved)
             status = "ANSWERED_EXTRACTIVELY"
-        answer_id = self.create_answer(question, answer_text, source_name)
+        answer_id = self.create_answer(question, answer_text, source_name, retrieved_evidence=retrieved)
         return {"question": question, "answer": answer_text, "answer_id": answer_id,
                 "status": status, "evidence": retrieved}
 
