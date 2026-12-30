@@ -1,6 +1,9 @@
 services:
   api:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_NLI: ${ANSWERPATCH_DOCKER_NLI:-false}
     command: ["uvicorn", "answerpatch.api:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "8000:8000"
@@ -9,6 +12,10 @@ services:
       ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
       ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
       ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
+      ANSWERPATCH_NLI_MODEL: ${ANSWERPATCH_NLI_MODEL:-}
+      ANSWERPATCH_NLI_CALIBRATION: ${ANSWERPATCH_NLI_CALIBRATION:-}
+      ANSWERPATCH_NLI_TEMPERATURE: ${ANSWERPATCH_NLI_TEMPERATURE:-1.0}
+      ANSWERPATCH_CLAIM_EXTRACTION_MODE: ${ANSWERPATCH_CLAIM_EXTRACTION_MODE:-deterministic}
     volumes:
       - answerpatch-data:/data
     restart: unless-stopped
