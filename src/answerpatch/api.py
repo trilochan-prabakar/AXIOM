@@ -21,6 +21,12 @@ class SourceRevisionRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=2_000_000)
 
+
+class RepairRequest(BaseModel):
+    claim_ordinal: int = Field(ge=0)
+    replacement_text: str = Field(min_length=1, max_length=4000)
+    source: str = Field(min_length=1, max_length=200)
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "answerpatch"}
@@ -74,6 +80,16 @@ def maintain(answer_id: int):
         return engine.maintain(answer_id)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+@app.post("/answers/{answer_id}/repair")
+def approve_repair(answer_id: int, request: RepairRequest):
+    try:
+        return engine.approve_repair(
+            answer_id, request.claim_ordinal, request.replacement_text, request.source
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
 
 @app.get("/answers/{answer_id}")
 def answer(answer_id: int):
