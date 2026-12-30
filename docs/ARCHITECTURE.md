@@ -46,7 +46,7 @@ The V1 schema is intentionally compact. Evidence groups, claim lineage, alternat
 ## Interfaces
 
 - Streamlit local UI: document upload, source history, question answering, evidence inspection, answer history, maintenance and approved repair.
-- FastAPI: /health, /sources, /sources/{name}/versions, /ask, /sources/revise, /answers/{id}, /answers/{id}/events, /answers/{id}/maintain, /answers/{id}/repair.
+- FastAPI: /health, /sources, /sources/{name}/versions, /ask, /sources/revise, /answers/{id}, /answers/{id}/versions, /answers/{id}/events, /answers/{id}/maintain, /answers/{id}/repair.
 - CLI: init, add-source, revise-source, ask, search, create-answer, maintain, repair, show-answer, answer-history, sources, events.
 
 ## Known V1 boundaries
