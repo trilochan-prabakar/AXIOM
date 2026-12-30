@@ -49,6 +49,17 @@ with tab_sources:
     st.subheader("Registered sources and versions")
     st.dataframe(sources, use_container_width=True, hide_index=True)
     st.caption("Source versions are immutable. Uploading changed content creates a new version.")
+    if sources:
+        inspected = st.selectbox("Inspect source history", [item["name"] for item in sources], key="source_history")
+        history = engine.source_versions(inspected)
+        st.dataframe(
+            [{k: row[k] for k in ("version_number", "content_hash", "created_at", "chunks")} for row in history],
+            use_container_width=True, hide_index=True,
+        )
+        with st.expander("View historical source text"):
+            version_number = st.selectbox("Version", [row["version_number"] for row in history])
+            selected_version = next(row for row in history if row["version_number"] == version_number)
+            st.text(selected_version["content"])
 with tab_history:
     st.subheader("Previously generated answers")
     answer_id = st.number_input("Answer ID", min_value=1, step=1, value=1, key="history_id")
