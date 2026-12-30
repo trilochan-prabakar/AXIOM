@@ -141,6 +141,8 @@ def test_audit_chain_verifies_and_database_prevents_edits(tmp_path):
             db.execute("UPDATE v2_audit_events SET payload='{}' WHERE sequence=1")
         with pytest.raises(sqlite3.IntegrityError, match="immutable"):
             db.execute("UPDATE v2_claim_versions SET claim_text='tampered' WHERE id=1")
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute("UPDATE v2_claims SET logical_key='tampered' WHERE id=1")
     assert v2.verify_audit()["valid"] is True
 
 
