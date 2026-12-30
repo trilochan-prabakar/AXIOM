@@ -1,0 +1,130 @@
+"""Deterministic AnswerPatch baseline workflow."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+
+from .storage import connect, initialize
+from .text import normalize, overlap_score, split_sentences
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+class AnswerPatch:
+    def __init__(self, db_path: str | Path):
+        self.db_path = str(db_path)
+        initialize(self.db_path)
+
+    def _db(self) -> sqlite3.Connection:
+        return connect(self.db_path)
+
+    def add_source(self, name: str, content: str) -> int:
+        if not content.strip():
+            raise ValueError("Source content cannot be empty")
+        with self._db() as db:
+            row = db.execute("SELECT id FROM documents WHERE name=?", (name,)).fetchone()
+            if row is None:
+                cur = db.execute("INSERT INTO documents(name) VALUES (?)", (name,))
+                doc_id = cur.lastrowid
+            else:
+                doc_id = row["id"]
+            current = db.execute("SELECT id, content_hash, version_number FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1", (doc_id,)).fetchone()
+            content_hash = digest(content)
+            if current and current["content_hash"] == content_hash:
+                return current["id"]
+            version = (current["version_number"] + 1) if current else 1
+            cur = db.execute("INSERT INTO document_versions(document_id,version_number,content_hash,content) VALUES (?,?,?,?)", (doc_id, version, content_hash, content))
+            version_id = cur.lastrowid
+            chunks = split_sentences(content) or [content.strip()]
+            for idx, chunk in enumerate(chunks):
+                db.execute("INSERT INTO evidence_chunks(document_version_id,chunk_index,content,content_hash) VALUES (?,?,?,?)", (version_id, idx, chunk, digest(chunk)))
+            return version_id
+
+    def create_answer(self, question: str, answer_text: str, source_name: str) -> int:
+        claims = split_sentences(answer_text)
+        if not claims:
+            raise ValueError("Answer text cannot be empty")
+        with self._db() as db:
+            doc = db.execute("SELECT id FROM documents WHERE name=?", (source_name,)).fetchone()
+            if not doc:
+                raise ValueError(f"Unknown source: {source_name}")
+            version = db.execute("SELECT id FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1", (doc["id"],)).fetchone()
+            chunks = db.execute("SELECT * FROM evidence_chunks WHERE document_version_id=?", (version["id"],)).fetchall()
+            answer_id = db.execute("INSERT INTO answers(question) VALUES (?)", (question,)).lastrowid
+            av_id = db.execute("INSERT INTO answer_versions(answer_id,version_number,answer_text) VALUES (?,?,?)", (answer_id, 1, answer_text)).lastrowid
+            db.execute("UPDATE answers SET current_version_id=? WHERE id=?", (av_id, answer_id))
+            for idx, claim_text in enumerate(claims):
+                claim_id = db.execute("INSERT INTO claims DEFAULT VALUES").lastrowid
+                occ_id = db.execute("INSERT INTO claim_occurrences(claim_id,answer_version_id,claim_text,ordinal) VALUES (?,?,?,?)", (claim_id, av_id, claim_text, idx)).lastrowid
+                ranked = sorted(chunks, key=lambda c: overlap_score(claim_text, c["content"]), reverse=True)
+                if ranked and overlap_score(claim_text, ranked[0]["content"]) > 0:
+                    chosen = ranked[0]
+                    db.execute("INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) VALUES (?,?,?,?)", (occ_id, chosen["id"], chosen["content"], chosen["content_hash"]))
+            db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)", (answer_id, "ANSWER_CREATED", json.dumps({"source": source_name, "claims": len(claims)})))
+            return answer_id
+
+    def revise_source(self, name: str, content: str) -> dict:
+        with self._db() as db:
+            doc = db.execute("SELECT id FROM documents WHERE name=?", (name,)).fetchone()
+            if not doc:
+                raise ValueError(f"Unknown source: {name}")
+            previous = db.execute("SELECT id,content_hash,version_number FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1", (doc["id"],)).fetchone()
+            old_chunks = db.execute("SELECT content_hash,content FROM evidence_chunks WHERE document_version_id=?", (previous["id"],)).fetchall()
+            old_ids = {r["content_hash"] for r in old_chunks}
+            new_hash = digest(content)
+            if previous["content_hash"] == new_hash:
+                return {"version_id": previous["id"], "changed": False, "added": 0, "removed": 0}
+            new_version = previous["version_number"] + 1
+        version_id = self.add_source(name, content)
+        with self._db() as db:
+            new_chunks = db.execute("SELECT content_hash,content FROM evidence_chunks WHERE document_version_id=?", (version_id,)).fetchall()
+            new_ids = {r["content_hash"] for r in new_chunks}
+            added, removed = new_ids - old_ids, old_ids - new_ids
+            return {"version_id": version_id, "version_number": new_version, "changed": True, "added": len(added), "removed": len(removed), "added_hashes": sorted(added), "removed_hashes": sorted(removed)}
+
+    def maintain(self, answer_id: int) -> dict:
+        with self._db() as db:
+            answer = db.execute("SELECT * FROM answers WHERE id=?", (answer_id,)).fetchone()
+            if not answer:
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            current_av = db.execute("SELECT * FROM answer_versions WHERE id=?", (answer["current_version_id"],)).fetchone()
+            occurrences = db.execute("SELECT co.*, es.id AS snapshot_id, es.evidence_chunk_id, es.captured_hash, es.captured_text, ev.document_version_id, dv.document_id FROM claim_occurrences co LEFT JOIN evidence_snapshots es ON es.occurrence_id=co.id LEFT JOIN evidence_chunks ev ON ev.id=es.evidence_chunk_id LEFT JOIN document_versions dv ON dv.id=ev.document_version_id WHERE co.answer_version_id=? ORDER BY co.ordinal", (current_av["id"],)).fetchall()
+            decisions=[]
+            replacements={}
+            for occ in occurrences:
+                if not occ["snapshot_id"]:
+                    decisions.append({"claim":occ["claim_text"],"status":"UNRESOLVED","reason":"No evidence snapshot was recorded"})
+                    continue
+                latest = db.execute("SELECT id FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1", (occ["document_id"],)).fetchone()
+                if latest["id"] == occ["document_version_id"]:
+                    decisions.append({"claim":occ["claim_text"],"status":"UNCHANGED","reason":"Supporting source version is current"})
+                    continue
+                latest_chunks=db.execute("SELECT content FROM evidence_chunks WHERE document_version_id=?",(latest["id"],)).fetchall()
+                best=max((overlap_score(occ["claim_text"],c["content"]) for c in latest_chunks),default=0.0)
+                exact=any(normalize(occ["claim_text"]) == normalize(c["content"]) for c in latest_chunks)
+                if exact or best >= 0.8:
+                    decisions.append({"claim":occ["claim_text"],"status":"REVALIDATED_SUPPORTED","reason":"Current source retains a close lexical match","score":round(best,3)})
+                else:
+                    decisions.append({"claim":occ["claim_text"],"status":"UNRESOLVED","reason":"Previous evidence changed or disappeared; baseline cannot safely infer a replacement","score":round(best,3)})
+            changed = any(d["status"] == "UNRESOLVED" for d in decisions)
+            payload={"decisions":decisions,"selective":True,"method":"deterministic_lexical_baseline"}
+            db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)",(answer_id,"REVALIDATION_COMPLETED",json.dumps(payload)))
+            # No answer text is changed by the baseline unless a future validated repair is available.
+            return {"answer_id":answer_id,"answer_version":current_av["version_number"],"decisions":decisions,"new_answer_version":None,"status":"REVIEW_REQUIRED" if changed else "REVALIDATED"}
+
+    def show_answer(self, answer_id: int) -> dict:
+        with self._db() as db:
+            answer=db.execute("SELECT * FROM answers WHERE id=?",(answer_id,)).fetchone()
+            if not answer:
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            version=db.execute("SELECT * FROM answer_versions WHERE id=?",(answer["current_version_id"],)).fetchone()
+            claims=db.execute("SELECT claim_text,status FROM claim_occurrences WHERE answer_version_id=? ORDER BY ordinal",(version["id"],)).fetchall()
+            return {"answer_id":answer_id,"question":answer["question"],"version":version["version_number"],"answer":version["answer_text"],"claims":[dict(c) for c in claims]}
+
+    def events(self, answer_id: int) -> list[dict]:
+        with self._db() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM maintenance_events WHERE answer_id=? ORDER BY id",(answer_id,)).fetchall()]
