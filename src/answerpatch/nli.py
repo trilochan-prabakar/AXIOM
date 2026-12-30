@@ -21,6 +21,7 @@ class NLIResult:
     predicted: str
     method: str
     calibrated: bool
+    relevance: float = 0.0
 
 class TemperatureCalibrator:
     def __init__(self, temperature: float = 1.0):
@@ -80,9 +81,9 @@ def lexical_baseline(claim: str, evidence: str) -> NLIResult:
     """Explicit lexical similarity baseline; it does not infer entailment or contradiction."""
     from .text import overlap_score
     score = max(0.0, min(1.0, overlap_score(claim, evidence)))
-    return NLIResult(entailment=score, contradiction=0.0, neutral=1.0-score,
-                     predicted="entailment" if score >= 0.8 else "neutral",
-                     method="lexical_overlap_baseline_NOT_NLI", calibrated=False)
+    return NLIResult(entailment=0.0, contradiction=0.0, neutral=1.0,
+                     predicted="neutral", method="lexical_overlap_baseline_NOT_NLI",
+                     calibrated=False, relevance=score)
 
 
 def fit_temperature(probability_rows: list[dict[str, float]], true_labels: list[str],
