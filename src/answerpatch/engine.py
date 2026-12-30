@@ -25,6 +25,9 @@ class AnswerPatch:
         return connect(self.db_path)
 
     def add_source(self, name: str, content: str) -> int:
+        name = name.strip()
+        if not name:
+            raise ValueError("Source name cannot be empty")
         if not content.strip():
             raise ValueError("Source content cannot be empty")
         with self._db() as db:
@@ -144,20 +147,29 @@ class AnswerPatch:
                     continue
                 latest = db.execute("SELECT id FROM document_versions WHERE document_id=? ORDER BY version_number DESC LIMIT 1", (occ["document_id"],)).fetchone()
                 if latest["id"] == occ["document_version_id"]:
-                    decisions.append({"claim":occ["claim_text"],"status":"UNCHANGED","reason":"Supporting source version is current"})
+                    decisions.append({"claim":occ["claim_text"],"status":"UNCHANGED","reason":"Supporting source version is current","source_version_id":latest["id"]})
                     continue
                 latest_chunks=db.execute("SELECT content FROM evidence_chunks WHERE document_version_id=?",(latest["id"],)).fetchall()
                 best=max((overlap_score(occ["claim_text"],c["content"]) for c in latest_chunks),default=0.0)
                 exact=any(normalize(occ["claim_text"]) == normalize(c["content"]) for c in latest_chunks)
                 if exact or best >= 0.9:
-                    decisions.append({"claim":occ["claim_text"],"status":"REVALIDATED_SUPPORTED","reason":"Current source retains a close lexical match","score":round(best,3)})
+                    decisions.append({"claim":occ["claim_text"],"status":"REVALIDATED_SUPPORTED","reason":"Current source retains a close lexical match","score":round(best,3),"source_version_id":latest["id"]})
                 else:
-                    decisions.append({"claim":occ["claim_text"],"status":"UNRESOLVED","reason":"Previous evidence changed or disappeared; baseline cannot safely infer a replacement","score":round(best,3)})
+                    decisions.append({"claim":occ["claim_text"],"status":"UNRESOLVED","reason":"Previous evidence changed or disappeared; baseline cannot safely infer a replacement","score":round(best,3),"source_version_id":latest["id"]})
             changed = any(d["status"] == "UNRESOLVED" for d in decisions)
             payload={"decisions":decisions,"selective":True,"method":"deterministic_lexical_baseline"}
-            db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)",(answer_id,"REVALIDATION_COMPLETED",json.dumps(payload)))
-            # No answer text is changed by the baseline unless a future validated repair is available.
-            return {"answer_id":answer_id,"answer_version":current_av["version_number"],"decisions":decisions,"new_answer_version":None,"status":"REVIEW_REQUIRED" if changed else "REVALIDATED"}
+            serialized = json.dumps(payload, sort_keys=True)
+            previous = db.execute(
+                "SELECT payload FROM maintenance_events WHERE answer_id=? AND event_type=? "
+                "ORDER BY id DESC LIMIT 1", (answer_id, "REVALIDATION_COMPLETED")
+            ).fetchone()
+            if previous is None or previous["payload"] != serialized:
+                db.execute(
+                    "INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)",
+                    (answer_id, "REVALIDATION_COMPLETED", serialized),
+                )
+            # Repeating maintenance against the same source versions is idempotent.
+            return {"answer_id":answer_id,"answer_version":current_av["version_number"],"decisions":decisions,"new_answer_version":None,"status":"REVIEW_REQUIRED" if changed else "REVALIDATED","event_recorded":previous is None or previous["payload"] != serialized}
 
     def show_answer(self, answer_id: int) -> dict:
         with self._db() as db:
