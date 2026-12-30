@@ -27,6 +27,7 @@ ocr = ["pytesseract>=0.3.13", "Pillow>=10.0"]
 
 [project.scripts]
 answerpatch = "answerpatch.cli:main"
+answerpatch-v3-worker = "answerpatch.worker:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

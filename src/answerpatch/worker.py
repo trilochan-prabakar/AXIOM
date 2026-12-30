@@ -1,6 +1,9 @@
 """Worker execution for durable V3 jobs."""
 from __future__ import annotations
 import json
+import logging
+import os
+import time
 import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -73,3 +76,32 @@ def process_one(session: Session) -> dict | None:
         fail_job(session, job_id, lease, f"{type(exc).__name__}: {exc}")
         return {"job_id": job_id, "status": "failed_or_requeued", "error": str(exc)}
 
+
+def main() -> None:
+    """Run the V3 durable worker until stopped; configure polling via environment."""
+    from .database import make_engine, make_session_factory
+    from .jobs import recover_stale_jobs
+    logging.basicConfig(level=os.getenv("ANSWERPATCH_LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logger = logging.getLogger("answerpatch.worker")
+    interval = max(0.25, float(os.getenv("ANSWERPATCH_WORKER_POLL_SECONDS", "2")))
+    engine = make_engine()
+    factory = make_session_factory(engine)
+    logger.info("V3 worker started")
+    try:
+        while True:
+            with factory() as session:
+                recovered = recover_stale_jobs(session)
+                session.commit()
+            if recovered:
+                logger.warning("Recovered %s stale job leases", recovered)
+            with factory() as session:
+                outcome = process_one(session)
+                session.commit()
+            if outcome is None:
+                time.sleep(interval)
+            else:
+                logger.info("Job outcome: %s", outcome)
+    except KeyboardInterrupt:
+        logger.info("V3 worker stopping")
+    finally:
+        engine.dispose()
