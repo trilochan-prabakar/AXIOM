@@ -52,9 +52,12 @@ def test_alternative_group_uses_or_semantics(tmp_path):
     ])
     assert group > 0
     v2.validator.model_name = "test-model"
-    v2.validator._pipeline = lambda **kwargs: {
-        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
-    }
+    calls = {"n": 0}
+    def alternative_pipeline(**kwargs):
+        calls["n"] += 1
+        scores = [0.02, 0.02, 0.96] if calls["n"] == 1 else [0.91, 0.02, 0.07]
+        return {"labels": ["entailment", "contradiction", "neutral"], "scores": scores}
+    v2.validator._pipeline = alternative_pipeline
     result = v2.validate_claim(answer_id, 0)
     assert result["status"] == "SUPPORTED"
     assert result["groups"][0]["supported"] is True
@@ -247,3 +250,53 @@ def test_v2_repair_commits_one_atomic_claim_and_preserves_sibling_claim(tmp_path
     current = base.show_answer(answer_id)
     assert current["claims"][1]["claim_text"] == "Users can call support."
     assert v2.verify_audit()["valid"] is True
+
+def test_lexical_fallback_never_claims_semantic_support(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        chunk_id = db.execute("SELECT id FROM evidence_chunks LIMIT 1").fetchone()[0]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": chunk_id}])
+    result = v2.validate_claim(answer_id, 0)
+    assert result["status"] == "UNRESOLVED"
+    assert result["evidence_results"][0]["predicted"] == "neutral"
+    assert result["evidence_results"][0]["method"] == "lexical_overlap_baseline_NOT_NLI"
+
+
+def test_contradictory_nli_evidence_is_not_reported_as_support(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "The office is open on Sundays.")
+    answer_id = base.create_answer("Opening?", "The office is open on Sundays.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        chunk_id = db.execute("SELECT id FROM evidence_chunks LIMIT 1").fetchone()[0]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [
+        {"evidence_chunk_id": chunk_id, "relationship": "SUPPORTS"}
+    ])
+    v2.validator.model_name = "test-model"
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.02, 0.94, 0.04]
+    }
+    result = v2.validate_claim(answer_id, 0)
+    assert result["status"] == "CONTRADICTED"
+
+
+def test_revalidation_retrieves_current_alternative_evidence(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "The office is open on Sundays.")
+    answer_id = base.create_answer("Opening?", "The office is open on Sundays.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        old_chunk = db.execute("SELECT id FROM evidence_chunks LIMIT 1").fetchone()[0]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": old_chunk}])
+    base.revise_source("policy", "The office is closed on Sundays.")
+    v2.validator.model_name = "test-model"
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.02, 0.94, 0.04]
+    }
+    result = v2.revalidate_answer(answer_id)
+    assert result["revalidated_claims"] == 1
+    assert result["decisions"][0]["status"] == "CONTRADICTED"
+    assert len(v2.evidence_catalog()) == 1
