@@ -18,6 +18,7 @@ def test_health_and_source_question_maintenance_workflow(tmp_path, monkeypatch):
     assert answer["answer_id"]
     assert answer["evidence"]
     assert client.get(f"/answers/{answer['answer_id']}").status_code == 200
+    assert len(client.get(f"/answers/{answer['answer_id']}/versions").json()) == 1
     assert client.post("/sources/revise", json={
         "name": "handbook", "content": "Support is available Monday to Saturday."
     }).status_code == 200
