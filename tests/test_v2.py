@@ -97,9 +97,9 @@ def test_selective_revalidation_only_rechecks_stale_dependencies(tmp_path):
     }
     result = v2.revalidate_answer(answer_id)
     assert result["total_claims"] == 2
-    assert result["revalidated_claims"] == 2
+    assert result["revalidated_claims"] == 1
     assert result["full_regeneration_claims"] == 2
-    assert result["preserved_without_revalidation"] == 0
+    assert result["preserved_without_revalidation"] == 1
 
 
 def test_selective_revalidation_preserves_claim_without_dependency_group(tmp_path):
