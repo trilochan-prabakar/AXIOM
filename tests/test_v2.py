@@ -102,7 +102,7 @@ def test_selective_revalidation_only_rechecks_stale_dependencies(tmp_path):
     assert result["preserved_without_revalidation"] == 1
 
 
-def test_selective_revalidation_preserves_claim_without_dependency_group(tmp_path):
+def test_selective_revalidation_preserves_claim_with_surviving_evidence(tmp_path):
     base, v2 = _app(tmp_path)
     base.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
     answer_id = base.create_answer(
@@ -110,8 +110,9 @@ def test_selective_revalidation_preserves_claim_without_dependency_group(tmp_pat
     )
     v2.register_answer_claims(answer_id)
     with sqlite3.connect(base.db_path) as db:
-        first = db.execute("SELECT id FROM evidence_chunks ORDER BY id LIMIT 1").fetchone()[0]
-    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": first}])
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": ids[0]}])
+    v2.add_evidence_group(answer_id, 1, "ALTERNATIVE", [{"evidence_chunk_id": ids[1]}])
     base.revise_source("policy", "Support is open Tuesday to Friday. Replies take two days.")
     v2.validator._pipeline = lambda **kwargs: {
         "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
