@@ -1,6 +1,8 @@
 import os
 import secrets
 import pytest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from sqlalchemy import delete, select
 from answerpatch.auth import create_session, create_user, resolve_session
 from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
@@ -108,6 +110,49 @@ def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
         db.execute(delete(Document).where(Document.workspace_id == workspace_id))
         db.execute(delete(BackgroundJob).where(BackgroundJob.workspace_id == workspace_id))
         db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+        db.execute(delete(WorkspaceMembership).where(WorkspaceMembership.workspace_id == workspace_id))
+        db.execute(delete(Workspace).where(Workspace.id == workspace_id))
+        db.execute(delete(User).where(User.id == user_id))
+    engine.dispose()
+
+
+def test_postgresql_concurrent_job_enqueue_is_idempotent():
+    from answerpatch.jobs import enqueue_job
+    engine = make_engine(URL)
+    factory = make_session_factory(engine)
+    slug = "race-" + secrets.token_hex(8)
+    with session_scope(factory) as db:
+        workspace = Workspace(name="Race", slug=slug)
+        user = create_user(db, slug + "@example.test", "postgres-integration-password")
+        db.add(workspace)
+        db.flush()
+        workspace_id, user_id = workspace.id, user.id
+
+    barrier = Barrier(2)
+
+    def enqueue():
+        with session_scope(factory) as db:
+            barrier.wait(timeout=10)
+            job = enqueue_job(
+                db,
+                workspace_id=workspace_id,
+                actor_user_id=user_id,
+                job_type="race-check",
+                idempotency_key=slug + "-same-key",
+                payload={"value": 1},
+            )
+            return job.id
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        job_ids = list(pool.map(lambda _: enqueue(), range(2)))
+    assert job_ids[0] == job_ids[1]
+
+    with session_scope(factory) as db:
+        count = db.scalar(select(BackgroundJob.id).where(
+            BackgroundJob.idempotency_key == slug + "-same-key"
+        ))
+        assert count == job_ids[0]
+        db.execute(delete(BackgroundJob).where(BackgroundJob.id == count))
         db.execute(delete(WorkspaceMembership).where(WorkspaceMembership.workspace_id == workspace_id))
         db.execute(delete(Workspace).where(Workspace.id == workspace_id))
         db.execute(delete(User).where(User.id == user_id))
