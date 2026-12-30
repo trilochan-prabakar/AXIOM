@@ -1,7 +1,7 @@
 from answerpatch.engine import AnswerPatch
 from answerpatch.v2 import AnswerPatchV2
 from answerpatch.claims import extract_atomic_claims, infer_lineage
-from answerpatch.nli import TemperatureCalibrator, expected_calibration_error
+from answerpatch.nli import TemperatureCalibrator, expected_calibration_error, fit_temperature
 import sqlite3
 import pytest
 
@@ -146,3 +146,14 @@ def test_temperature_calibration_and_ece():
 def test_calibrator_rejects_invalid_temperature():
     with pytest.raises(ValueError):
         TemperatureCalibrator(0)
+
+def test_temperature_is_fitted_against_held_out_labels():
+    rows = [
+        {"entailment": 0.75, "contradiction": 0.15, "neutral": 0.10},
+        {"entailment": 0.20, "contradiction": 0.65, "neutral": 0.15},
+        {"entailment": 0.15, "contradiction": 0.20, "neutral": 0.65},
+    ]
+    result = fit_temperature(rows, ["entailment", "contradiction", "neutral"])
+    assert result["samples"] == 3
+    assert result["temperature"] > 0
+    assert result["method"] == "grid_search_temperature_scaling"
