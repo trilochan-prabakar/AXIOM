@@ -145,12 +145,13 @@ with tab_v2:
                 st.json(v2_engine.validate_claim(int(v2_answer_id), selected_claim))
             except Exception as exc:
                 st.error(str(exc))
+        proposal_key = f"v2_repair_proposals_{int(v2_answer_id)}_{selected_claim}"
         if st.button("Generate repair proposals"):
             try:
-                st.session_state["v2_repair_proposals"] = v2_engine.propose_repairs(int(v2_answer_id), selected_claim)
+                st.session_state[proposal_key] = v2_engine.propose_repairs(int(v2_answer_id), selected_claim)
             except Exception as exc:
                 st.error(str(exc))
-        proposal = st.session_state.get("v2_repair_proposals", {})
+        proposal = st.session_state.get(proposal_key, {})
         if proposal and proposal.get("candidates"):
             st.markdown("**Evidence-backed repair candidates**")
             candidate_options = {
@@ -165,7 +166,7 @@ with tab_v2:
                     st.json(v2_engine.commit_repair(
                         int(v2_answer_id), selected_claim, chosen_candidate["evidence_chunk_id"]
                     ))
-                    st.session_state.pop("v2_repair_proposals", None)
+                    st.session_state.pop(proposal_key, None)
                     st.success("New answer version committed after evidence validation.")
                 except Exception as exc:
                     st.error(str(exc))
