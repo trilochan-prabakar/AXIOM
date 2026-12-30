@@ -27,10 +27,14 @@ Verify the migration version with `alembic current`, inspect users/workspaces/do
 2. Review the release notes and migration scripts.
 3. Pull the reviewed release commit.
 4. Run `docker compose up --build -d`; the API container applies Alembic migrations before serving requests.
-5. Check `docker compose ps`, `docker compose logs api worker`, and `GET /v3/health`.
+5. Check `docker compose ps`, `docker compose logs api worker`, `GET /live` (process liveness) and `GET /ready` (database readiness).
 6. Run authenticated workspace/document/answer smoke tests.
 
 Downgrades are not a routine recovery method. Restore a verified backup when a migration must be rolled back.
+
+## Request tracing and health
+
+Every API response includes an `X-Request-ID`. Supply a safe caller-generated value (1–64 letters, digits, dots, underscores or hyphens) to correlate a request across the caller and API logs; otherwise the API generates one. API request logs are single-line JSON and include request ID, method, path, status code, elapsed milliseconds and peer IP. They intentionally omit query strings, request bodies, bearer tokens and document contents. Use `/live` for process liveness and `/ready` for database readiness; `/v3/health` remains a compatibility alias for readiness.
 
 ## Worker recovery
 

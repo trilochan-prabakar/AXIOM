@@ -10,7 +10,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - The V3-only deployment uses PostgreSQL, bearer sessions, password rotation, one-time bootstrap, invitation tokens, workspace RBAC, configurable host/CORS policy, and configurable per-process authentication rate limiting.
 - V3 supports bounded TXT/Markdown/PDF/DOCX ingestion, optional Tesseract OCR, source versioning, evidence chunking, atomic claim extraction, extractive answers, durable revalidation jobs, conservative source rechecks, explicit evidence-checked repair, immutable answer history, and per-workspace hash-chained audit events with optional HMAC-signed checkpoints.
 - PostgreSQL CI exercises end-to-end document/answer/revalidation/repair flows, concurrent document version allocation and job idempotency, plus a real `pg_dump`/`pg_restore` round trip.
-- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; parser sandboxing, processing time budgets, provider fault-injection, shared/distributed rate limiting, metrics, request correlation, performance testing, and external WORM checkpoint anchoring remain incomplete.
+- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; parser sandboxing, processing time budgets, provider fault-injection, shared/distributed rate limiting, metrics, performance testing, and external WORM checkpoint anchoring remain incomplete.
 - A green CI run validates only the exact commit shown on that run. The checklist below remains the release gate; V3 is not yet declared complete or merged.
 
 ## Release gates
@@ -52,8 +52,8 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 ### 5. Jobs, reliability and operations
 - [ ] Long-running ingestion, revalidation and repair-proposal work runs through durable background jobs.
 - [x] Durable revalidation jobs have explicit states, idempotency keys, bounded retries, failure records and stale-lease recovery.
-- [ ] Structured logs carry request, workspace, actor and job correlation identifiers without logging secrets or document contents by default.
-- [ ] Liveness/readiness checks distinguish process health from database/provider/job-queue readiness.
+- [x] Structured request logs include a validated request ID, method, path, status, duration and peer IP without logging credentials, query strings or document contents; responses return `X-Request-ID`.
+- [x] Liveness (`/live`) is separate from database readiness (`/ready`); Compose gates API-dependent services on readiness.
 - [ ] Metrics expose request latency, job outcomes, queue depth and processing failures without sensitive labels.
 - [x] V3 audit-chain verification supports HMAC-signed checkpoints and operator-supplied external references; independent WORM anchoring remains operator-managed.
 - [x] Backup/restore procedures are documented and the PostgreSQL dump/restore path is exercised in CI.
@@ -63,6 +63,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] V3 Streamlit surface is separate from V1/V2 and uses bearer-authenticated API calls for login, bootstrap, invitation acceptance, workspace selection/creation, document ingestion, Q&A, answer history, evidence inspection, revalidation jobs, approved repair and audit verification.
 - [x] V3 HTTP client tests cover bearer headers, JSON requests, multipart uploads, API errors, bootstrap-token headers and invitation session creation.
 - [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending.
+- [x] Request-correlation and liveness/readiness behavior have focused automated API tests.
 - [ ] Multi-user isolation, RBAC, concurrent writes, retry/restart and fault-injection tests pass.
 - [ ] Security regression tests pass.
 - [ ] Performance tests publish reproducible workload, environment and measured results.

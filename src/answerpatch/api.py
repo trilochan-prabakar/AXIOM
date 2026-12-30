@@ -2,7 +2,11 @@
 from __future__ import annotations
 import os
 import hmac
+import json
+import logging
+import re
 import time
+import uuid
 import threading
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
@@ -52,36 +56,71 @@ _auth_attempts_lock = threading.Lock()
 
 @app.middleware("http")
 async def restrict_legacy_routes(request, call_next):
-    """Disable legacy routes and rate-limit credential/bootstrap endpoints."""
+    """Apply route isolation, credential throttling and structured request telemetry."""
     path = request.url.path
-    if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true":
-        if path != "/health" and not path.startswith("/v3/"):
-            return JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
-    if path in {"/v3/auth/login", "/v3/auth/change-password", "/v3/auth/accept-invitation", "/v3/bootstrap"}:
-        limit = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_LIMIT", "10")))
-        window = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS", "60")))
-        client_ip = request.client.host if request.client else "unknown"
-        bucket = f"{client_ip}:{path}"
-        now = time.monotonic()
-        with _auth_attempts_lock:
-            attempts = _auth_attempts[bucket]
-            while attempts and now - attempts[0] >= window:
-                attempts.popleft()
-            if len(attempts) >= limit:
-                retry_after = max(1, int(window - (now - attempts[0])))
-                return JSONResponse(
-                    status_code=429,
-                    content={"detail": "Too many authentication attempts; retry later"},
-                    headers={"Retry-After": str(retry_after)},
-                )
-            attempts.append(now)
-            if len(_auth_attempts) > 4096:
-                for key in list(_auth_attempts):
-                    while _auth_attempts[key] and now - _auth_attempts[key][0] >= window:
-                        _auth_attempts[key].popleft()
-                    if not _auth_attempts[key]:
-                        _auth_attempts.pop(key, None)
-    return await call_next(request)
+    supplied_id = request.headers.get("X-Request-ID", "")
+    request_id = supplied_id if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", supplied_id) else uuid.uuid4().hex
+    started = time.perf_counter()
+    response = None
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        if (
+            os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true"
+            and path not in {"/health", "/live", "/ready"}
+            and not path.startswith("/v3/")
+        ):
+            response = JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
+        elif path in {"/v3/auth/login", "/v3/auth/change-password", "/v3/auth/accept-invitation", "/v3/bootstrap"}:
+            limit = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_LIMIT", "10")))
+            window = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS", "60")))
+            bucket = f"{client_ip}:{path}"
+            now = time.monotonic()
+            with _auth_attempts_lock:
+                attempts = _auth_attempts[bucket]
+                while attempts and now - attempts[0] >= window:
+                    attempts.popleft()
+                if len(attempts) >= limit:
+                    retry_after = max(1, int(window - (now - attempts[0])))
+                    response = JSONResponse(
+                        status_code=429,
+                        content={"detail": "Too many authentication attempts; retry later"},
+                        headers={"Retry-After": str(retry_after)},
+                    )
+                else:
+                    attempts.append(now)
+                    if len(_auth_attempts) > 4096:
+                        for key in list(_auth_attempts):
+                            while _auth_attempts[key] and now - _auth_attempts[key][0] >= window:
+                                _auth_attempts[key].popleft()
+                            if not _auth_attempts[key]:
+                                _auth_attempts.pop(key, None)
+        if response is None:
+            response = await call_next(request)
+    except Exception as exc:
+        duration_ms = round((time.perf_counter() - started) * 1000, 3)
+        logging.getLogger("answerpatch.request").error(json.dumps({
+            "event": "http_request_failed",
+            "request_id": request_id,
+            "method": request.method,
+            "path": path,
+            "status_code": 500,
+            "duration_ms": duration_ms,
+            "client_ip": client_ip,
+            "error_type": type(exc).__name__,
+        }, separators=(",", ":"), sort_keys=True))
+        raise
+    duration_ms = round((time.perf_counter() - started) * 1000, 3)
+    response.headers["X-Request-ID"] = request_id
+    logging.getLogger("answerpatch.request").info(json.dumps({
+        "event": "http_request",
+        "request_id": request_id,
+        "method": request.method,
+        "path": path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+        "client_ip": client_ip,
+    }, separators=(",", ":"), sort_keys=True))
+    return response
 
 
 def get_v3_session():
@@ -211,14 +250,20 @@ class V2RepairCommitRequest(StrictRequest):
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok", "service": "answerpatch"}
+@app.get("/live")
+def liveness():
+    """Liveness probe: the API process is accepting requests."""
+    return {"status": "ok", "service": "answerpatch-v3"}
 
 
+@app.get("/ready")
 @app.get("/v3/health")
-def v3_health(db: Session = Depends(get_v3_session)):
-    from sqlalchemy import text
-    db.execute(text("SELECT 1"))
+def readiness(db: Session = Depends(get_v3_session)):
+    """Readiness probe: the API can reach its configured database."""
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as exc:
+        raise HTTPException(503, "Database is not ready") from exc
     return {"status": "ok", "service": "answerpatch-v3", "database": "reachable"}
 
 
