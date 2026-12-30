@@ -30,7 +30,7 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
 app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
@@ -963,6 +963,25 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
         )
         db.add(occurrence)
         db.flush()
+        logical_claim = V2Claim(
+            answer_id=answer.id,
+            logical_key=f"claim-{ordinal + 1}",
+        )
+        db.add(logical_claim)
+        db.flush()
+        claim_version = V2ClaimVersion(
+            v2_claim_id=logical_claim.id,
+            claim_text=claim_text,
+            text_hash=__import__("hashlib").sha256(" ".join(claim_text.lower().split()).encode("utf-8")).hexdigest(),
+        )
+        db.add(claim_version)
+        db.flush()
+        db.add(V2ClaimOccurrence(
+            v2_claim_version_id=claim_version.id,
+            answer_version_id=answer_version.id,
+            ordinal=ordinal,
+            status=claim_status,
+        ))
         for chunk in supporting_chunks:
             db.add(EvidenceSnapshot(
                 occurrence_id=occurrence.id,
