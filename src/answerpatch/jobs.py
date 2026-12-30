@@ -2,7 +2,7 @@
 from __future__ import annotations
 import secrets
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, or_, select, update, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .models import BackgroundJob
@@ -11,6 +11,8 @@ def enqueue_job(session: Session, *, workspace_id: int, actor_user_id: int, job_
     if not idempotency_key or len(idempotency_key) > 128: raise ValueError("idempotency_key must contain 1-128 characters")
     if not job_type or len(job_type) > 80: raise ValueError("job_type must contain 1-80 characters")
     if max_attempts < 1 or max_attempts > 20: raise ValueError("max_attempts must be between 1 and 20")
+    if session.bind.dialect.name == "postgresql":
+        session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:idempotency_key))"), {"idempotency_key": idempotency_key})
     existing = session.scalar(select(BackgroundJob).where(BackgroundJob.idempotency_key == idempotency_key))
     if existing is not None:
         if existing.workspace_id != workspace_id or existing.job_type != job_type: raise JobStateError("idempotency key is already bound to a different job")
