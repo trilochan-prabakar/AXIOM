@@ -1,0 +1,195 @@
+"""V2 advanced claim/evidence reasoning, selective revalidation and audit services."""
+from __future__ import annotations
+import json
+from pathlib import Path
+from .audit import append_audit_event, verify_audit_chain
+from .claims import extract_atomic_claims, infer_lineage
+from .nli import NLIValidator, lexical_baseline
+from .storage import connect, initialize
+from .text import normalize
+
+V2_SCHEMA = """
+CREATE TABLE IF NOT EXISTS v2_claims (
+ id INTEGER PRIMARY KEY, answer_id INTEGER NOT NULL REFERENCES answers(id),
+ logical_key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS v2_claim_versions (
+ id INTEGER PRIMARY KEY, v2_claim_id INTEGER NOT NULL REFERENCES v2_claims(id),
+ claim_text TEXT NOT NULL, text_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS v2_claim_occurrences (
+ id INTEGER PRIMARY KEY, v2_claim_version_id INTEGER NOT NULL REFERENCES v2_claim_versions(id),
+ answer_version_id INTEGER NOT NULL REFERENCES answer_versions(id),
+ ordinal INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'PENDING',
+ UNIQUE(answer_version_id, ordinal)
+);
+CREATE TABLE IF NOT EXISTS v2_claim_lineage (
+ id INTEGER PRIMARY KEY, answer_id INTEGER NOT NULL REFERENCES answers(id),
+ from_claim_version_id INTEGER REFERENCES v2_claim_versions(id),
+ to_claim_version_id INTEGER REFERENCES v2_claim_versions(id),
+ relation TEXT NOT NULL, score REAL NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS v2_evidence_groups (
+ id INTEGER PRIMARY KEY, claim_occurrence_id INTEGER NOT NULL REFERENCES v2_claim_occurrences(id),
+ group_type TEXT NOT NULL CHECK(group_type IN ('ALTERNATIVE','JOINT')),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS v2_evidence_group_members (
+ id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES v2_evidence_groups(id),
+ evidence_chunk_id INTEGER NOT NULL REFERENCES evidence_chunks(id),
+ relationship TEXT NOT NULL CHECK(relationship IN ('SUPPORTS','CONTRADICTS','CONTEXTUALIZES')),
+ UNIQUE(group_id,evidence_chunk_id)
+);
+CREATE TABLE IF NOT EXISTS v2_claim_validations (
+ id INTEGER PRIMARY KEY, claim_occurrence_id INTEGER NOT NULL REFERENCES v2_claim_occurrences(id),
+ group_id INTEGER REFERENCES v2_evidence_groups(id), evidence_chunk_id INTEGER NOT NULL REFERENCES evidence_chunks(id),
+ entailment REAL NOT NULL, contradiction REAL NOT NULL, neutral REAL NOT NULL,
+ predicted TEXT NOT NULL, method TEXT NOT NULL, calibrated INTEGER NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS v2_audit_events (
+ sequence INTEGER PRIMARY KEY, answer_id INTEGER REFERENCES answers(id), event_type TEXT NOT NULL,
+ payload TEXT NOT NULL, previous_hash TEXT NOT NULL, event_hash TEXT NOT NULL UNIQUE,
+ created_at TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_update BEFORE UPDATE ON v2_audit_events
+BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_delete BEFORE DELETE ON v2_audit_events
+BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
+"""
+
+class AnswerPatchV2:
+    def __init__(self, db_path: str | Path, nli_model: str | None = None, temperature: float = 1.0):
+        self.db_path = str(db_path)
+        initialize(self.db_path)
+        with connect(self.db_path) as db:
+            db.executescript(V2_SCHEMA)
+        self.validator = NLIValidator(nli_model, temperature)
+
+    def extract_claims(self, text: str) -> list[dict]:
+        return [claim.__dict__ for claim in extract_atomic_claims(text)]
+
+    def register_answer_claims(self, answer_id: int) -> dict:
+        with connect(self.db_path) as db:
+            answer = db.execute("SELECT current_version_id FROM answers WHERE id=?", (answer_id,)).fetchone()
+            if answer is None:
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            av_id = answer["current_version_id"]
+            av = db.execute("SELECT answer_text FROM answer_versions WHERE id=?", (av_id,)).fetchone()
+            claims = extract_atomic_claims(av["answer_text"])
+            old = db.execute("""SELECT cv.id,cv.claim_text FROM v2_claim_occurrences co
+                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                WHERE co.answer_version_id=? ORDER BY co.ordinal""", (av_id,)).fetchall()
+            old_texts = [r["claim_text"] for r in old]
+            new_texts = [c.text for c in claims]
+            lineage = infer_lineage(old_texts, new_texts) if old_texts else []
+            claim_ids=[]
+            for claim in claims:
+                logical = db.execute("INSERT INTO v2_claims(answer_id,logical_key) VALUES (?,?)",
+                                     (answer_id, str(len(claim_ids)+1))).lastrowid
+                version = db.execute("INSERT INTO v2_claim_versions(v2_claim_id,claim_text,text_hash) VALUES (?,?,?)",
+                                     (logical, claim.text, __import__("hashlib").sha256(normalize(claim.text).encode()).hexdigest())).lastrowid
+                occ = db.execute("INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,ordinal) VALUES (?,?,?)",
+                                 (version, av_id, claim.ordinal)).lastrowid
+                claim_ids.append(occ)
+            for relation in lineage:
+                source = old[relation["source_index"]]["id"]
+                target = db.execute("SELECT v2_claim_version_id FROM v2_claim_occurrences WHERE answer_version_id=? AND ordinal=?",
+                                    (av_id, relation["target_index"])).fetchone() if relation["target_index"] is not None else None
+                db.execute("INSERT INTO v2_claim_lineage(answer_id,from_claim_version_id,to_claim_version_id,relation,score) VALUES (?,?,?,?,?)",
+                           (answer_id, source, target["v2_claim_version_id"] if target else None, relation["relation"], relation["score"]))
+            append_audit_event(db, answer_id, "V2_CLAIMS_REGISTERED",
+                               {"answer_version_id": av_id, "claims": new_texts, "lineage": lineage})
+            return {"answer_id": answer_id, "answer_version_id": av_id, "claims": new_texts, "lineage": lineage}
+
+    def add_evidence_group(self, answer_id: int, claim_ordinal: int, group_type: str,
+                           members: list[dict]) -> int:
+        if group_type not in {"ALTERNATIVE", "JOINT"}:
+            raise ValueError("group_type must be ALTERNATIVE or JOINT")
+        if not members:
+            raise ValueError("at least one evidence member is required")
+        with connect(self.db_path) as db:
+            row = db.execute("""SELECT co.id FROM v2_claim_occurrences co
+                JOIN answers a ON a.current_version_id=co.answer_version_id
+                WHERE a.id=? AND co.ordinal=?""", (answer_id, claim_ordinal)).fetchone()
+            if row is None:
+                raise ValueError("V2 claim occurrence not found; register answer claims first")
+            group_id = db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
+                                  (row["id"], group_type)).lastrowid
+            seen=set()
+            for member in members:
+                chunk_id=int(member["evidence_chunk_id"])
+                relationship=member.get("relationship","SUPPORTS")
+                if relationship not in {"SUPPORTS","CONTRADICTS","CONTEXTUALIZES"}:
+                    raise ValueError(f"invalid evidence relationship: {relationship}")
+                if chunk_id in seen:
+                    raise ValueError("duplicate evidence chunk in group")
+                exists=db.execute("SELECT id FROM evidence_chunks WHERE id=?",(chunk_id,)).fetchone()
+                if exists is None:
+                    raise ValueError(f"unknown evidence chunk: {chunk_id}")
+                seen.add(chunk_id)
+                db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
+                           (group_id,chunk_id,relationship))
+            append_audit_event(db,answer_id,"V2_EVIDENCE_GROUP_CREATED",
+                               {"group_id":group_id,"claim_ordinal":claim_ordinal,"group_type":group_type,"members":members})
+            return group_id
+
+    def validate_claim(self, answer_id: int, claim_ordinal: int, use_nli: bool = True) -> dict:
+        with connect(self.db_path) as db:
+            claim=db.execute("""SELECT co.id,cv.claim_text FROM v2_claim_occurrences co
+                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                JOIN answers a ON a.current_version_id=co.answer_version_id
+                WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
+            if claim is None:
+                raise ValueError("V2 claim occurrence not found; register answer claims first")
+            groups=db.execute("""SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content
+                FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id
+                JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
+                WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id""",(claim["id"],)).fetchall()
+            if not groups:
+                return {"status":"UNRESOLVED","reason":"No evidence groups are registered","groups":[]}
+            results=[]
+            for row in groups:
+                if use_nli and self.validator.available:
+                    result=self.validator.validate(claim["claim_text"],row["content"])
+                else:
+                    result=lexical_baseline(claim["claim_text"],row["content"])
+                db.execute("""INSERT INTO v2_claim_validations(claim_occurrence_id,group_id,evidence_chunk_id,
+                    entailment,contradiction,neutral,predicted,method,calibrated) VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (claim["id"],row["id"],row["evidence_chunk_id"],result.entailment,result.contradiction,
+                     result.neutral,result.predicted,result.method,int(result.calibrated)))
+                results.append({"group_id":row["id"],"group_type":row["group_type"],
+                    "evidence_chunk_id":row["evidence_chunk_id"],"relationship":row["relationship"],
+                    "entailment":result.entailment,"contradiction":result.contradiction,
+                    "neutral":result.neutral,"predicted":result.predicted,"method":result.method})
+            by_group={}
+            for item in results: by_group.setdefault(item["group_id"],[]).append(item)
+            group_decisions=[]
+            for gid,items in by_group.items():
+                gtype=items[0]["group_type"]
+                supporting=[x for x in items if x["relationship"]=="SUPPORTS" and x["predicted"]=="entailment"]
+                contradicting=[x for x in items if x["relationship"]=="CONTRADICTS" and x["predicted"]=="entailment"]
+                if gtype=="ALTERNATIVE":
+                    passed=bool(supporting)
+                else:
+                    passed=len(supporting)==len([x for x in items if x["relationship"]=="SUPPORTS"]) and bool(supporting)
+                group_decisions.append({"group_id":gid,"group_type":gtype,"supported":passed,
+                                        "support_count":len(supporting),"contradiction_count":len(contradicting)})
+            any_support=any(x["supported"] for x in group_decisions)
+            any_contradiction=any(x["contradiction_count"] for x in group_decisions)
+            status="CONFLICTED" if any_support and any_contradiction else ("SUPPORTED" if any_support else ("CONTRADICTED" if any_contradiction else "UNRESOLVED"))
+            append_audit_event(db,answer_id,"V2_CLAIM_VALIDATED",
+                {"claim_ordinal":claim_ordinal,"status":status,"results":results,"groups":group_decisions})
+            return {"claim":claim["claim_text"],"status":status,"groups":group_decisions,"evidence_results":results}
+
+    def verify_audit(self) -> dict:
+        with connect(self.db_path) as db:
+            return verify_audit_chain(db)
+
+    def audit_events(self, answer_id: int | None = None) -> list[dict]:
+        with connect(self.db_path) as db:
+            if answer_id is None:
+                rows=db.execute("SELECT * FROM v2_audit_events ORDER BY sequence").fetchall()
+            else:
+                rows=db.execute("SELECT * FROM v2_audit_events WHERE answer_id=? ORDER BY sequence",(answer_id,)).fetchall()
+            return [dict(row) for row in rows]
