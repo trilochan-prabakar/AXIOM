@@ -22,6 +22,8 @@ jobs:
           --health-retries 10
     env:
       ANSWERPATCH_DATABASE_URL: postgresql+psycopg://answerpatch:answerpatch-ci@localhost:5432/answerpatch
+      ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
+      ANSWERPATCH_BOOTSTRAP_TOKEN: answerpatch-ci-bootstrap-token-that-is-long-enough
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,6 +45,9 @@ jobs:
       - name: Run V2 selective-maintenance benchmark
         run: answerpatch --db /tmp/answerpatch-v2-ci.db v2-evaluate --output /tmp/answerpatch-v2-evaluation.json
       - name: Validate Docker Compose configuration
+        env:
+          ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
+          ANSWERPATCH_BOOTSTRAP_TOKEN: answerpatch-ci-bootstrap-token-that-is-long-enough
         run: docker compose config --quiet
       - name: Build Docker image
         run: docker build -t answerpatch:v3 .

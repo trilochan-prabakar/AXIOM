@@ -1,4 +1,19 @@
 services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: answerpatch
+      POSTGRES_USER: answerpatch
+      POSTGRES_PASSWORD: ${ANSWERPATCH_POSTGRES_PASSWORD:?Set ANSWERPATCH_POSTGRES_PASSWORD in the deployment environment}
+    volumes:
+      - answerpatch-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U answerpatch -d answerpatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -6,36 +21,45 @@ services:
         INSTALL_NLI: ${ANSWERPATCH_DOCKER_NLI:-false}
     command: ["uvicorn", "answerpatch.api:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${ANSWERPATCH_API_PORT:-8000}:8000"
     environment:
-      ANSWERPATCH_DB: /data/answerpatch.db
+      ANSWERPATCH_DATABASE_URL: postgresql+psycopg://answerpatch:${ANSWERPATCH_POSTGRES_PASSWORD:?Set ANSWERPATCH_POSTGRES_PASSWORD}@db:5432/answerpatch
+      ANSWERPATCH_DB: /data/legacy-compatibility.db
+      ANSWERPATCH_V3_ONLY: "true"
+      ANSWERPATCH_BOOTSTRAP_TOKEN: ${ANSWERPATCH_BOOTSTRAP_TOKEN:?Set a random bootstrap token of at least 32 characters}
       ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
       ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
       ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
       ANSWERPATCH_NLI_MODEL: ${ANSWERPATCH_NLI_MODEL:-}
-      ANSWERPATCH_NLI_CALIBRATION: ${ANSWERPATCH_NLI_CALIBRATION:-}
-      ANSWERPATCH_NLI_TEMPERATURE: ${ANSWERPATCH_NLI_TEMPERATURE:-1.0}
-      ANSWERPATCH_NLI_CALIBRATED: ${ANSWERPATCH_NLI_CALIBRATED:-false}
-      ANSWERPATCH_CLAIM_EXTRACTION_MODE: ${ANSWERPATCH_CLAIM_EXTRACTION_MODE:-deterministic}
     volumes:
-      - answerpatch-data:/data
+      - answerpatch-legacy:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v3/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
-  ui:
-    build: .
-    command: ["streamlit", "run", "src/answerpatch/ui.py", "--server.address=0.0.0.0", "--server.port=8501"]
-    ports:
-      - "8501:8501"
+  worker:
+    build:
+      context: .
+      args:
+        INSTALL_NLI: ${ANSWERPATCH_DOCKER_NLI:-false}
+    command: ["answerpatch-v3-worker"]
     environment:
-      ANSWERPATCH_DB: /data/answerpatch.db
-      ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
-      ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
-      ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
+      ANSWERPATCH_DATABASE_URL: postgresql+psycopg://answerpatch:${ANSWERPATCH_POSTGRES_PASSWORD:?Set ANSWERPATCH_POSTGRES_PASSWORD}@db:5432/answerpatch
+      ANSWERPATCH_DB: /data/legacy-compatibility.db
+      ANSWERPATCH_WORKER_POLL_SECONDS: ${ANSWERPATCH_WORKER_POLL_SECONDS:-2}
     volumes:
-      - answerpatch-data:/data
+      - answerpatch-legacy:/data
     depends_on:
-      - api
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  answerpatch-data:
+  answerpatch-postgres:
+  answerpatch-legacy:
