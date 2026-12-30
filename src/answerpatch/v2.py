@@ -59,6 +59,30 @@ CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_update BEFORE UPDATE ON v2_audit
 BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_delete BEFORE DELETE ON v2_audit_events
 BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_versions_update BEFORE UPDATE ON v2_claim_versions
+BEGIN SELECT RAISE(ABORT,'V2 claim versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_versions_delete BEFORE DELETE ON v2_claim_versions
+BEGIN SELECT RAISE(ABORT,'V2 claim versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_occurrences_update BEFORE UPDATE ON v2_claim_occurrences
+BEGIN SELECT RAISE(ABORT,'V2 claim occurrences are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_occurrences_delete BEFORE DELETE ON v2_claim_occurrences
+BEGIN SELECT RAISE(ABORT,'V2 claim occurrences are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_lineage_update BEFORE UPDATE ON v2_claim_lineage
+BEGIN SELECT RAISE(ABORT,'V2 claim lineage is immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_lineage_delete BEFORE DELETE ON v2_claim_lineage
+BEGIN SELECT RAISE(ABORT,'V2 claim lineage is immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_evidence_groups_update BEFORE UPDATE ON v2_evidence_groups
+BEGIN SELECT RAISE(ABORT,'V2 evidence groups are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_evidence_groups_delete BEFORE DELETE ON v2_evidence_groups
+BEGIN SELECT RAISE(ABORT,'V2 evidence groups are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_group_members_update BEFORE UPDATE ON v2_evidence_group_members
+BEGIN SELECT RAISE(ABORT,'V2 evidence group members are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_group_members_delete BEFORE DELETE ON v2_evidence_group_members
+BEGIN SELECT RAISE(ABORT,'V2 evidence group members are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_validations_update BEFORE UPDATE ON v2_claim_validations
+BEGIN SELECT RAISE(ABORT,'V2 claim validations are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_validations_delete BEFORE DELETE ON v2_claim_validations
+BEGIN SELECT RAISE(ABORT,'V2 claim validations are immutable'); END;
 """
 
 class AnswerPatchV2:
