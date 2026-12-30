@@ -5,6 +5,7 @@ import hmac
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
@@ -22,10 +23,20 @@ from .jobs import enqueue_job, JobStateError
 from .models import (Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
-app = FastAPI(title="AnswerPatch API", version="3.0.0")
+app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+@app.middleware("http")
+async def restrict_legacy_routes(request, call_next):
+    """Disable unauthenticated V1/V2 endpoints in V3 multi-user deployments."""
+    if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true":
+        path = request.url.path
+        if path != "/health" and not path.startswith("/v3/"):
+            return JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
+    return await call_next(request)
 
 
 def get_v3_session():
