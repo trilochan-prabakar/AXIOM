@@ -11,7 +11,7 @@ V3 is under active development on `v3-development`. Do not treat this guide as a
 
 ## Configure secrets
 
-Create a private `.env` file in the repository root (do not commit it). Use hexadecimal secrets so the PostgreSQL URL remains unambiguous:
+Copy `.env.example` to a private `.env` file in the repository root (do not commit it). Replace placeholders. Use hexadecimal secrets so the PostgreSQL URL remains unambiguous:
 
 ```bash
 ANSWERPATCH_POSTGRES_PASSWORD=$(openssl rand -hex 32)
