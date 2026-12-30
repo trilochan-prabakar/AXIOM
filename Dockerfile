@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ANSWERPATCH_DB=/data/answerpatc
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN python -m pip install --no-cache-dir .
-RUN mkdir -p /data
+COPY docker-entrypoint.sh ./
+RUN python -m pip install --no-cache-dir . && chmod +x docker-entrypoint.sh && mkdir -p /data
 EXPOSE 8501 8000
-CMD ["streamlit", "run", "src/answerpatch/ui.py", "--server.address=0.0.0.0", "--server.port=8501"]
+CMD ["./docker-entrypoint.sh"]
