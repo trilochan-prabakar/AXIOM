@@ -203,7 +203,7 @@ def verify_v3_audit_checkpoints(session: Session, workspace_id: int) -> dict:
             "key_id": checkpoint.key_id,
             "external_reference": checkpoint.external_reference,
         })
-    chain_status = verify_audit_chain(session, workspace_id)
+    chain_status = verify_v3_audit_chain(session, workspace_id)
     return {
         "valid": chain_status["valid"] and all(item["valid"] for item in verified),
         "checked": len(verified),
