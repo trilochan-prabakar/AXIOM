@@ -28,12 +28,12 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Linux/macOS: source .venv/bin/activate
 python -m pip install -e ".[dev]"
-answerpatch init --db answerpatch.db
-answerpatch add-source --db answerpatch.db --name handbook --file examples/handbook_v1.txt
-answerpatch create-answer --db answerpatch.db --question "What is the support window?" --text "Support is available Monday to Friday." --source handbook
-answerpatch revise-source --db answerpatch.db --name handbook --file examples/handbook_v2.txt
-answerpatch maintain --db answerpatch.db --answer-id 1
-answerpatch show-answer --db answerpatch.db --answer-id 1
+answerpatch --db answerpatch.db init
+answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
+answerpatch --db answerpatch.db create-answer --question "What is the support window?" --text "Support is available Monday to Friday." --source handbook
+answerpatch --db answerpatch.db revise-source --name handbook --file examples/handbook_v2.txt
+answerpatch --db answerpatch.db maintain --answer-id 1
+answerpatch --db answerpatch.db show-answer --answer-id 1
 ```
 
 Run tests:
