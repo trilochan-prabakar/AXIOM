@@ -186,6 +186,7 @@ class AnswerPatchV2:
             group_id = db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
                                   (row["id"], group_type)).lastrowid
             seen=set()
+            seen_documents=set()
             for member in members:
                 chunk_id=int(member["evidence_chunk_id"])
                 relationship=member.get("relationship","SUPPORTS")
@@ -193,10 +194,14 @@ class AnswerPatchV2:
                     raise ValueError(f"invalid evidence relationship: {relationship}")
                 if chunk_id in seen:
                     raise ValueError("duplicate evidence chunk in group")
-                exists=db.execute("SELECT id FROM evidence_chunks WHERE id=?",(chunk_id,)).fetchone()
+                exists=db.execute("""SELECT ec.id,dv.document_id FROM evidence_chunks ec
+                    JOIN document_versions dv ON dv.id=ec.document_version_id WHERE ec.id=?""",(chunk_id,)).fetchone()
                 if exists is None:
                     raise ValueError(f"unknown evidence chunk: {chunk_id}")
+                if group_type=="ALTERNATIVE" and exists["document_id"] in seen_documents:
+                    raise ValueError("ALTERNATIVE groups require independent logical source documents; use JOINT for same-source evidence")
                 seen.add(chunk_id)
+                seen_documents.add(exists["document_id"])
                 db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
                            (group_id,chunk_id,relationship))
             append_audit_event(db,answer_id,"V2_EVIDENCE_GROUP_CREATED",
@@ -330,15 +335,23 @@ class AnswerPatchV2:
                     (claim_row["id"],)).fetchone()[0]
                 if not current_group and latest_chunks:
                     from .retrieval import rank_chunks
-                    ranked=rank_chunks(claim_row["claim_text"],[dict(row) for row in latest_chunks],limit=5)
-                    if ranked:
+                    ranked=rank_chunks(claim_row["claim_text"],[dict(row) for row in latest_chunks],limit=20)
+                    independent=[]
+                    seen_sources=set()
+                    for candidate in ranked:
+                        if candidate["source_name"] not in seen_sources:
+                            independent.append(candidate)
+                            seen_sources.add(candidate["source_name"])
+                        if len(independent)>=5:
+                            break
+                    if independent:
                         group_id=db.execute("INSERT INTO v2_evidence_groups(claim_occurrence_id,group_type) VALUES (?,?)",
                                             (claim_row["id"],"ALTERNATIVE")).lastrowid
-                        for candidate in ranked:
+                        for candidate in independent:
                             db.execute("INSERT INTO v2_evidence_group_members(group_id,evidence_chunk_id,relationship) VALUES (?,?,?)",
                                        (group_id,candidate["id"],"SUPPORTS"))
                         append_audit_event(db,answer_id,"V2_ALTERNATIVE_EVIDENCE_RETRIEVED",
-                            {"claim_ordinal":ordinal,"group_id":group_id,"evidence_chunk_ids":[x["id"] for x in ranked]})
+                            {"claim_ordinal":ordinal,"group_id":group_id,"evidence_chunk_ids":[x["id"] for x in independent]})
             decision=self.validate_claim(answer_id,ordinal)
             decision["claim_ordinal"]=ordinal
             decisions.append(decision)
