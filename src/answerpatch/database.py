@@ -18,7 +18,10 @@ DEFAULT_DATABASE_URL = "sqlite:///answerpatch.db"
 
 def database_url(value: str | None = None) -> str:
     """Return a validated SQLAlchemy URL without exposing credentials in errors."""
-    url = value or os.getenv("ANSWERPATCH_DATABASE_URL") or DEFAULT_DATABASE_URL
+    url = value or os.getenv("ANSWERPATCH_DATABASE_URL")
+    if not url:
+        legacy_path = os.getenv("ANSWERPATCH_DB")
+        url = f"sqlite:///{os.path.abspath(legacy_path)}" if legacy_path else DEFAULT_DATABASE_URL
     parsed = make_url(url)
     if parsed.drivername.startswith("postgres://"):
         parsed = parsed.set(drivername="postgresql+psycopg")
