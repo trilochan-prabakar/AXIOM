@@ -511,6 +511,46 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name, "version_id": version.id, "version_number": version.version_number, "content_hash": digest, "chunk_count": len(chunks), "unchanged": False}
 
 
+@app.post("/v3/workspaces/{workspace_id}/documents/upload", status_code=201)
+async def v3_upload_document(
+    workspace_id: int,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    filename = (file.filename or "document.txt").replace("\\", "/").split("/")[-1]
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".txt", ".md", ".pdf", ".docx"}:
+        raise HTTPException(415, "Supported formats: TXT, Markdown, PDF and DOCX")
+    data = await file.read(25 * 1024 * 1024 + 1)
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "File exceeds the 25 MiB upload limit")
+    if suffix == ".pdf" and not data.startswith(b"%PDF-"):
+        raise HTTPException(415, "File content does not match PDF format")
+    if suffix == ".docx" and not data.startswith(b"PK"):
+        raise HTTPException(415, "File content does not match DOCX format")
+    try:
+        with TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir) / ("upload" + suffix)
+            temp_path.write_bytes(data)
+            content = read_document(temp_path)
+        if len(content) > 2_000_000:
+            raise HTTPException(413, "Extracted document text exceeds the 2,000,000 character limit")
+        return v3_create_document(
+            workspace_id,
+            V3DocumentCreateRequest(name=Path(filename).stem[:200] or "document", content=content),
+            user,
+            db,
+        )
+    except HTTPException:
+        raise
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, "Document could not be safely extracted") from exc
+    except Exception as exc:
+        raise HTTPException(400, "Document parser rejected the uploaded file") from exc
+
+
 @app.get("/v3/workspaces/{workspace_id}/documents")
 def v3_list_documents(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
     _require_workspace(db, user, workspace_id, "viewer")
