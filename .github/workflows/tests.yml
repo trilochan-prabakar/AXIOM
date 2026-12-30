@@ -48,13 +48,11 @@ jobs:
         env:
           PGPASSWORD: answerpatch-ci
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-16
-          pg_dump -h localhost -U answerpatch -d answerpatch -Fc -f /tmp/answerpatch-ci.dump
-          createdb -h localhost -U answerpatch answerpatch_restore
-          pg_restore -h localhost -U answerpatch -d answerpatch_restore --no-owner /tmp/answerpatch-ci.dump
-          psql -h localhost -U answerpatch -d answerpatch_restore -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"
-          dropdb -h localhost -U answerpatch answerpatch_restore
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump -h 127.0.0.1 -U answerpatch -d answerpatch -Fc -f /backup/answerpatch-ci.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h 127.0.0.1 -U answerpatch answerpatch_restore
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_restore -h 127.0.0.1 -U answerpatch -d answerpatch_restore --no-owner /backup/answerpatch-ci.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql -h 127.0.0.1 -U answerpatch -d answerpatch_restore -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 dropdb -h 127.0.0.1 -U answerpatch answerpatch_restore
       - name: Validate Docker Compose configuration
         env:
           ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
