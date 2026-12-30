@@ -68,6 +68,19 @@ def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_pat
         assert repaired.status_code == 200, repaired.text
         assert repaired.json()["status"] == "REPAIR_COMMITTED"
         assert "Retention is 45 days." in repaired.json()["answer"]
+        history = client.get(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/versions",
+            headers=headers,
+        )
+        assert history.status_code == 200
+        assert [item["version_number"] for item in history.json()] == [1, 2]
+        assert history.json()[0]["answer_text"] == "Retention is 30 days."
+        events = client.get(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/events",
+            headers=headers,
+        )
+        assert events.status_code == 200
+        assert any(item["event_type"] == "V3_CLAIM_REPAIR_APPROVED" for item in events.json())
         with factory() as db:
             answer = db.get(Answer, answer_id)
             versions = db.scalars(select(AnswerVersion).where(AnswerVersion.answer_id == answer_id).order_by(AnswerVersion.version_number)).all()
