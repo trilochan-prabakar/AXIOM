@@ -1,7 +1,7 @@
 from answerpatch.engine import AnswerPatch
 from answerpatch.v2 import AnswerPatchV2
 from answerpatch.claims import extract_atomic_claims, infer_lineage
-from answerpatch.nli import TemperatureCalibrator, expected_calibration_error, fit_temperature, fit_calibration_file
+from answerpatch.nli import NLIValidator, TemperatureCalibrator, expected_calibration_error, fit_temperature, fit_calibration_file
 import sqlite3
 import json
 import pytest
@@ -334,3 +334,14 @@ def test_calibration_file_round_trip(tmp_path):
     report = fit_calibration_file(source, target)
     assert json.loads(target.read_text(encoding="utf-8"))["temperature"] == report["temperature"]
     assert TemperatureCalibrator.from_file(target).temperature == report["temperature"]
+
+def test_nli_validator_marks_loaded_calibration_even_at_temperature_one(tmp_path, monkeypatch):
+    calibration = tmp_path / "calibration.json"
+    calibration.write_text(json.dumps({"temperature": 1.0}), encoding="utf-8")
+    monkeypatch.setenv("ANSWERPATCH_NLI_CALIBRATION", str(calibration))
+    validator = NLIValidator("test-model")
+    validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.9, 0.05, 0.05]
+    }
+    result = validator.validate("Claim.", "Evidence.")
+    assert result.calibrated is True
