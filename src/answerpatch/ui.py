@@ -18,8 +18,10 @@ with st.sidebar:
     source_name = st.text_input("Source name", value=Path(uploaded.name).stem if uploaded else "")
     if uploaded and st.button("Ingest source", type="primary"):
         try:
-            with tempfile.NamedTemporaryFile(suffix=Path(uploaded.name).suffix) as tmp:
-                tmp.write(uploaded.getvalue()); tmp.flush(); content = read_document(tmp.name)
+            with tempfile.TemporaryDirectory() as temp_dir:
+                temp_path = Path(temp_dir) / ("upload" + Path(uploaded.name).suffix)
+                temp_path.write_bytes(uploaded.getvalue())
+                content = read_document(temp_path)
             version_id = engine.add_source(source_name.strip(), content)
             st.success(f"Stored source version (record {version_id}).")
         except Exception as exc:
