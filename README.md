@@ -70,7 +70,8 @@ The adapter sends only retrieved evidence and asks the model to cite evidence ID
 3. Revise the source by uploading changed content under the same source name.
 4. Run maintenance for the answer ID.
 5. Inspect the per-claim decision and audit event.
-6. Retrieve the original answer and its history.
+6. For an approved replacement, use the repair workflow with a sentence that exactly matches the latest source. The engine validates the evidence and commits a new answer version while preserving other claims.
+7. Retrieve the original answer and its history.
 
 A source change is an impact signal, not proof that a claim is false. V1's validator uses deterministic lexical/structural checks, not semantic entailment. Unsupported or ambiguous claims are marked unresolved; V1 does not invent repairs.
 
@@ -83,6 +84,7 @@ answerpatch --db answerpatch.db revise-source --name handbook --file examples/ha
 answerpatch --db answerpatch.db maintain --answer-id 1
 answerpatch --db answerpatch.db show-answer --answer-id 1
 answerpatch --db answerpatch.db answer-history --answer-id 1
+answerpatch --db answerpatch.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is open Monday to Saturday." --source handbook
 answerpatch --db answerpatch.db events --answer-id 1
 ```
 
@@ -111,7 +113,7 @@ ruff check .
 - Claim extraction is sentence-level, not full semantic atomic decomposition.
 - Evidence validation is a conservative deterministic baseline, not NLI.
 - Alternative and joint evidence groups are not implemented in V1.
-- Repairs are not automatically committed; uncertain claims require review.
+- Repairs require explicit user approval and an exact match to a sentence in the latest source; V1 does not generate speculative replacements.
 - SQLite is the V1 persistence backend.
 - OCR for scanned PDFs is not included.
 - Authentication and multi-user isolation are not included in this local-first release.
