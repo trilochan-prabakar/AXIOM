@@ -184,3 +184,29 @@ def test_claim_identity_and_lineage_survive_answer_repair(tmp_path):
             (answer_id,),
         ).fetchone()[0]
     assert current_claim_id == original_claim_id
+
+def test_semantic_claim_extraction_mode_uses_configured_provider(tmp_path, monkeypatch):
+    import answerpatch.v2 as v2_module
+    monkeypatch.setenv("ANSWERPATCH_CLAIM_EXTRACTION_MODE", "semantic")
+    monkeypatch.setattr(v2_module, "llm_extract_atomic_claims",
+                        lambda question, text: ["The office opens at 9 AM.", "The office closes at 5 PM."])
+    base = AnswerPatch(tmp_path / "semantic.db")
+    base.add_source("policy", "The office opens at 9 AM and closes at 5 PM.")
+    answer_id = base.create_answer("What are the hours?", "The office opens at 9 AM and closes at 5 PM.", "policy")
+    v2 = AnswerPatchV2(tmp_path / "semantic.db")
+    registered = v2.register_answer_claims(answer_id)
+    assert registered["claims"] == ["The office opens at 9 AM.", "The office closes at 5 PM."]
+
+
+def test_repair_commit_rejects_superseded_evidence(tmp_path):
+    base, v2 = _app(tmp_path)
+    old_version = base.add_source("policy", "Support is open Monday to Friday.")
+    answer_id = base.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
+    v2.register_answer_claims(answer_id)
+    base.revise_source("policy", "Support is open Tuesday to Friday.")
+    with sqlite3.connect(base.db_path) as db:
+        old_chunk = db.execute(
+            "SELECT id FROM evidence_chunks WHERE document_version_id=? LIMIT 1", (old_version,)
+        ).fetchone()[0]
+    with pytest.raises(ValueError, match="current source version"):
+        v2.commit_repair(answer_id, 0, old_chunk)
