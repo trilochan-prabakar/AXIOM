@@ -227,6 +227,7 @@ class AnswerPatchV2:
                 raise ValueError("Register V2 claims before revalidation")
             impacted=[]
             unchanged=[]
+            missing_evidence=[]
             for claim in claims:
                 refs=db.execute("""SELECT DISTINCT dv.document_id,
                     EXISTS(SELECT 1 FROM document_versions latest JOIN evidence_chunks current_ec
@@ -238,8 +239,9 @@ class AnswerPatchV2:
                     JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
                     JOIN document_versions dv ON dv.id=ec.document_version_id
                     WHERE g.claim_occurrence_id=?""",(claim["id"],)).fetchall()
-                stale=any(not row["survives_latest"] for row in refs)
-                if stale:
+                if not refs:
+                    missing_evidence.append(claim["ordinal"])
+                elif any(not row["survives_latest"] for row in refs):
                     impacted.append(claim["ordinal"])
                 else:
                     unchanged.append(claim["ordinal"])
@@ -282,8 +284,9 @@ class AnswerPatchV2:
         result={"answer_id":answer_id,"selective":True,"method":"dependency_aware_nli_or_explicit_lexical_baseline",
                 "total_claims":len(claims),"revalidated_claims":len(impacted),
                 "preserved_without_revalidation":len(unchanged),"full_regeneration_claims":len(claims),
-                "avoided_revalidations":len(unchanged),"decisions":decisions,
-                "status":"REVIEW_REQUIRED" if any(d["status"]!="SUPPORTED" for d in decisions) else "REVALIDATED"}
+                "avoided_revalidations":len(unchanged),"missing_evidence_claim_ordinals":missing_evidence,
+                "decisions":decisions,
+                "status":"REVIEW_REQUIRED" if missing_evidence or any(d["status"]!="SUPPORTED" for d in decisions) else "REVALIDATED"}
         with connect(self.db_path) as db:
             append_audit_event(db,answer_id,"V2_SELECTIVE_REVALIDATION_COMPLETED",result)
         return result
