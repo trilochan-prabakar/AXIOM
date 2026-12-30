@@ -67,8 +67,16 @@ with tab_history:
         try:
             result = engine.show_answer(int(answer_id))
             st.markdown(f"**Question:** {result['question']}")
-            st.markdown(result["answer"]); st.caption(f"Answer version {result['version']}")
+            st.markdown(result["answer"]); st.caption(f"Current answer version {result['version']}")
             st.dataframe(result["claims"], use_container_width=True, hide_index=True)
+            versions = engine.answer_versions(int(answer_id))
+            st.markdown("**Immutable answer versions**")
+            selected_version = st.selectbox(
+                "Inspect version", [row["version_number"] for row in versions], key="answer_version_select"
+            )
+            selected = next(row for row in versions if row["version_number"] == selected_version)
+            st.markdown(selected["answer_text"])
+            st.caption(f"Created: {selected['created_at']}")
         except ValueError as exc:
             st.error(str(exc))
 with tab_maintain:
