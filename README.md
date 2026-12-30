@@ -141,15 +141,21 @@ answerpatch --db answerpatch.db evaluate --output evaluation.json
 
 ## Docker
 
+The Compose deployment runs the authenticated V3 application surface with PostgreSQL, a durable worker and the separate V3 Streamlit UI. Configure the deployment secrets first:
+
 ```bash
-docker compose up --build
+cp .env.example .env
+# Set strong ANSWERPATCH_POSTGRES_PASSWORD and ANSWERPATCH_BOOTSTRAP_TOKEN values in .env.
+docker compose up --build -d
+docker compose ps
 ```
 
-- Streamlit: http://localhost:8501
-- API: http://localhost:8000
-- API schema: http://localhost:8000/docs
+- V3 Streamlit UI: http://127.0.0.1:8501
+- V3 API health: http://127.0.0.1:8000/v3/health
+- The V3-only Compose profile disables legacy routes and the interactive API schema; use the V3 API reference in [V3 deployment](docs/V3_DEPLOYMENT.md).
+- Complete the one-time owner/workspace setup in the UI's **First-time setup** tab, then remove `ANSWERPATCH_BOOTSTRAP_TOKEN` from the runtime environment and restart the API.
 
-The database is stored in the persistent `answerpatch-data` volume.
+PostgreSQL data is stored in the persistent `answerpatch-postgres` volume. The legacy V1/V2 Streamlit interface remains available separately with `streamlit run src/answerpatch/ui.py` when running the local SQLite application.
 
 ## Tests
 
