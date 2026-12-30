@@ -979,7 +979,7 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
                  "evidence_chunk_ids": [item[1].id for item in ranked]},
     )
     db.flush()
-    return {"status": "ANSWERED", "generation_mode": generation_mode, "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "claims": validation_summary, "evidence": evidence_items}
+    return {"status": "ANSWERED_EXTRACTIVELY" if generation_mode == "extractive" else "ANSWERED_WITH_PROVIDER", "generation_mode": generation_mode, "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "claims": validation_summary, "evidence": evidence_items}
 
 
 @app.get("/v3/workspaces/{workspace_id}/answers")

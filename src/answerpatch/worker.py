@@ -16,7 +16,8 @@ from .models import (
 
 
 def _normal(value: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", value.lower()))
+    without_citations = re.sub(r"\[E\d+\]", "", value, flags=re.IGNORECASE)
+    return " ".join(re.findall(r"[a-z0-9]+", without_citations.lower()))
 
 
 def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
