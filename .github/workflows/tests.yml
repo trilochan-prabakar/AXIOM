@@ -44,6 +44,17 @@ jobs:
         run: answerpatch --db /tmp/answerpatch-ci.db evaluate --output /tmp/answerpatch-evaluation.json
       - name: Run V2 selective-maintenance benchmark
         run: answerpatch --db /tmp/answerpatch-v2-ci.db v2-evaluate --output /tmp/answerpatch-v2-evaluation.json
+      - name: Verify PostgreSQL backup and restore
+        env:
+          PGPASSWORD: answerpatch-ci
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client
+          pg_dump -h localhost -U answerpatch -d answerpatch -Fc -f /tmp/answerpatch-ci.dump
+          createdb -h localhost -U answerpatch answerpatch_restore
+          pg_restore -h localhost -U answerpatch -d answerpatch_restore --no-owner /tmp/answerpatch-ci.dump
+          psql -h localhost -U answerpatch -d answerpatch_restore -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"
+          dropdb -h localhost -U answerpatch answerpatch_restore
       - name: Validate Docker Compose configuration
         env:
           ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
