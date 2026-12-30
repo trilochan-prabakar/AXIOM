@@ -1,6 +1,5 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy import select
 from answerpatch import api
 from answerpatch.auth import create_session, create_user
 from answerpatch.database import make_engine, make_session_factory
@@ -8,6 +7,7 @@ from answerpatch.models import Base, Answer, AnswerVersion, ClaimOccurrence, V3A
 
 
 def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "z" * 64)
     engine = make_engine(f"sqlite:///{tmp_path / 'v3-repair.db'}")
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
@@ -91,6 +91,17 @@ def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_pat
         verified = client.get(f"/v3/workspaces/{workspace_id}/audit/verify", headers=headers)
         assert verified.json()["valid"] is True
         assert verified.json()["checked"] >= 3
+        checkpoint = client.post(
+            f"/v3/workspaces/{workspace_id}/audit/checkpoints",
+            headers=headers,
+            json={"external_reference": "offline-witness:ci-test"},
+        )
+        assert checkpoint.status_code == 201, checkpoint.text
+        checkpoint_check = client.get(
+            f"/v3/workspaces/{workspace_id}/audit/checkpoints/verify",
+            headers=headers,
+        )
+        assert checkpoint_check.json()["valid"] is True
         with factory() as db:
             first_event = db.scalar(
                 select(V3AuditEvent).where(V3AuditEvent.workspace_id == workspace_id)
@@ -102,6 +113,11 @@ def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_pat
         assert tampered.status_code == 200
         assert tampered.json()["valid"] is False
         assert tampered.json()["reason"] == "payload_hash_mismatch"
+        checkpoint_tampered = client.get(
+            f"/v3/workspaces/{workspace_id}/audit/checkpoints/verify",
+            headers=headers,
+        )
+        assert checkpoint_tampered.json()["valid"] is False
         with factory() as db:
             answer = db.get(Answer, answer_id)
             versions = db.scalars(select(AnswerVersion).where(AnswerVersion.answer_id == answer_id).order_by(AnswerVersion.version_number)).all()
