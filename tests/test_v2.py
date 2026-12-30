@@ -371,3 +371,15 @@ def test_repair_proposals_require_nli_instead_of_promoting_lexical_overlap(tmp_p
     result = v2.propose_repairs(answer_id, 0)
     assert result["status"] == "NLI_REQUIRED"
     assert result["candidates"] == []
+
+def test_nli_uses_clear_support_contradiction_and_neutral_hypotheses():
+    validator = NLIValidator("test-model")
+    def fake_pipeline(**kwargs):
+        assert kwargs["candidate_labels"] == ["supports", "contradicts", "is neutral with respect to"]
+        assert kwargs["hypothesis_template"].startswith("This evidence {} the following claim:")
+        return {"labels": ["supports", "contradicts", "is neutral with respect to"],
+                "scores": [0.91, 0.03, 0.06]}
+    validator._pipeline = fake_pipeline
+    result = validator.validate("The office is open.", "The office is open.")
+    assert result.predicted == "entailment"
+    assert result.entailment > 0.9
