@@ -1,13 +1,27 @@
 services:
-  answerpatch:
+  api:
     build: .
+    command: ["uvicorn", "answerpatch.api:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8501:8501"
       - "8000:8000"
     environment:
       ANSWERPATCH_DB: /data/answerpatch.db
     volumes:
       - answerpatch-data:/data
     restart: unless-stopped
+
+  ui:
+    build: .
+    command: ["streamlit", "run", "src/answerpatch/ui.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    ports:
+      - "8501:8501"
+    environment:
+      ANSWERPATCH_DB: /data/answerpatch.db
+    volumes:
+      - answerpatch-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   answerpatch-data:
