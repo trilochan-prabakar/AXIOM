@@ -22,6 +22,43 @@ V1 is a local-first application with a Streamlit interface, FastAPI service, CLI
 - Use the Streamlit UI, FastAPI API or CLI.
 - Run locally or with Docker Compose.
 
+## V2 capabilities
+
+V2 adds an advanced claim/evidence reasoning layer while retaining the complete V1 application:
+
+- Deterministic atomic-clause extraction and claim lineage candidates across immutable answer versions.
+- Explicit ALTERNATIVE (OR) and JOINT (AND) evidence groups, with SUPPORTS, CONTRADICTS and CONTEXTUALIZES relationships.
+- Optional Hugging Face NLI validation with entailment, contradiction and neutral scores. Install with `python -m pip install -e ".[nli]"` and set `ANSWERPATCH_NLI_MODEL` to a supported NLI model. No model is downloaded implicitly.
+- Temperature scaling and expected calibration error utilities. Fit temperature on a held-out calibration set; the default temperature is not calibrated.
+- Current-version alternative evidence retrieval when a linked evidence chunk has disappeared. Unchanged chunk hashes are preserved without revalidation.
+- Selective revalidation, evidence-backed repair proposals and human approval before any repair is committed.
+- A SHA-256 hash-chained V2 audit stream with verification endpoint.
+- A controlled selective-maintenance versus full-regeneration benchmark.
+
+Without an NLI model, validation explicitly uses the lexical baseline and does not claim semantic entailment. Read [V2 architecture](docs/V2_ARCHITECTURE.md) and [V2 evaluation protocol](docs/V2_EVALUATION.md) before interpreting results.
+
+### V2 CLI
+
+```bash
+answerpatch --db answerpatch.db v2-register-claims --answer-id 1
+answerpatch --db answerpatch.db v2-add-evidence-group --answer-id 1 --claim-ordinal 0 --group-type ALTERNATIVE --members-json '[{"evidence_chunk_id":1,"relationship":"SUPPORTS"}]'
+answerpatch --db answerpatch.db v2-validate-claim --answer-id 1 --claim-ordinal 0
+answerpatch --db answerpatch.db v2-revalidate --answer-id 1
+answerpatch --db answerpatch.db v2-repair-proposals --answer-id 1 --claim-ordinal 0
+answerpatch --db answerpatch.db v2-audit-verify
+answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json
+```
+
+### V2 API
+
+- POST /v2/answers/{id}/claims
+- POST /v2/answers/{id}/evidence-groups
+- POST /v2/answers/{id}/claims/{ordinal}/validate
+- POST /v2/answers/{id}/revalidate
+- GET /v2/answers/{id}/claims/{ordinal}/repair-proposals
+- GET /v2/audit/verify
+- GET /v2/audit/events
+
 ## Quick start
 
 Python 3.12+ is required.
