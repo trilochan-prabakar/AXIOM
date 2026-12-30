@@ -86,6 +86,7 @@ answerpatch --db answerpatch.db show-answer --answer-id 1
 answerpatch --db answerpatch.db answer-history --answer-id 1
 answerpatch --db answerpatch.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is open Monday to Saturday." --source handbook
 answerpatch --db answerpatch.db events --answer-id 1
+answerpatch --db answerpatch.db evaluate --output evaluation.json
 ```
 
 ## Docker
