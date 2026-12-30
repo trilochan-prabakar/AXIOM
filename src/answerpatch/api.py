@@ -1,0 +1,79 @@
+"""HTTP API for the AnswerPatch V1 application."""
+from __future__ import annotations
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+from .engine import AnswerPatch
+from .ingestion import read_document
+
+DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
+app = FastAPI(title="AnswerPatch API", version="1.0.0")
+engine = AnswerPatch(DB_PATH)
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=4000)
+    source: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=5, ge=1, le=20)
+
+class SourceRevisionRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=2_000_000)
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "answerpatch"}
+
+@app.get("/sources")
+def sources():
+    return engine.list_sources()
+
+@app.post("/sources")
+async def upload_source(file: UploadFile = File(...), name: str | None = None):
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in {".txt", ".md", ".pdf", ".docx"}:
+        raise HTTPException(415, "Supported formats: TXT, Markdown, PDF and DOCX")
+    data = await file.read(25 * 1024 * 1024 + 1)
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "File exceeds the 25 MiB limit")
+    try:
+        with NamedTemporaryFile(suffix=suffix) as tmp:
+            tmp.write(data); tmp.flush(); content = read_document(tmp.name)
+        source_name = (name or Path(file.filename or "document").stem).strip()
+        version_id = engine.add_source(source_name, content)
+        return {"source": source_name, "version_id": version_id}
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/ask")
+def ask(request: AskRequest):
+    try:
+        return engine.answer_question(request.question, request.source, request.limit)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.post("/sources/revise")
+def revise(request: SourceRevisionRequest):
+    try:
+        return engine.revise_source(request.name, request.content)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.post("/answers/{answer_id}/maintain")
+def maintain(answer_id: int):
+    try:
+        return engine.maintain(answer_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.get("/answers/{answer_id}")
+def answer(answer_id: int):
+    try:
+        return engine.show_answer(answer_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+@app.get("/answers/{answer_id}/events")
+def events(answer_id: int):
+    return engine.events(answer_id)
