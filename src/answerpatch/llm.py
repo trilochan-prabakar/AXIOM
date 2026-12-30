@@ -46,7 +46,7 @@ def extract_atomic_claims(question: str, answer_text: str) -> list[str]:
         "messages": [
             {"role": "system", "content": (
                 "Decompose the supplied answer into the smallest independently verifiable factual claims. "
-                "Preserve all entities, quantities, dates, negation, modality and scope. Do not add facts. "
+                "Preserve all entities, quantities, dates, negation, modality and scope. Each claim must be an exact contiguous substring of the answer text so that the system can safely map it back to its original character span. Do not paraphrase or add facts. "
                 "Do not include opinions, headings or citation markers. Return JSON only as {\"claims\":[...]}."
             )},
             {"role": "user", "content": f"Question: {question}\nAnswer: {answer_text}"}
