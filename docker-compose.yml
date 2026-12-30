@@ -1,0 +1,13 @@
+services:
+  answerpatch:
+    build: .
+    ports:
+      - "8501:8501"
+      - "8000:8000"
+    environment:
+      ANSWERPATCH_DB: /data/answerpatch.db
+    volumes:
+      - answerpatch-data:/data
+    restart: unless-stopped
+volumes:
+  answerpatch-data:
