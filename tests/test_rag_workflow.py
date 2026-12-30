@@ -41,7 +41,7 @@ def test_complete_source_evolution_and_approved_repair_workflow(tmp_path):
     assert answer["answer_id"] is not None
     app.revise_source(
         "handbook",
-        "Employees may work remotely on Mondays, Wednesdays and Fridays. "
+        "Employees may work remotely on Tuesdays and Fridays. "
         "Expense claims must be submitted within 30 days.",
     )
     maintenance = app.maintain(answer["answer_id"])
