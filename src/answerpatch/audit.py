@@ -1,10 +1,12 @@
 """Append-only, per-workspace hash-chained V3 audit events."""
 from __future__ import annotations
 import hashlib
+import hmac
 import json
+import os
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
-from .models import V3AuditEvent
+from .models import V3AuditCheckpoint, V3AuditEvent
 
 GENESIS_HASH = "0" * 64
 
@@ -99,3 +101,61 @@ def verify_audit_chain(session: Session, workspace_id: int) -> dict:
             return {"valid": False, "checked": expected_sequence - 1, "reason": "chain_hash_mismatch", "event_id": event.id}
         previous_hash = event.event_hash
     return {"valid": True, "checked": len(events), "head": previous_hash}
+
+
+
+def create_audit_checkpoint(session: Session, workspace_id: int) -> V3AuditCheckpoint:
+    key = os.getenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "")
+    if len(key) < 32:
+        raise RuntimeError("ANSWERPATCH_AUDIT_SIGNING_KEY must contain at least 32 characters")
+    if session.bind.dialect.name == "postgresql":
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
+            {"lock_key": f"answerpatch:checkpoint:{workspace_id}"},
+        )
+    chain = verify_audit_chain(session, workspace_id)
+    if not chain["valid"]:
+        raise ValueError("Cannot checkpoint an invalid audit chain")
+    sequence = chain["checked"]
+    existing = session.scalar(
+        select(V3AuditCheckpoint).where(
+            V3AuditCheckpoint.workspace_id == workspace_id,
+            V3AuditCheckpoint.sequence == sequence,
+        )
+    )
+    if existing is not None:
+        return existing
+    message = f"{workspace_id}:{sequence}:{chain['head']}".encode("utf-8")
+    signature = hmac.new(key.encode("utf-8"), message, hashlib.sha256).hexdigest()
+    checkpoint = V3AuditCheckpoint(
+        workspace_id=workspace_id,
+        sequence=sequence,
+        chain_hash=chain["head"],
+        signature=signature,
+        key_id=os.getenv("ANSWERPATCH_AUDIT_KEY_ID", "default"),
+    )
+    session.add(checkpoint)
+    session.flush()
+    return checkpoint
+
+
+def verify_audit_checkpoints(session: Session, workspace_id: int) -> dict:
+    key = os.getenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "")
+    if len(key) < 32:
+        raise RuntimeError("ANSWERPATCH_AUDIT_SIGNING_KEY must contain at least 32 characters")
+    checkpoints = session.scalars(
+        select(V3AuditCheckpoint)
+        .where(V3AuditCheckpoint.workspace_id == workspace_id)
+        .order_by(V3AuditCheckpoint.sequence)
+    ).all()
+    verified = []
+    for checkpoint in checkpoints:
+        message = f"{workspace_id}:{checkpoint.sequence}:{checkpoint.chain_hash}".encode("utf-8")
+        expected = hmac.new(key.encode("utf-8"), message, hashlib.sha256).hexdigest()
+        verified.append({
+            "sequence": checkpoint.sequence,
+            "valid": hmac.compare_digest(expected, checkpoint.signature),
+            "key_id": checkpoint.key_id,
+            "external_reference": checkpoint.external_reference,
+        })
+    return {"valid": all(item["valid"] for item in verified), "checked": len(verified), "checkpoints": verified}
