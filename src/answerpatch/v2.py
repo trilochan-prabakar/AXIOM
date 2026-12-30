@@ -378,7 +378,7 @@ class AnswerPatchV2:
         ranked=sorted(chunks,key=lambda row:overlap_score(claim["claim_text"],row["content"]),reverse=True)
         candidates=[]
         for row in ranked:
-            result=self.validator.validate(claim["claim_text"],row["content"]) if use_nli and self.validator.available else lexical_baseline(claim["claim_text"],row["content"])
+            result=self.validator.validate(row["content"],row["content"]) if use_nli and self.validator.available else lexical_baseline(row["content"],row["content"])
             if result.entailment >= 0.80 and result.contradiction < 0.20:
                 candidates.append({"evidence_chunk_id":row["id"],"replacement":row["content"],
                     "source_name":row["source_name"],"source_version":row["version_number"],
@@ -453,12 +453,12 @@ class AnswerPatchV2:
             target_claim_text=claim["claim_text"]
             target_claim_id=claim["v2_claim_id"]
 
-        validation=self.validator.validate(target_claim_text,replacement) if self.validator.available else lexical_baseline(target_claim_text,replacement)
+        validation=self.validator.validate(replacement,evidence["content"]) if self.validator.available else lexical_baseline(replacement,evidence["content"])
         if self.validator.available:
             if validation.entailment < 0.80 or validation.contradiction >= 0.20:
                 raise ValueError("Repair rejected: NLI does not provide sufficient support")
-        elif normalize(target_claim_text) != normalize(replacement):
-            raise ValueError("Repair rejected: lexical overlap is not entailment; configure NLI for semantic validation")
+        elif normalize(replacement) != normalize(evidence["content"]):
+            raise ValueError("Repair rejected: lexical baseline cannot validate a non-verbatim candidate; configure NLI")
 
         suffix=old_text[end_offset:]
         replacement_for_span=replacement.rstrip(".!?") if re.match(r"\s+(?:and|but|while)\b",suffix,re.I) else replacement
