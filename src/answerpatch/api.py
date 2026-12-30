@@ -38,6 +38,10 @@ class EvidenceGroupRequest(BaseModel):
     group_type: str
     members: list[EvidenceMemberRequest] = Field(min_length=1, max_length=50)
 
+class V2RepairCommitRequest(BaseModel):
+    claim_ordinal: int = Field(ge=0)
+    evidence_chunk_id: int = Field(gt=0)
+
 
 @app.get("/health")
 def health():
@@ -168,3 +172,10 @@ def v2_audit_verify():
 @app.get("/v2/audit/events")
 def v2_audit_events(answer_id: int | None = None):
     return v2_engine.audit_events(answer_id)
+
+@app.post("/v2/answers/{answer_id}/repair")
+def v2_commit_repair(answer_id: int, request: V2RepairCommitRequest):
+    try:
+        return v2_engine.commit_repair(answer_id, request.claim_ordinal, request.evidence_chunk_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
