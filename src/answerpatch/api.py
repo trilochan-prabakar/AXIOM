@@ -14,8 +14,8 @@ from .v2 import AnswerPatchV2
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .auth import ROLE_LEVEL,
-    AuthenticationError, AuthorizationError, authenticate, create_session,
+from .auth import (
+    ROLE_LEVEL, AuthenticationError, AuthorizationError, authenticate, create_session,
     create_user, require_workspace_role, resolve_session, revoke_session,
 )
 from .database import make_engine, make_session_factory
