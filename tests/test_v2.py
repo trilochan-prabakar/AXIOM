@@ -362,3 +362,12 @@ def test_alternative_group_rejects_dependent_chunks_from_same_document(tmp_path)
         v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [
             {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
         ])
+
+def test_repair_proposals_require_nli_instead_of_promoting_lexical_overlap(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    v2.register_answer_claims(answer_id)
+    result = v2.propose_repairs(answer_id, 0)
+    assert result["status"] == "NLI_REQUIRED"
+    assert result["candidates"] == []
