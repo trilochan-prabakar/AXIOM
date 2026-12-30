@@ -59,6 +59,10 @@ CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_update BEFORE UPDATE ON v2_audit
 BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS immutable_v2_audit_delete BEFORE DELETE ON v2_audit_events
 BEGIN SELECT RAISE(ABORT,'V2 audit events are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claims_update BEFORE UPDATE ON v2_claims
+BEGIN SELECT RAISE(ABORT,'V2 logical claims are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_v2_claims_delete BEFORE DELETE ON v2_claims
+BEGIN SELECT RAISE(ABORT,'V2 logical claims are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_versions_update BEFORE UPDATE ON v2_claim_versions
 BEGIN SELECT RAISE(ABORT,'V2 claim versions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS immutable_v2_claim_versions_delete BEFORE DELETE ON v2_claim_versions
