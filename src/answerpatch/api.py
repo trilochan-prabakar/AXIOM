@@ -2,7 +2,7 @@
 from __future__ import annotations
 import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
@@ -44,8 +44,10 @@ async def upload_source(file: UploadFile = File(...), name: str | None = None):
     if len(data) > 25 * 1024 * 1024:
         raise HTTPException(413, "File exceeds the 25 MiB limit")
     try:
-        with NamedTemporaryFile(suffix=suffix) as tmp:
-            tmp.write(data); tmp.flush(); content = read_document(tmp.name)
+        with TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir) / ("upload" + suffix)
+            temp_path.write_bytes(data)
+            content = read_document(temp_path)
         source_name = (name or Path(file.filename or "document").stem).strip()
         version_id = engine.add_source(source_name, content)
         return {"source": source_name, "version_id": version_id}
