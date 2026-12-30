@@ -224,8 +224,12 @@ class AnswerPatchV2:
                         "reason":"All registered evidence is stale; no current evidence group is available",
                         "groups":[],"evidence_results":[]}
             results=[]
+            group_types={row["id"]:row["group_type"] for row in groups}
+            stale_required={}
             for row in groups:
                 if not row["survives_latest"]:
+                    if row["relationship"]=="SUPPORTS":
+                        stale_required[row["id"]]=stale_required.get(row["id"],0)+1
                     continue
                 if use_nli and self.validator.available:
                     result=self.validator.validate(claim["claim_text"],row["content"])
@@ -242,18 +246,20 @@ class AnswerPatchV2:
             by_group={}
             for item in results: by_group.setdefault(item["group_id"],[]).append(item)
             group_decisions=[]
-            for gid,items in by_group.items():
-                gtype=items[0]["group_type"]
+            for gid,gtype in group_types.items():
+                items=by_group.get(gid,[])
                 supporting=[x for x in items if x["relationship"]=="SUPPORTS" and
                             x["entailment"] >= 0.80 and x["contradiction"] < 0.20]
                 contradicting=[x for x in items if x["contradiction"] >= 0.80]
                 required=[x for x in items if x["relationship"]=="SUPPORTS"]
+                required_count=len(required)+stale_required.get(gid,0)
                 if gtype=="ALTERNATIVE":
                     passed=bool(supporting)
                 else:
-                    passed=bool(required) and len(supporting)==len(required)
+                    passed=bool(required_count) and len(supporting)==required_count and stale_required.get(gid,0)==0
                 group_decisions.append({"group_id":gid,"group_type":gtype,"supported":passed,
-                                        "support_count":len(supporting),"required_support_count":len(required),
+                                        "support_count":len(supporting),"required_support_count":required_count,
+                                        "stale_required_count":stale_required.get(gid,0),
                                         "contradiction_count":len(contradicting)})
             any_support=any(x["supported"] for x in group_decisions)
             any_contradiction=any(x["contradiction_count"] for x in group_decisions)
@@ -311,7 +317,7 @@ class AnswerPatchV2:
                     JOIN v2_evidence_group_members m ON m.group_id=g.id
                     JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
                     JOIN document_versions dv ON dv.id=ec.document_version_id
-                    WHERE g.claim_occurrence_id=? AND EXISTS(
+                    WHERE g.claim_occurrence_id=? AND g.group_type='ALTERNATIVE' AND EXISTS(
                         SELECT 1 FROM document_versions latest JOIN evidence_chunks current_ec
                         ON current_ec.document_version_id=latest.id
                         WHERE latest.document_id=dv.document_id
