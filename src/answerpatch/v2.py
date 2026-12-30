@@ -77,21 +77,37 @@ class AnswerPatchV2:
             av_id = answer["current_version_id"]
             av = db.execute("SELECT answer_text FROM answer_versions WHERE id=?", (av_id,)).fetchone()
             claims = extract_atomic_claims(av["answer_text"])
-            old = db.execute("""SELECT cv.id,cv.claim_text FROM v2_claim_occurrences co
-                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
-                WHERE co.answer_version_id=? ORDER BY co.ordinal""", (av_id,)).fetchall()
+            existing = db.execute("SELECT COUNT(*) FROM v2_claim_occurrences WHERE answer_version_id=?", (av_id,)).fetchone()[0]
+            if existing:
+                rows = db.execute("""SELECT cv.claim_text FROM v2_claim_occurrences co
+                    JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                    WHERE co.answer_version_id=? ORDER BY co.ordinal""", (av_id,)).fetchall()
+                return {"answer_id": answer_id, "answer_version_id": av_id,
+                        "claims": [r["claim_text"] for r in rows], "lineage": [], "already_registered": True}
+            previous_av = db.execute("""SELECT id FROM answer_versions WHERE answer_id=? AND version_number < (
+                SELECT version_number FROM answer_versions WHERE id=?) ORDER BY version_number DESC LIMIT 1""",
+                (answer_id, av_id)).fetchone()
+            old = []
+            if previous_av:
+                old = db.execute("""SELECT cv.id,cv.v2_claim_id,cv.claim_text FROM v2_claim_occurrences co
+                    JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                    WHERE co.answer_version_id=? ORDER BY co.ordinal""", (previous_av["id"],)).fetchall()
             old_texts = [r["claim_text"] for r in old]
-            new_texts = [c.text for c in claims]
+            new_texts = [item.text for item in claims]
             lineage = infer_lineage(old_texts, new_texts) if old_texts else []
-            claim_ids=[]
-            for claim in claims:
-                logical = db.execute("INSERT INTO v2_claims(answer_id,logical_key) VALUES (?,?)",
-                                     (answer_id, str(len(claim_ids)+1))).lastrowid
-                version = db.execute("INSERT INTO v2_claim_versions(v2_claim_id,claim_text,text_hash) VALUES (?,?,?)",
-                                     (logical, claim.text, __import__("hashlib").sha256(normalize(claim.text).encode()).hexdigest())).lastrowid
-                occ = db.execute("INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,ordinal) VALUES (?,?,?)",
-                                 (version, av_id, claim.ordinal)).lastrowid
-                claim_ids.append(occ)
+            prior_targets = {}
+            for rel in lineage:
+                if rel["target_index"] is not None and rel["relation"] in {"SAME_CLAIM","SAME_FACT_REPHRASED","MERGED_FROM"}:
+                    prior_targets.setdefault(rel["target_index"], old[rel["source_index"]]["v2_claim_id"])
+            for item in claims:
+                logical_id = prior_targets.get(item.ordinal)
+                if logical_id is None:
+                    logical_id = db.execute("INSERT INTO v2_claims(answer_id,logical_key) VALUES (?,?)",
+                                             (answer_id, f"claim-{item.ordinal+1}")).lastrowid
+                version_id = db.execute("INSERT INTO v2_claim_versions(v2_claim_id,claim_text,text_hash) VALUES (?,?,?)",
+                    (logical_id, item.text, __import__("hashlib").sha256(normalize(item.text).encode()).hexdigest())).lastrowid
+                db.execute("INSERT INTO v2_claim_occurrences(v2_claim_version_id,answer_version_id,ordinal) VALUES (?,?,?)",
+                           (version_id, av_id, item.ordinal))
             for relation in lineage:
                 source = old[relation["source_index"]]["id"]
                 target = db.execute("SELECT v2_claim_version_id FROM v2_claim_occurrences WHERE answer_version_id=? AND ordinal=?",
