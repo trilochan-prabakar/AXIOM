@@ -98,6 +98,12 @@ class V3RevalidationRequest(BaseModel):
     idempotency_key: str = Field(min_length=1, max_length=128)
 
 
+class V3RepairRequest(BaseModel):
+    claim_ordinal: int = Field(ge=0)
+    document_id: int = Field(gt=0)
+    replacement_text: str = Field(min_length=1, max_length=4000)
+
+
 engine = AnswerPatch(DB_PATH)
 v2_engine = AnswerPatchV2(DB_PATH)
 
@@ -420,6 +426,131 @@ def v3_get_job(workspace_id: int, job_id: int, user: User = Depends(get_current_
     if job is None:
         raise HTTPException(404, "Job not found")
     return {"id": job.id, "type": job.job_type, "status": job.status, "attempts": job.attempts, "max_attempts": job.max_attempts, "last_error": job.last_error, "created_at": job.created_at}
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/repair")
+def v3_approve_repair(
+    workspace_id: int,
+    answer_id: int,
+    request: V3RepairRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "editor")
+    answer = db.scalar(select(Answer).where(
+        Answer.id == answer_id, Answer.workspace_id == workspace_id
+    ))
+    if answer is None or answer.current_version_id is None:
+        raise HTTPException(404, "Answer not found")
+    current = db.get(AnswerVersion, answer.current_version_id)
+    occurrences = db.scalars(
+        select(ClaimOccurrence)
+        .where(ClaimOccurrence.answer_version_id == current.id)
+        .order_by(ClaimOccurrence.ordinal)
+    ).all()
+    target = next((item for item in occurrences if item.ordinal == request.claim_ordinal), None)
+    if target is None:
+        raise HTTPException(404, "Claim not found")
+    if target.status != "UNRESOLVED":
+        raise HTTPException(409, "Repair requires an unresolved claim in the current answer version")
+    document = db.scalar(select(Document).where(
+        Document.id == request.document_id, Document.workspace_id == workspace_id
+    ))
+    if document is None:
+        raise HTTPException(404, "Source document not found")
+    latest = db.scalar(
+        select(DocumentVersion)
+        .where(DocumentVersion.document_id == document.id)
+        .order_by(DocumentVersion.version_number.desc())
+        .limit(1)
+    )
+    if latest is None:
+        raise HTTPException(409, "Source has no current version")
+    chunks = db.scalars(
+        select(EvidenceChunk)
+        .where(EvidenceChunk.document_version_id == latest.id)
+        .order_by(EvidenceChunk.chunk_index)
+    ).all()
+    import re
+    def normalized(value: str) -> str:
+        return " ".join(re.findall(r"[a-z0-9]+", value.lower()))
+    replacement = normalized(request.replacement_text)
+    matched = next((chunk for chunk in chunks if replacement and replacement in normalized(chunk.content)), None)
+    if matched is None:
+        raise HTTPException(422, "Replacement must match text in the selected document's latest source version")
+    replacement_text = request.replacement_text.strip()
+    target_start = current.answer_text.find(target.claim_text)
+    if target_start < 0 or current.answer_text.find(target.claim_text, target_start + 1) >= 0:
+        raise HTTPException(409, "Claim text is ambiguous in the answer; automatic replacement is unsafe")
+    updated_text = current.answer_text[:target_start] + replacement_text + current.answer_text[target_start + len(target.claim_text):]
+    if updated_text == current.answer_text:
+        raise HTTPException(422, "Repair would not change the answer")
+    next_version = AnswerVersion(
+        answer_id=answer.id,
+        version_number=current.version_number + 1,
+        answer_text=updated_text,
+        parent_version_id=current.id,
+    )
+    db.add(next_version)
+    db.flush()
+    for occurrence in occurrences:
+        if occurrence.id == target.id:
+            new_claim = Claim()
+            db.add(new_claim)
+            db.flush()
+            new_occurrence = ClaimOccurrence(
+                claim_id=new_claim.id,
+                answer_version_id=next_version.id,
+                claim_text=replacement_text,
+                ordinal=occurrence.ordinal,
+                status="REPAIRED",
+            )
+            db.add(new_occurrence)
+            db.flush()
+            db.add(EvidenceSnapshot(
+                occurrence_id=new_occurrence.id,
+                evidence_chunk_id=matched.id,
+                captured_text=matched.content,
+                captured_hash=matched.content_hash,
+            ))
+        else:
+            new_occurrence = ClaimOccurrence(
+                claim_id=occurrence.claim_id,
+                answer_version_id=next_version.id,
+                claim_text=occurrence.claim_text,
+                ordinal=occurrence.ordinal,
+                status=occurrence.status,
+            )
+            db.add(new_occurrence)
+            db.flush()
+            snapshots = db.scalars(select(EvidenceSnapshot).where(
+                EvidenceSnapshot.occurrence_id == occurrence.id
+            )).all()
+            for snapshot in snapshots:
+                db.add(EvidenceSnapshot(
+                    occurrence_id=new_occurrence.id,
+                    evidence_chunk_id=snapshot.evidence_chunk_id,
+                    captured_text=snapshot.captured_text,
+                    captured_hash=snapshot.captured_hash,
+                ))
+    answer.current_version_id = next_version.id
+    db.add(MaintenanceEvent(
+        answer_id=answer.id,
+        event_type="V3_CLAIM_REPAIR_APPROVED",
+        payload=__import__("json").dumps({
+            "workspace_id": workspace_id,
+            "actor_user_id": user.id,
+            "claim_ordinal": request.claim_ordinal,
+            "source_document_id": document.id,
+            "source_version_id": latest.id,
+            "evidence_chunk_id": matched.id,
+            "previous_claim": target.claim_text,
+            "replacement_claim": replacement_text,
+            "answer_version": next_version.version_number,
+        }, sort_keys=True),
+    ))
+    db.flush()
+    return {"status": "REPAIR_COMMITTED", "answer_id": answer.id, "answer_version": next_version.version_number, "answer": updated_text, "repaired_claim": replacement_text, "evidence_chunk_id": matched.id}
+
 
 @app.get("/sources")
 def sources():
