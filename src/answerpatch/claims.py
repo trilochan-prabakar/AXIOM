@@ -23,7 +23,7 @@ def extract_atomic_claims(text: str) -> list[AtomicClaim]:
         expanded: list[str] = []
         for clause in clauses:
             # Split coordinated clauses only when the right side has an explicit subject.
-            parts = re.split(r"\s+and\s+(?=(?:the |a |an |[A-Z][a-z]+\s+)?(?:is|are|was|were|has|have|had|can|must|will|does|do|did)\b)", clause)
+            parts = re.split(r"\s+and\s+(?=[A-Za-z][A-Za-z'-]*\s+(?:is|are|was|were|has|have|had|can|must|will|does|do|did)\b)", clause)
             expanded.extend(p.strip(" ,") for p in parts if p.strip(" ,"))
         output.extend(expanded)
     return [AtomicClaim(text=value, ordinal=i) for i, value in enumerate(output)]
