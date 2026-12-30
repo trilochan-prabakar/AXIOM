@@ -171,6 +171,109 @@ class AnswerPatch:
             # Repeating maintenance against the same source versions is idempotent.
             return {"answer_id":answer_id,"answer_version":current_av["version_number"],"decisions":decisions,"new_answer_version":None,"status":"REVIEW_REQUIRED" if changed else "REVALIDATED","event_recorded":previous is None or previous["payload"] != serialized}
 
+    def approve_repair(
+        self, answer_id: int, claim_ordinal: int, replacement_text: str, source_name: str
+    ) -> dict:
+        """Commit a user-approved replacement only when it exactly matches current source evidence."""
+        replacement_text = replacement_text.strip()
+        if not replacement_text or len(split_sentences(replacement_text)) != 1:
+            raise ValueError("A repair must be exactly one non-empty sentence")
+        with self._db() as db:
+            answer = db.execute("SELECT * FROM answers WHERE id=?", (answer_id,)).fetchone()
+            if answer is None:
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            current = db.execute(
+                "SELECT * FROM answer_versions WHERE id=?", (answer["current_version_id"],)
+            ).fetchone()
+            occurrences = db.execute(
+                "SELECT * FROM claim_occurrences WHERE answer_version_id=? ORDER BY ordinal",
+                (current["id"],),
+            ).fetchall()
+            target = next((row for row in occurrences if row["ordinal"] == claim_ordinal), None)
+            if target is None:
+                raise ValueError(f"Unknown claim ordinal: {claim_ordinal}")
+            document = db.execute("SELECT id FROM documents WHERE name=?", (source_name,)).fetchone()
+            if document is None:
+                raise ValueError(f"Unknown source: {source_name}")
+            latest = db.execute(
+                "SELECT id, version_number FROM document_versions WHERE document_id=? "
+                "ORDER BY version_number DESC LIMIT 1", (document["id"],)
+            ).fetchone()
+            evidence = db.execute(
+                "SELECT * FROM evidence_chunks WHERE document_version_id=? ORDER BY chunk_index",
+                (latest["id"],),
+            ).fetchall()
+            matched = next(
+                (row for row in evidence if normalize(row["content"]) == normalize(replacement_text)),
+                None,
+            )
+            if matched is None:
+                raise ValueError("Repair rejected: replacement must exactly match a sentence in the latest source")
+            canonical_replacement = matched["content"]
+            new_text = current["answer_text"].replace(target["claim_text"], canonical_replacement, 1)
+            if new_text == current["answer_text"]:
+                raise ValueError("Repair did not change the answer")
+            next_number = current["version_number"] + 1
+            new_version_id = db.execute(
+                "INSERT INTO answer_versions(answer_id,version_number,answer_text,parent_version_id) "
+                "VALUES (?,?,?,?)",
+                (answer_id, next_number, new_text, current["id"]),
+            ).lastrowid
+            for occurrence in occurrences:
+                is_target = occurrence["id"] == target["id"]
+                claim_id = (
+                    db.execute("INSERT INTO claims DEFAULT VALUES").lastrowid
+                    if is_target else occurrence["claim_id"]
+                )
+                claim_text = canonical_replacement if is_target else occurrence["claim_text"]
+                status = "REPAIRED" if is_target else occurrence["status"]
+                new_occurrence_id = db.execute(
+                    "INSERT INTO claim_occurrences(claim_id,answer_version_id,claim_text,ordinal,status) "
+                    "VALUES (?,?,?,?,?)",
+                    (claim_id, new_version_id, claim_text, occurrence["ordinal"], status),
+                ).lastrowid
+                if is_target:
+                    db.execute(
+                        "INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) "
+                        "VALUES (?,?,?,?)",
+                        (new_occurrence_id, matched["id"], matched["content"], matched["content_hash"]),
+                    )
+                else:
+                    snapshots = db.execute(
+                        "SELECT evidence_chunk_id,captured_text,captured_hash FROM evidence_snapshots "
+                        "WHERE occurrence_id=?", (occurrence["id"],)
+                    ).fetchall()
+                    for snapshot in snapshots:
+                        db.execute(
+                            "INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) "
+                            "VALUES (?,?,?,?)",
+                            (new_occurrence_id, snapshot["evidence_chunk_id"],
+                             snapshot["captured_text"], snapshot["captured_hash"]),
+                        )
+            db.execute("UPDATE answers SET current_version_id=? WHERE id=?", (new_version_id, answer_id))
+            event = {
+                "claim_ordinal": claim_ordinal,
+                "previous_claim": target["claim_text"],
+                "replacement_claim": canonical_replacement,
+                "source": source_name,
+                "source_version": latest["version_number"],
+                "evidence_chunk_id": matched["id"],
+                "answer_version": next_number,
+                "approval": "user",
+            }
+            db.execute(
+                "INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)",
+                (answer_id, "CLAIM_REPAIR_APPROVED", json.dumps(event, sort_keys=True)),
+            )
+            return {
+                "answer_id": answer_id,
+                "answer_version": next_number,
+                "answer": new_text,
+                "repaired_claim": canonical_replacement,
+                "evidence_chunk_id": matched["id"],
+                "status": "REPAIR_COMMITTED",
+            }
+
     def show_answer(self, answer_id: int) -> dict:
         with self._db() as db:
             answer=db.execute("SELECT * FROM answers WHERE id=?",(answer_id,)).fetchone()
