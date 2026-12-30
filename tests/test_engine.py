@@ -82,6 +82,7 @@ def test_user_approved_repair_changes_only_selected_claim_and_preserves_history(
     )
     original = app.show_answer(answer_id)["answer"]
     app.revise_source("policy", "Support is open Monday to Saturday. Replies take two days.")
+    app.maintain(answer_id)
     result = app.approve_repair(
         answer_id, 0, "Support is open Monday to Saturday.", "policy"
     )
