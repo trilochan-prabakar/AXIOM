@@ -371,6 +371,11 @@ def v3_create_invitation(
     )
     db.add(invitation)
     db.flush()
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="WORKSPACE_INVITATION_CREATED", entity_type="workspace_invitation", entity_id=invitation.id,
+        payload={"email": email, "role": invitation.role, "expires_at": invitation.expires_at.isoformat()},
+    )
     return {
         "invitation_id": invitation.id,
         "email": email,
@@ -418,6 +423,11 @@ def v3_accept_invitation(
         user_id=target.id,
         role=invitation.role,
     ))
+    append_audit_event(
+        db, workspace_id=invitation.workspace_id, actor_user_id=target.id,
+        event_type="WORKSPACE_INVITATION_ACCEPTED", entity_type="workspace_member", entity_id=target.id,
+        payload={"email": email, "role": invitation.role, "invitation_id": invitation.id},
+    )
     invitation.accepted_at = datetime.now(timezone.utc)
     token, _ = create_session(db, target)
     workspace = db.get(Workspace, invitation.workspace_id)
@@ -492,6 +502,11 @@ def v3_add_member(
     membership = WorkspaceMembership(workspace_id=workspace_id, user_id=target.id, role=request.role)
     db.add(membership)
     db.flush()
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="WORKSPACE_MEMBER_ADDED", entity_type="workspace_member", entity_id=target.id,
+        payload={"email": target.email, "role": membership.role},
+    )
     return {"user_id": target.id, "email": target.email, "role": membership.role}
 
 
@@ -525,8 +540,14 @@ def v3_change_member_role(
         )) or 0
         if owners <= 1:
             raise HTTPException(409, "A workspace must retain at least one owner")
+    old_role = target.role
     target.role = request.role
     db.flush()
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="WORKSPACE_MEMBER_ROLE_CHANGED", entity_type="workspace_member", entity_id=member_user_id,
+        payload={"old_role": old_role, "new_role": target.role},
+    )
     return {"user_id": member_user_id, "role": target.role}
 
 
@@ -558,7 +579,14 @@ def v3_remove_member(
             ))
             if actor is None or actor.role != "owner":
                 raise HTTPException(403, "Only a workspace owner may remove another owner")
+    removed_user_id = target.user_id
+    removed_role = target.role
     db.delete(target)
+    append_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="WORKSPACE_MEMBER_REMOVED", entity_type="workspace_member", entity_id=removed_user_id,
+        payload={"removed_role": removed_role},
+    )
     return None
 
 
