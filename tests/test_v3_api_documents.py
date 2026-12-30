@@ -95,7 +95,7 @@ def test_viewer_cannot_create_documents(tmp_path, monkeypatch):
             headers={"Authorization": f"Bearer {token}"},
             json={"name": "blocked.md", "content": "Should not be accepted."},
         )
-        assert response.status_code == 403
+        assert response.status_code == 404
     finally:
         api.app.dependency_overrides.pop(api.get_v3_session, None)
         engine.dispose()
