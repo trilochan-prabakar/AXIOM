@@ -1,5 +1,7 @@
 # AnswerPatch
 
+**Current release: V2.0.0**
+
 **Atomic-Claim-Level Selective Revalidation and Repair of Previously Generated RAG Answers Under Source Evolution**
 
 AnswerPatch maintains previously generated, source-grounded answers as their source documents evolve. It stores immutable source and answer versions, records claim-to-evidence provenance, detects source changes, and selectively revalidates claims whose evidence may have changed.
