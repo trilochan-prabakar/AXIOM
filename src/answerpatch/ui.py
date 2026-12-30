@@ -80,3 +80,18 @@ with tab_maintain:
         except ValueError as exc:
             st.error(str(exc))
     st.caption("V1 uses a conservative lexical validator. Ambiguous claims are flagged for review, never silently rewritten.")
+    st.divider()
+    st.markdown("**Approve a claim repair**")
+    repair_answer_id = st.number_input("Answer ID for repair", min_value=1, step=1, value=1, key="repair_answer")
+    repair_ordinal = st.number_input("Claim ordinal (zero-based)", min_value=0, step=1, value=0)
+    repair_source = st.text_input("Current source name", key="repair_source")
+    replacement = st.text_area("Replacement sentence (must match the latest source exactly)")
+    if st.button("Validate and commit repair", disabled=not (repair_source.strip() and replacement.strip())):
+        try:
+            result = engine.approve_repair(
+                int(repair_answer_id), int(repair_ordinal), replacement, repair_source.strip()
+            )
+            st.success("New answer version committed.")
+            st.json(result)
+        except ValueError as exc:
+            st.error(str(exc))
