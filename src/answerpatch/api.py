@@ -18,7 +18,8 @@ from .auth import (
     create_user, require_workspace_role, resolve_session, revoke_session,
 )
 from .database import make_engine, make_session_factory
-from .models import Base, Document, DocumentVersion, EvidenceChunk, User, Workspace, WorkspaceMembership
+from .jobs import enqueue_job, JobStateError
+from .models import (Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
 app = FastAPI(title="AnswerPatch API", version="3.0.0")
@@ -75,6 +76,15 @@ class WorkspaceCreateRequest(BaseModel):
 class V3DocumentCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=2_000_000)
+
+
+class V3AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=4000)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class V3RevalidationRequest(BaseModel):
+    idempotency_key: str = Field(min_length=1, max_length=128)
 
 
 engine = AnswerPatch(DB_PATH)
@@ -294,6 +304,95 @@ def v3_document_versions(workspace_id: int, document_id: int, user: User = Depen
         raise HTTPException(404, "Document not found")
     versions = db.scalars(select(DocumentVersion).where(DocumentVersion.document_id == document_id).order_by(DocumentVersion.version_number)).all()
     return [{"id": v.id, "version_number": v.version_number, "content_hash": v.content_hash, "created_at": v.created_at} for v in versions]
+
+def _rank_workspace_chunks(db: Session, workspace_id: int, question: str, limit: int):
+    import re
+    terms = {term for term in re.findall(r"[a-z0-9]+", question.lower()) if len(term) > 1}
+    if not terms:
+        return []
+    rows = db.execute(
+        select(EvidenceChunk, Document.name, DocumentVersion.version_number)
+        .join(DocumentVersion, EvidenceChunk.document_version_id == DocumentVersion.id)
+        .join(Document, Document.id == DocumentVersion.document_id)
+        .where(Document.workspace_id == workspace_id)
+        .where(DocumentVersion.version_number == select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == Document.id).scalar_subquery())
+    ).all()
+    ranked = []
+    for chunk, source_name, version_number in rows:
+        words = set(re.findall(r"[a-z0-9]+", chunk.content.lower()))
+        overlap = len(terms & words)
+        if overlap:
+            ranked.append((overlap / max(len(terms), 1), chunk, source_name, version_number))
+    ranked.sort(key=lambda item: (-item[0], item[2], item[1].chunk_index))
+    return ranked[:limit]
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers", status_code=201)
+def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "member")
+    ranked = _rank_workspace_chunks(db, workspace_id, request.question, request.limit)
+    if not ranked:
+        return {"status": "NO_RELEVANT_EVIDENCE", "answer_id": None, "answer": None, "evidence": []}
+    answer_text = " ".join(item[1].content for item in ranked)
+    answer = Answer(workspace_id=workspace_id, question=request.question)
+    db.add(answer)
+    db.flush()
+    answer_version = AnswerVersion(answer_id=answer.id, version_number=1, answer_text=answer_text)
+    db.add(answer_version)
+    db.flush()
+    cursor = 0
+    for ordinal, (_, chunk, source_name, version_number) in enumerate(ranked):
+        claim = Claim()
+        db.add(claim)
+        db.flush()
+        occurrence = ClaimOccurrence(claim_id=claim.id, answer_version_id=answer_version.id, claim_text=chunk.content, ordinal=ordinal, status="SUPPORTED")
+        db.add(occurrence)
+        db.flush()
+        db.add(EvidenceSnapshot(occurrence_id=occurrence.id, evidence_chunk_id=chunk.id, captured_text=chunk.content, captured_hash=chunk.content_hash))
+    answer.current_version_id = answer_version.id
+    db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
+    db.flush()
+    return {"status": "ANSWERED_EXTRACTIVELY", "answer_id": answer.id, "answer_version": 1, "answer": answer_text, "evidence": [{"chunk_id": chunk.id, "source": source, "source_version": version, "content": chunk.content, "score": score} for score, chunk, source, version in ranked]}
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers")
+def v3_list_answers(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    answers = db.scalars(select(Answer).where(Answer.workspace_id == workspace_id).order_by(Answer.id.desc())).all()
+    return [{"id": item.id, "question": item.question, "current_version_id": item.current_version_id, "created_at": item.created_at} for item in answers]
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}")
+def v3_get_answer(workspace_id: int, answer_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    answer = db.scalar(select(Answer).where(Answer.id == answer_id, Answer.workspace_id == workspace_id))
+    if answer is None:
+        raise HTTPException(404, "Answer not found")
+    version = db.get(AnswerVersion, answer.current_version_id)
+    occurrences = db.scalars(select(ClaimOccurrence).where(ClaimOccurrence.answer_version_id == version.id).order_by(ClaimOccurrence.ordinal)).all()
+    return {"id": answer.id, "question": answer.question, "version": version.version_number, "answer": version.answer_text, "claims": [{"text": occurrence.claim_text, "status": occurrence.status} for occurrence in occurrences]}
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/revalidate", status_code=202)
+def v3_enqueue_revalidation(workspace_id: int, answer_id: int, request: V3RevalidationRequest, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "member")
+    answer = db.scalar(select(Answer).where(Answer.id == answer_id, Answer.workspace_id == workspace_id))
+    if answer is None:
+        raise HTTPException(404, "Answer not found")
+    try:
+        job = enqueue_job(db, workspace_id=workspace_id, actor_user_id=user.id, job_type="revalidate_answer", idempotency_key=request.idempotency_key, payload={"answer_id": answer_id})
+    except JobStateError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"job_id": job.id, "status": job.status, "idempotency_key": job.idempotency_key}
+
+
+@app.get("/v3/workspaces/{workspace_id}/jobs/{job_id}")
+def v3_get_job(workspace_id: int, job_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    job = db.scalar(select(BackgroundJob).where(BackgroundJob.id == job_id, BackgroundJob.workspace_id == workspace_id))
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    return {"id": job.id, "type": job.job_type, "status": job.status, "attempts": job.attempts, "max_attempts": job.max_attempts, "last_error": job.last_error, "created_at": job.created_at}
 
 @app.get("/sources")
 def sources():
