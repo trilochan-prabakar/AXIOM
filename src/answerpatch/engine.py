@@ -9,6 +9,7 @@ from pathlib import Path
 from .storage import connect, initialize
 from .retrieval import rank_chunks
 from .text import normalize, overlap_score, split_sentences
+from .llm import configured as llm_configured, generate_grounded_answer
 
 
 def digest(text: str) -> str:
@@ -99,10 +100,15 @@ class AnswerPatch:
         if not retrieved:
             return {"question": question, "answer": None, "answer_id": None,
                     "status": "NO_RELEVANT_EVIDENCE", "evidence": []}
-        answer_text = " ".join(item["content"] for item in retrieved)
+        if llm_configured():
+            answer_text = generate_grounded_answer(question, retrieved)
+            status = "ANSWERED_WITH_CONFIGURED_LLM"
+        else:
+            answer_text = " ".join(item["content"] for item in retrieved)
+            status = "ANSWERED_EXTRACTIVELY"
         answer_id = self.create_answer(question, answer_text, source_name)
         return {"question": question, "answer": answer_text, "answer_id": answer_id,
-                "status": "ANSWERED_EXTRACTIVELY", "evidence": retrieved}
+                "status": status, "evidence": retrieved}
 
     def revise_source(self, name: str, content: str) -> dict:
         with self._db() as db:
@@ -162,6 +168,31 @@ class AnswerPatch:
             claims=db.execute("SELECT claim_text,status FROM claim_occurrences WHERE answer_version_id=? ORDER BY ordinal",(version["id"],)).fetchall()
             return {"answer_id":answer_id,"question":answer["question"],"version":version["version_number"],"answer":version["answer_text"],"claims":[dict(c) for c in claims]}
 
+    def list_sources(self) -> list[dict]:
+        """Return each source and its latest immutable version."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT d.name, dv.version_number, dv.content_hash, dv.created_at, "
+                "(SELECT COUNT(*) FROM evidence_chunks ec WHERE ec.document_version_id=dv.id) AS chunks "
+                "FROM documents d JOIN document_versions dv ON dv.document_id=d.id "
+                "WHERE dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2 "
+                "WHERE v2.document_id=d.id) ORDER BY d.name"
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def answer_versions(self, answer_id: int) -> list[dict]:
+        """Return immutable answer history in version order."""
+        with self._db() as db:
+            if not db.execute("SELECT 1 FROM answers WHERE id=?", (answer_id,)).fetchone():
+                raise ValueError(f"Unknown answer id: {answer_id}")
+            rows = db.execute(
+                "SELECT id, version_number, answer_text, created_at FROM answer_versions "
+                "WHERE answer_id=? ORDER BY version_number", (answer_id,)
+            ).fetchall()
+            return [dict(row) for row in rows]
+
     def events(self, answer_id: int) -> list[dict]:
         with self._db() as db:
-            return [dict(r) for r in db.execute("SELECT * FROM maintenance_events WHERE answer_id=? ORDER BY id",(answer_id,)).fetchall()]
+            return [dict(r) for r in db.execute(
+                "SELECT * FROM maintenance_events WHERE answer_id=? ORDER BY id", (answer_id,)
+            ).fetchall()]
