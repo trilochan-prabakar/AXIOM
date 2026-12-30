@@ -260,8 +260,12 @@ class AnswerPatchV2:
                     JOIN v2_evidence_group_members m ON m.group_id=g.id
                     JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
                     JOIN document_versions dv ON dv.id=ec.document_version_id
-                    WHERE g.claim_occurrence_id=? AND dv.id IN (
-                        SELECT MAX(v2.id) FROM document_versions v2 GROUP BY v2.document_id)""",
+                    WHERE g.claim_occurrence_id=? AND EXISTS(
+                        SELECT 1 FROM document_versions latest JOIN evidence_chunks current_ec
+                        ON current_ec.document_version_id=latest.id
+                        WHERE latest.document_id=dv.document_id
+                        AND latest.version_number=(SELECT MAX(vn.version_number) FROM document_versions vn WHERE vn.document_id=dv.document_id)
+                        AND current_ec.content_hash=ec.content_hash)""",
                     (claim_row["id"],)).fetchone()[0]
                 if not current_group and latest_chunks:
                     from .retrieval import rank_chunks
