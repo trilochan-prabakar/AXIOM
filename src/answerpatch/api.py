@@ -22,7 +22,7 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
 app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
@@ -87,6 +87,11 @@ class BootstrapRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=12, max_length=1024)
 
 
 class WorkspaceCreateRequest(BaseModel):
@@ -205,6 +210,28 @@ def v3_login(request: LoginRequest, db: Session = Depends(get_v3_session)):
         return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email}}
     except AuthenticationError as exc:
         raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
+
+
+@app.post("/v3/auth/change-password")
+def v3_change_password(
+    request: PasswordChangeRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    if not verify_password(request.current_password, user.password_hash):
+        raise HTTPException(401, "Current password is incorrect")
+    if request.current_password == request.new_password:
+        raise HTTPException(422, "New password must differ from the current password")
+    user.password_hash = hash_password(request.new_password)
+    sessions = db.scalars(select(UserSession).where(
+        UserSession.user_id == user.id,
+        UserSession.revoked_at.is_(None),
+    )).all()
+    now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    for session_record in sessions:
+        session_record.revoked_at = now
+    db.flush()
+    return {"status": "password_changed", "sessions_revoked": len(sessions), "reauthentication_required": True}
 
 
 @app.post("/v3/auth/logout")
