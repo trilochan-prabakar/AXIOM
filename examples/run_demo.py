@@ -21,7 +21,7 @@ def main() -> None:
         print(json.dumps(answer, indent=2))
         app.revise_source(
             "employee-handbook",
-            "Employees may work remotely on Mondays, Wednesdays and Fridays. "
+            "Employees may work remotely on Tuesdays and Fridays. "
             "Expense claims must be submitted within 30 days.",
         )
         maintenance = app.maintain(answer["answer_id"])
