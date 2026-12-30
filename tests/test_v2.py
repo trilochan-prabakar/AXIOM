@@ -51,6 +51,7 @@ def test_alternative_group_uses_or_semantics(tmp_path):
         {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
     ])
     assert group > 0
+    v2.validator.model_name = "test-model"
     v2.validator._pipeline = lambda **kwargs: {
         "labels": ["entailment", "contradiction", "neutral"], "scores": [0.91, 0.02, 0.07]
     }
@@ -74,6 +75,7 @@ def test_joint_group_requires_all_supporting_members(tmp_path):
         calls["n"] += 1
         scores = [0.92, 0.02, 0.06] if calls["n"] == 1 else [0.1, 0.1, 0.8]
         return {"labels": ["entailment", "contradiction", "neutral"], "scores": scores}
+    v2.validator.model_name = "test-model"
     v2.validator._pipeline = fake_pipeline
     result = v2.validate_claim(answer_id, 0)
     assert result["status"] == "UNRESOLVED"
