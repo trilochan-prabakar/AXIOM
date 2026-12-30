@@ -210,7 +210,21 @@ class AnswerPatch:
             if matched is None:
                 raise ValueError("Repair rejected: replacement must exactly match a sentence in the latest source")
             canonical_replacement = matched["content"]
-            new_text = current["answer_text"].replace(target["claim_text"], canonical_replacement, 1)
+            cursor = 0
+            target_span = None
+            for occurrence in occurrences:
+                start = current["answer_text"].find(occurrence["claim_text"], cursor)
+                if start < 0:
+                    raise ValueError("Stored claim text could not be located in its answer version")
+                end = start + len(occurrence["claim_text"])
+                if occurrence["id"] == target["id"]:
+                    target_span = (start, end)
+                    break
+                cursor = end
+            if target_span is None:
+                raise ValueError("Target claim could not be located in its answer version")
+            start, end = target_span
+            new_text = current["answer_text"][:start] + canonical_replacement + current["answer_text"][end:]
             if new_text == current["answer_text"]:
                 raise ValueError("Repair did not change the answer")
             next_number = current["version_number"] + 1
