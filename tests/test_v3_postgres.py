@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from sqlalchemy import delete, select
 from answerpatch.auth import create_session, create_user, resolve_session
+from answerpatch.audit import verify_audit_chain
 from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
 from answerpatch.jobs import enqueue_job
 from answerpatch.models import (
@@ -87,6 +88,9 @@ def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
         )
         assert repaired["status"] == "REPAIR_COMMITTED"
         assert "Retention is 45 days." in repaired["answer"]
+        chain = verify_audit_chain(db, workspace_id)
+        assert chain["valid"] is True
+        assert chain["checked"] >= 4
         assert db.scalar(select(BackgroundJob.status).where(
             BackgroundJob.idempotency_key == slug + "-revalidate"
         )) == "completed"
