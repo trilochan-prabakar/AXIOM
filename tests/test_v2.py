@@ -300,3 +300,23 @@ def test_revalidation_retrieves_current_alternative_evidence(tmp_path):
     assert result["revalidated_claims"] == 1
     assert result["decisions"][0]["status"] == "CONTRADICTED"
     assert len(v2.evidence_catalog()) == 1
+
+def test_joint_group_does_not_pass_when_a_required_member_becomes_stale(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "The office opens at 9 AM. The office closes at 5 PM.")
+    answer_id = base.create_answer("Hours?", "The office opens at 9 AM and the office closes at 5 PM.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    v2.add_evidence_group(answer_id, 0, "JOINT", [
+        {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
+    ])
+    base.revise_source("policy", "The office opens at 10 AM. The office closes at 5 PM.")
+    v2.validator.model_name = "test-model"
+    v2.validator._pipeline = lambda **kwargs: {
+        "labels": ["entailment", "contradiction", "neutral"], "scores": [0.94, 0.02, 0.04]
+    }
+    result = v2.validate_claim(answer_id, 0)
+    assert result["status"] == "UNRESOLVED"
+    assert result["groups"][0]["supported"] is False
+    assert result["groups"][0]["stale_required_count"] == 1
