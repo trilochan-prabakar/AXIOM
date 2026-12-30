@@ -52,7 +52,7 @@ class NLIValidator:
         else:
             configured_temperature = float(os.getenv("ANSWERPATCH_NLI_TEMPERATURE", temperature))
             self.calibrator = TemperatureCalibrator(configured_temperature)
-            self.is_calibrated = "ANSWERPATCH_NLI_TEMPERATURE" in os.environ
+            self.is_calibrated = os.getenv("ANSWERPATCH_NLI_CALIBRATED", "false").lower() == "true"
         self._pipeline = None
 
     @property
