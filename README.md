@@ -24,6 +24,8 @@ V1 is a local-first application with a Streamlit interface, FastAPI service, CLI
 - Use the Streamlit UI, FastAPI API or CLI.
 - Run locally or with Docker Compose.
 
+See [V2.0.0 release notes](docs/V2_RELEASE_NOTES.md).
+
 ## V2 capabilities
 
 V2 adds an advanced claim/evidence reasoning layer while retaining the complete V1 application:
