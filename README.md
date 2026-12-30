@@ -2,81 +2,137 @@
 
 **Atomic-Claim-Level Selective Revalidation and Repair of Previously Generated RAG Answers Under Source Evolution**
 
-AnswerPatch is a research prototype for maintaining previously generated, source-grounded answers as their source documents change. It records immutable document and answer versions, decomposes answers into atomic claims, stores claim-to-evidence dependencies, detects source revisions, and selectively revalidates claims whose evidence changed.
+AnswerPatch maintains previously generated, source-grounded answers as their source documents evolve. It stores immutable source and answer versions, records claim-to-evidence provenance, detects source changes, and selectively revalidates claims whose evidence may have changed.
 
-> Research status: this repository starts with a deterministic, local-first maintenance engine. It does not claim that lexical matching is semantic entailment, and it does not silently rewrite an answer when evidence is ambiguous.
+V1 is a local-first application with a Streamlit interface, FastAPI service, CLI, SQLite persistence, document ingestion, retrieval, grounded answer generation, source versioning and maintenance audit history.
 
-## What it does
+## V1 capabilities
 
-- Ingest TXT and Markdown documents into immutable versions (SHA-256).
-- Retrieve relevant evidence chunks with a transparent lexical ranking baseline.
-- Produce extractive, source-grounded answers and abstain when no evidence matches.
-- Split answer text into atomic sentence-level claims and persist their evidence links.
-- Record the exact evidence snapshot used for each claim.
-- Detect changed, added, and removed evidence when a source is revised.
-- Identify affected claims through reverse dependencies.
-- Revalidate each affected claim against current source text using explicit, inspectable rules.
-- Preserve unaffected claims and create a new answer version only when a repair is accepted.
-- Keep an append-only event history so prior answers remain reconstructable.
+- Ingest TXT, Markdown, PDF and DOCX files (25 MiB per-file limit).
+- Create immutable, SHA-256-addressed source versions.
+- Extract text from PDF and DOCX; empty or unsupported documents are rejected.
+- Split documents into sentence-level evidence chunks.
+- Retrieve evidence using a transparent lexical ranking baseline.
+- Generate extractive answers offline, or use an optional OpenAI-compatible chat-completions endpoint.
+- Store answer versions, sentence-level claim occurrences and evidence snapshots.
+- Detect added and removed evidence chunks after source revision.
+- Revalidate claims against the latest source version.
+- Preserve original answers and flag ambiguous claims rather than silently rewriting them.
+- Inspect sources, answers, answer history and maintenance events.
+- Use the Streamlit UI, FastAPI API or CLI.
+- Run locally or with Docker Compose.
 
-## Current implementation
+## Quick start
 
-V1 is a local-first Python 3.12 application using SQLite and the standard library. It supports TXT/Markdown ingestion, lexical evidence retrieval, extractive answer generation, persistent claim/evidence records, source revision tracking, selective revalidation and audit events. Retrieval uses a transparent lexical baseline; it is not semantic search or an LLM. NLI-based validation and automatic repair are intentionally reserved for later versions.
-
-### Quick start
+Python 3.12+ is required.
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # Linux/macOS: source .venv/bin/activate
 python -m pip install -e ".[dev]"
 answerpatch --db answerpatch.db init
 answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
-answerpatch --db answerpatch.db create-answer --question "What is the support window?" --text "Support is available Monday to Friday." --source handbook
+answerpatch --db answerpatch.db ask --source handbook --question "When is support available?"
+answerpatch --db answerpatch.db sources
+```
+
+Launch the interface:
+
+```bash
+streamlit run src/answerpatch/ui.py
+```
+
+Launch the API separately:
+
+```bash
+uvicorn answerpatch.api:app --reload
+```
+
+API documentation is available at `/docs`.
+
+## Optional LLM generation
+
+Without provider configuration, AnswerPatch uses clearly labelled extractive generation. To enable an OpenAI-compatible endpoint, set:
+
+```bash
+ANSWERPATCH_LLM_BASE_URL=https://your-provider.example/v1
+ANSWERPATCH_LLM_API_KEY=your-key
+ANSWERPATCH_LLM_MODEL=your-model
+```
+
+The adapter sends only retrieved evidence and asks the model to cite evidence IDs. Provider output is persisted with its retrieval evidence. Never commit API keys to Git.
+
+## Source evolution workflow
+
+1. Ingest a source.
+2. Ask a question and inspect the retrieved evidence.
+3. Revise the source by uploading changed content under the same source name.
+4. Run maintenance for the answer ID.
+5. Inspect the per-claim decision and audit event.
+6. Retrieve the original answer and its history.
+
+A source change is an impact signal, not proof that a claim is false. V1's validator uses deterministic lexical/structural checks, not semantic entailment. Unsupported or ambiguous claims are marked unresolved; V1 does not invent repairs.
+
+## CLI
+
+```bash
+answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
+answerpatch --db answerpatch.db ask --source handbook --question "What is the response time?"
 answerpatch --db answerpatch.db revise-source --name handbook --file examples/handbook_v2.txt
 answerpatch --db answerpatch.db maintain --answer-id 1
 answerpatch --db answerpatch.db show-answer --answer-id 1
-# Ask a question against an indexed source
-answerpatch --db answerpatch.db ask --source handbook --question 'When is support available?'
-# Inspect retrieved evidence without generating an answer
-answerpatch --db answerpatch.db search --question 'support response time' --source handbook
+answerpatch --db answerpatch.db answer-history --answer-id 1
+answerpatch --db answerpatch.db events --answer-id 1
 ```
 
-Run tests:
+## Docker
+
+```bash
+docker compose up --build
+```
+
+- Streamlit: http://localhost:8501
+- API: http://localhost:8000
+- API schema: http://localhost:8000/docs
+
+The database is stored in the persistent `answerpatch-data` volume.
+
+## Tests
 
 ```bash
 python -m pytest
+ruff check .
 ```
 
-## Design principles
+## V1 limitations
 
-1. **A source change is an impact signal, not proof that a claim is false.**
-2. **Original versions are immutable.** Revisions append new records.
-3. **Dependencies are explicit.** Revalidation starts from claims linked to changed evidence.
-4. **Uncertainty is preserved.** Unsupported or conflicting claims become unresolved rather than being guessed.
-5. **Repairs are auditable.** A repair creates a new answer version and an event linking old and new states.
-6. **Unaffected claims are retained verbatim.**
+- Retrieval is lexical; semantic embeddings and reranking are later-version work.
+- Claim extraction is sentence-level, not full semantic atomic decomposition.
+- Evidence validation is a conservative deterministic baseline, not NLI.
+- Alternative and joint evidence groups are not implemented in V1.
+- Repairs are not automatically committed; uncertain claims require review.
+- SQLite is the V1 persistence backend.
+- OCR for scanned PDFs is not included.
+- Authentication and multi-user isolation are not included in this local-first release.
 
-## Current limitations
+## Engineering invariants
 
-- Answer generation is extractive, not free-form LLM generation.
-- Retrieval is lexical, not embedding-based semantic search.
-- Sentence-level extraction is a baseline, not a full atomic-claim decomposition model.
-- The baseline validator uses conservative lexical/structural checks, not NLI or human-level entailment.
-- Repair suggestions are deterministic and only use explicit candidate sentences from the current source. The engine refuses ambiguous cases.
-- SQLite is the supported initial backend. PostgreSQL, vector retrieval, model-based validation, UI, and benchmark integrations are planned extensions.
+1. Historical source versions are never overwritten.
+2. Historical answer versions are never overwritten.
+3. Evidence snapshots retain the text and hash used at answer creation.
+4. A changed source does not automatically invalidate a claim.
+5. Ambiguous revalidation results remain unresolved.
+6. Maintenance does not silently alter the stored answer.
+7. Identical source content is idempotent.
 
-## Research evaluation direction
+## Repository structure
 
-Compare full-answer regeneration against dependency-aware selective revalidation on source-revision scenarios. Measure affected-claim detection precision/recall, unaffected-claim preservation, evidence validity, repair correctness, abstention quality, latency, and token/call savings. Report model-assisted results separately from deterministic baseline results.
-
-## Repository layout
-
-- `src/answerpatch/` — domain, storage, ingestion, impact analysis, validation, repair, orchestration, CLI.
-- `tests/` — unit and end-to-end tests.
-- `examples/` — small versioned source fixture.
-- `docs/` — architecture and research protocol.
+- `src/answerpatch/` — domain engine, storage, ingestion, retrieval, API, UI and CLI.
+- `tests/` — unit, integration and workflow tests.
+- `examples/` — versioned demonstration sources.
+- `docs/` — architecture and evaluation protocol.
 
 ## License
 
-No license has been selected yet.
+No open-source license has been selected. Until one is added, standard copyright applies.
