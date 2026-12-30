@@ -3,14 +3,74 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from .auth import (
+    AuthenticationError, AuthorizationError, authenticate, create_session,
+    create_user, require_workspace_role, resolve_session, revoke_session,
+)
+from .database import make_engine, make_session_factory
+from .models import Base, User, Workspace, WorkspaceMembership
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
-app = FastAPI(title="AnswerPatch API", version="2.0.0")
+app = FastAPI(title="AnswerPatch API", version="3.0.0")
+v3_database_engine = make_engine()
+v3_session_factory = make_session_factory(v3_database_engine)
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_v3_session():
+    """Yield one request-scoped V3 ORM session with commit/rollback semantics."""
+    with v3_session_factory() as session:
+        try:
+            yield session
+            session.commit()
+        except BaseException:
+            session.rollback()
+            raise
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_v3_session),
+) -> User:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(401, "Bearer authentication required", headers={"WWW-Authenticate": "Bearer"})
+    user = resolve_session(db, credentials.credentials)
+    if user is None:
+        raise HTTPException(401, "Invalid or expired session", headers={"WWW-Authenticate": "Bearer"})
+    return user
+
+
+def _workspace_slug(db: Session, name: str) -> str:
+    import re
+    base = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")[:70] or "workspace"
+    import secrets
+    return f"{base}-{secrets.token_hex(4)}"
+
+
+class BootstrapRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=12, max_length=1024)
+    workspace_name: str = Field(min_length=1, max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class WorkspaceCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
 engine = AnswerPatch(DB_PATH)
 v2_engine = AnswerPatchV2(DB_PATH)
 
@@ -46,6 +106,105 @@ class V2RepairCommitRequest(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "answerpatch"}
+
+
+@app.get("/v3/health")
+def v3_health(db: Session = Depends(get_v3_session)):
+    from sqlalchemy import text
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "service": "answerpatch-v3", "database": "reachable"}
+
+
+@app.post("/v3/bootstrap", status_code=201)
+def v3_bootstrap(request: BootstrapRequest, db: Session = Depends(get_v3_session)):
+    """Create the first owner/workspace exactly once; this endpoint then permanently closes."""
+    if db.scalar(select(User.id).limit(1)) is not None:
+        raise HTTPException(409, "Initial bootstrap is already complete")
+    try:
+        user = create_user(db, request.email, request.password)
+        workspace = Workspace(name=request.workspace_name.strip(), slug=_workspace_slug(db, request.workspace_name))
+        db.add(workspace)
+        db.flush()
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        token, _ = create_session(db, user)
+        db.commit()
+        return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email},
+                "workspace": {"id": workspace.id, "name": workspace.name, "role": "owner"}}
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Bootstrap could not be completed; an account may already exist") from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/v3/auth/login")
+def v3_login(request: LoginRequest, db: Session = Depends(get_v3_session)):
+    try:
+        user = authenticate(db, request.email, request.password)
+        token, _ = create_session(db, user)
+        db.commit()
+        return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email}}
+    except AuthenticationError as exc:
+        raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
+
+
+@app.post("/v3/auth/logout")
+def v3_logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    if credentials is None or not revoke_session(db, credentials.credentials):
+        raise HTTPException(401, "Session is no longer active")
+    return {"status": "logged_out"}
+
+
+@app.get("/v3/me")
+def v3_me(user: User = Depends(get_current_user)):
+    return {"id": user.id, "email": user.email, "active": user.is_active}
+
+
+@app.get("/v3/workspaces")
+def v3_list_workspaces(user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    rows = db.execute(
+        select(Workspace, WorkspaceMembership.role)
+        .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
+        .where(WorkspaceMembership.user_id == user.id)
+        .order_by(Workspace.id)
+    ).all()
+    return [{"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": role}
+            for workspace, role in rows]
+
+
+@app.post("/v3/workspaces", status_code=201)
+def v3_create_workspace(
+    request: WorkspaceCreateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    workspace = Workspace(name=request.name.strip(), slug=_workspace_slug(db, request.name))
+    db.add(workspace)
+    db.flush()
+    db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+    db.commit()
+    return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": "owner"}
+
+
+@app.get("/v3/workspaces/{workspace_id}")
+def v3_get_workspace(
+    workspace_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    try:
+        membership = require_workspace_role(db, user, workspace_id, "viewer")
+    except AuthorizationError as exc:
+        raise HTTPException(404, "Workspace not found") from exc
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(404, "Workspace not found")
+    return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": membership.role}
 
 @app.get("/sources")
 def sources():
