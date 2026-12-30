@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "answerpatch"
+version = "0.1.0"
+description = "Atomic-claim-level selective revalidation and repair for evolving RAG sources"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary - license not yet selected" }
+authors = [{ name = "AnswerPatch contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+answerpatch = "answerpatch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
