@@ -33,6 +33,7 @@ from prometheus_client import (
     CollectorRegistry,
     Counter,
     Histogram,
+    Gauge,
     generate_latest,
 )
 from .auth import (
@@ -59,6 +60,12 @@ _http_request_duration = Histogram(
     "answerpatch_http_request_duration_seconds",
     "HTTP request duration in seconds.",
     ("method", "route"),
+    registry=_metrics_registry,
+)
+_background_jobs = Gauge(
+    "answerpatch_background_jobs",
+    "Current V3 background job count by lifecycle status.",
+    ("status",),
     registry=_metrics_registry,
 )
 
@@ -291,10 +298,19 @@ def liveness():
 
 
 @app.get("/metrics")
-def metrics():
+def metrics(db: Session = Depends(get_v3_session)):
     """Expose low-cardinality Prometheus metrics only when explicitly enabled."""
     if not _metrics_enabled():
         raise HTTPException(404, "Metrics endpoint is disabled")
+    statuses = ("queued", "running", "completed", "failed")
+    counts = dict(
+        db.execute(
+            select(BackgroundJob.status, func.count(BackgroundJob.id))
+            .group_by(BackgroundJob.status)
+        ).all()
+    )
+    for status in statuses:
+        _background_jobs.labels(status).set(counts.get(status, 0))
     return Response(generate_latest(_metrics_registry), media_type=CONTENT_TYPE_LATEST)
 
 

@@ -38,7 +38,7 @@ Every API response includes an `X-Request-ID`. Supply a safe caller-generated va
 
 ## Prometheus metrics
 
-Set `ANSWERPATCH_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint. It exports per-process request counters by HTTP method, normalized route template and status code, plus request-duration histograms. It deliberately omits request IDs, client IPs, workspace/user identifiers, query strings and payloads to avoid sensitive data and unbounded label cardinality. The endpoint is disabled by default; keep it on a private network or restrict scraping at the reverse proxy. Metrics are process-local and reset when the API process restarts. Job outcome and queue-depth metrics are not yet exposed.
+Set `ANSWERPATCH_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint. It exports per-process request counters by HTTP method, normalized route template and status code, plus request-duration histograms and database-backed job counts by lifecycle status (`queued`, `running`, `completed`, `failed`). It deliberately omits request IDs, client IPs, workspace/user identifiers, query strings and payloads to avoid sensitive data and unbounded label cardinality. The endpoint is disabled by default; keep it on a private network or restrict scraping at the reverse proxy. Metrics are process-local and reset when the API process restarts. The job gauges are queried from PostgreSQL at scrape time, so they reflect the shared queue across API replicas.
 
 ## Worker recovery
 
