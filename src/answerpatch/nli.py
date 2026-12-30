@@ -79,6 +79,29 @@ def lexical_baseline(claim: str, evidence: str) -> NLIResult:
                      predicted="entailment" if score >= 0.8 else "neutral",
                      method="lexical_overlap_baseline_NOT_NLI", calibrated=False)
 
+
+def fit_temperature(probability_rows: list[dict[str, float]], true_labels: list[str],
+                   candidates: list[float] | None = None) -> dict:
+    """Fit scalar temperature by held-out negative log likelihood grid search."""
+    if len(probability_rows) != len(true_labels) or not true_labels:
+        raise ValueError("non-empty probability rows and matching labels are required")
+    if any(label not in LABELS for label in true_labels):
+        raise ValueError(f"labels must be one of {LABELS}")
+    grid = candidates or [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0]
+    if any(not math.isfinite(t) or t <= 0 for t in grid):
+        raise ValueError("candidate temperatures must be finite and positive")
+    scored=[]
+    for temperature in grid:
+        calibrator=TemperatureCalibrator(temperature)
+        loss=0.0
+        for probabilities,label in zip(probability_rows,true_labels):
+            calibrated=calibrator.calibrate(probabilities)
+            loss -= math.log(max(1e-12,calibrated[label]))
+        scored.append((loss/len(true_labels),float(temperature)))
+    loss,temperature=min(scored)
+    return {"temperature":temperature,"negative_log_likelihood":loss,
+            "samples":len(true_labels),"method":"grid_search_temperature_scaling"}
+
 def expected_calibration_error(confidences: list[float], correct: list[bool], bins: int = 10) -> float:
     if len(confidences) != len(correct) or not confidences or bins < 1:
         raise ValueError("equal non-empty confidence/label arrays and bins >= 1 required")
