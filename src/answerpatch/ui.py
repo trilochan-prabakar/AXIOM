@@ -4,8 +4,8 @@ import os
 import tempfile
 from pathlib import Path
 import streamlit as st
-from .engine import AnswerPatch
-from .ingestion import read_document
+from answerpatch.engine import AnswerPatch
+from answerpatch.ingestion import read_document
 
 st.set_page_config(page_title="AnswerPatch", page_icon="🧩", layout="wide")
 st.title("AnswerPatch")
