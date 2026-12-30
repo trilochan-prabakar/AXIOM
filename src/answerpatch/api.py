@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .auth import (
@@ -18,7 +18,7 @@ from .auth import (
     create_user, require_workspace_role, resolve_session, revoke_session,
 )
 from .database import make_engine, make_session_factory
-from .models import Base, User, Workspace, WorkspaceMembership
+from .models import Base, Document, DocumentVersion, EvidenceChunk, User, Workspace, WorkspaceMembership
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
 app = FastAPI(title="AnswerPatch API", version="3.0.0")
@@ -70,6 +70,11 @@ class LoginRequest(BaseModel):
 
 class WorkspaceCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+
+
+class V3DocumentCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=2_000_000)
 
 
 engine = AnswerPatch(DB_PATH)
@@ -215,6 +220,80 @@ def v3_get_workspace(
     if workspace is None:
         raise HTTPException(404, "Workspace not found")
     return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": membership.role}
+
+def _require_workspace(db: Session, user: User, workspace_id: int, minimum_role: str = "viewer"):
+    try:
+        membership = require_workspace_role(db, user, workspace_id, minimum_role)
+    except AuthorizationError as exc:
+        raise HTTPException(404, "Workspace not found") from exc
+    workspace = db.get(Workspace, workspace_id)
+    if workspace is None:
+        raise HTTPException(404, "Workspace not found")
+    return workspace, membership
+
+
+def _document_chunks(content: str, chunk_size: int = 1200, overlap: int = 150) -> list[str]:
+    normalized = " ".join(content.split())
+    if not normalized:
+        raise HTTPException(422, "Document content must contain non-whitespace text")
+    chunks = []
+    start = 0
+    while start < len(normalized):
+        end = min(start + chunk_size, len(normalized))
+        if end < len(normalized):
+            boundary = normalized.rfind(" ", start + chunk_size // 2, end)
+            if boundary > start:
+                end = boundary
+        chunks.append(normalized[start:end])
+        if end >= len(normalized):
+            break
+        start = max(end - overlap, start + 1)
+    return chunks
+
+
+@app.post("/v3/workspaces/{workspace_id}/documents", status_code=201)
+def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "member")
+    name, content = request.name.strip(), request.content.strip()
+    if not name or not content:
+        raise HTTPException(422, "Document name and content must not be blank")
+    import hashlib
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    document = db.scalar(select(Document).where(Document.workspace_id == workspace_id, Document.name == name))
+    if document is None:
+        document = Document(workspace_id=workspace_id, name=name)
+        db.add(document)
+        db.flush()
+    latest = db.scalar(select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == document.id)) or 0
+    version = DocumentVersion(document_id=document.id, version_number=latest + 1, content_hash=digest, content=content)
+    db.add(version)
+    db.flush()
+    chunks = _document_chunks(content)
+    for index, chunk in enumerate(chunks):
+        db.add(EvidenceChunk(document_version_id=version.id, chunk_index=index, content=chunk, content_hash=hashlib.sha256(chunk.encode("utf-8")).hexdigest()))
+    db.flush()
+    return {"document_id": document.id, "workspace_id": workspace_id, "name": document.name, "version_id": version.id, "version_number": version.version_number, "content_hash": digest, "chunk_count": len(chunks)}
+
+
+@app.get("/v3/workspaces/{workspace_id}/documents")
+def v3_list_documents(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    documents = db.scalars(select(Document).where(Document.workspace_id == workspace_id).order_by(Document.id)).all()
+    result = []
+    for document in documents:
+        latest = db.scalar(select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == document.id)) or 0
+        result.append({"id": document.id, "name": document.name, "latest_version": latest})
+    return result
+
+
+@app.get("/v3/workspaces/{workspace_id}/documents/{document_id}/versions")
+def v3_document_versions(workspace_id: int, document_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
+    _require_workspace(db, user, workspace_id, "viewer")
+    document = db.scalar(select(Document).where(Document.id == document_id, Document.workspace_id == workspace_id))
+    if document is None:
+        raise HTTPException(404, "Document not found")
+    versions = db.scalars(select(DocumentVersion).where(DocumentVersion.document_id == document_id).order_by(DocumentVersion.version_number)).all()
+    return [{"id": v.id, "version_number": v.version_number, "content_hash": v.content_hash, "created_at": v.created_at} for v in versions]
 
 @app.get("/sources")
 def sources():
