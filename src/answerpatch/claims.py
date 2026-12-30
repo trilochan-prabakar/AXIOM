@@ -9,24 +9,41 @@ from .text import normalize, split_sentences, tokens
 class AtomicClaim:
     text: str
     ordinal: int
+    start_offset: int = -1
+    end_offset: int = -1
 
 def extract_atomic_claims(text: str) -> list[AtomicClaim]:
-    """Split sentence-level text into independently testable clauses.
-
-    This deterministic extractor is intentionally transparent. It preserves
-    conjunctions that do not introduce a second finite clause and never claims
-    model-level semantic decomposition.
-    """
-    output: list[str] = []
+    """Split answer text into factual clauses while retaining exact character spans."""
+    output: list[AtomicClaim] = []
+    cursor = 0
+    pattern = re.compile(
+        r";\s*|\s+(?:but|whereas|while)\s+|"
+        r"\s+and\s+(?=[A-Za-z][A-Za-z'-]*\s+(?:is|are|was|were|has|have|had|can|must|will|does|do|did)\b)",
+        flags=re.I,
+    )
     for sentence in split_sentences(text):
-        clauses = re.split(r";\s*|\s+(?:but|whereas|while)\s+", sentence, flags=re.I)
-        expanded: list[str] = []
-        for clause in clauses:
-            # Split coordinated clauses only when the right side has an explicit subject.
-            parts = re.split(r"\s+and\s+(?=[A-Za-z][A-Za-z'-]*\s+(?:is|are|was|were|has|have|had|can|must|will|does|do|did)\b)", clause)
-            expanded.extend(p.strip(" ,") for p in parts if p.strip(" ,"))
-        output.extend(expanded)
-    return [AtomicClaim(text=value, ordinal=i) for i, value in enumerate(output)]
+        sentence_start = text.find(sentence, cursor)
+        if sentence_start < 0:
+            continue
+        cursor = sentence_start + len(sentence)
+        boundaries = [match for match in pattern.finditer(sentence)]
+        segment_start = 0
+        segments = []
+        for match in boundaries:
+            segments.append((segment_start, match.start()))
+            segment_start = match.end()
+        segments.append((segment_start, len(sentence)))
+        for start, end in segments:
+            raw = sentence[start:end]
+            left = len(raw) - len(raw.lstrip(" ,"))
+            right = len(raw.rstrip(" ,"))
+            value = raw.strip(" ,")
+            if not value:
+                continue
+            absolute_start = sentence_start + start + left
+            absolute_end = sentence_start + start + right
+            output.append(AtomicClaim(value, len(output), absolute_start, absolute_end))
+    return output
 
 def _similarity(a: str, b: str) -> float:
     na, nb = normalize(a), normalize(b)
