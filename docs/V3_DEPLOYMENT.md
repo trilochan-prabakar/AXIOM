@@ -58,6 +58,8 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `GET /v3/workspaces` — list workspaces the user belongs to.
 - `GET /v3/workspaces/{workspace_id}/members` — list members (admin/owner).
 - `POST /v3/workspaces/{workspace_id}/members` — add an existing account with a role.
+- `POST /v3/workspaces/{workspace_id}/invitations` — create a one-time, seven-day invitation token for a new or existing account.
+- `POST /v3/auth/accept-invitation` — accept an invitation and create/sign in the account; deliver tokens out-of-band.
 - `PUT /v3/workspaces/{workspace_id}/members/{user_id}` — change a member role.
 - `DELETE /v3/workspaces/{workspace_id}/members/{user_id}` — remove a member; the last owner cannot be removed.
 - `POST /v3/workspaces/{workspace_id}/documents` — create a document version from text.
@@ -71,6 +73,8 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/repair` — explicitly approve an evidence-checked repair against the selected document's latest version (editor/owner).
 - `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/revalidate` — enqueue revalidation with an idempotency key.
 - `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` — inspect job status.
+- `GET /v3/workspaces/{workspace_id}/audit/verify` — verify the workspace hash chain.
+- `GET /v3/workspaces/{workspace_id}/audit/events` — list audit events (admin/owner).
 
 All endpoints except health, login and one-time bootstrap require a bearer token. Workspace data endpoints enforce membership server-side. Viewer membership is read-only; member membership is required for document and answer creation or revalidation.
 
@@ -86,7 +90,7 @@ Do not use `docker compose down -v` unless intentionally deleting the database v
 
 ## Current scope and limitations
 
-- The V3 API currently supports TXT/Markdown/PDF/DOCX document ingestion, immutable source versions, evidence chunking, atomic claim extraction, extractive answers, queued conservative revalidation and explicitly approved evidence-checked repair. OCR is optional and disabled by default.
+- The V3 API currently supports workspace invitations, TXT/Markdown/PDF/DOCX document ingestion, immutable source versions, evidence chunking, atomic claim extraction, extractive answers, queued conservative revalidation, explicitly approved evidence-checked repair, immutable answer history and append-only hash-chained workspace audit events. OCR is optional and disabled by default.
 - full V2 claim/evidence-group semantics, human-approved V3 repair, external audit checkpoint signing, metrics and a web UI are not yet integrated into the V3-only application surface.
 - The V1/V2 CLI, UI and domain engines still use their legacy SQLite storage path. The V3 Compose profile blocks legacy HTTP routes; it does not claim PostgreSQL parity for those legacy interfaces.
 - Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
