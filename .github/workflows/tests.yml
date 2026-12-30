@@ -22,5 +22,7 @@ jobs:
         run: answerpatch --db /tmp/answerpatch-ci.db evaluate --output /tmp/answerpatch-evaluation.json
       - name: Run V2 selective-maintenance benchmark
         run: answerpatch --db /tmp/answerpatch-v2-ci.db v2-evaluate --output /tmp/answerpatch-v2-evaluation.json
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
       - name: Build Docker image
-        run: docker build -t answerpatch:v1 .
+        run: docker build -t answerpatch:v2 .
