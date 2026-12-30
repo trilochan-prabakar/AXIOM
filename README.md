@@ -79,12 +79,12 @@ A source change is an impact signal, not proof that a claim is false. V1's valid
 
 ```bash
 answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
-answerpatch --db answerpatch.db ask --source handbook --question "What is the response time?"
+answerpatch --db answerpatch.db ask --source handbook --question "When is support available?"
 answerpatch --db answerpatch.db revise-source --name handbook --file examples/handbook_v2.txt
 answerpatch --db answerpatch.db maintain --answer-id 1
 answerpatch --db answerpatch.db show-answer --answer-id 1
 answerpatch --db answerpatch.db answer-history --answer-id 1
-answerpatch --db answerpatch.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is open Monday to Saturday." --source handbook
+answerpatch --db answerpatch.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is available Monday to Saturday." --source handbook
 answerpatch --db answerpatch.db events --answer-id 1
 answerpatch --db answerpatch.db evaluate --output evaluation.json
 ```
