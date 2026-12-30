@@ -608,10 +608,15 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
     db.add(answer_version)
     db.flush()
     ordinal = 0
+    seen_claims: set[str] = set()
     for _, chunk, source_name, version_number in ranked:
         atomic_claims = extract_atomic_claims(chunk.content)
         claim_texts = [item.text for item in atomic_claims] or [chunk.content]
         for claim_text in claim_texts:
+            claim_key = " ".join(claim_text.lower().split())
+            if claim_key in seen_claims:
+                continue
+            seen_claims.add(claim_key)
             claim = Claim()
             db.add(claim)
             db.flush()
