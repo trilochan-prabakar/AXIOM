@@ -38,7 +38,7 @@ The API container runs `alembic upgrade head` before starting. PostgreSQL health
 
 ## One-time bootstrap
 
-The bootstrap endpoint is enabled only when `ANSWERPATCH_BOOTSTRAP_TOKEN` contains at least 32 characters. It permanently closes after the first user is created. Run it from the deployment host:
+The bootstrap endpoint is enabled only when `ANSWERPATCH_BOOTSTRAP_TOKEN` contains at least 32 characters. It permanently closes after the first user is created. The V3 Streamlit UI at `http://127.0.0.1:8501` has a **First-time setup** tab that sends this value in the required `X-Bootstrap-Token` header; alternatively, run it from the deployment host:
 
 ```bash
 curl --fail-with-body -X POST http://127.0.0.1:8000/v3/bootstrap \
@@ -47,7 +47,7 @@ curl --fail-with-body -X POST http://127.0.0.1:8000/v3/bootstrap \
   -d '{"email":"owner@example.com","password":"replace-with-a-unique-password","workspace_name":"Default"}'
 ```
 
-The response contains an opaque bearer token. Store it securely; the database stores only its SHA-256 digest. The bootstrap secret is not the user's login password. Remove the bootstrap secret from the runtime environment after initialization and restart the API. The bootstrap endpoint will reject further attempts after the first account exists.
+The response contains an opaque bearer token. Store it securely; the database stores only its SHA-256 digest. The bootstrap secret is not the user's login password. After initialization, remove `ANSWERPATCH_BOOTSTRAP_TOKEN` from the deployment environment and restart the API; Compose treats the variable as optional, and bootstrap remains permanently closed once an account exists. The UI also provides **Sign in** and **Accept invitation** flows. Workspace owners/admins can create invitation tokens in the Workspace tab; invitees accept them in the UI using their invited email, one-time token and account password.
 
 ## API workflow
 

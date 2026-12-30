@@ -100,6 +100,14 @@ class AnswerPatchV3Client:
             self.token = original
         return result
 
+    def accept_invitation(self, email: str, invitation_token: str, password: str) -> dict[str, Any]:
+        result = self.request(
+            "POST", "/v3/auth/accept-invitation",
+            {"email": email, "invitation_token": invitation_token, "password": password},
+        )
+        self.token = result["access_token"]
+        return result
+
     def upload(self, workspace_id: int, file_name: str, file_bytes: bytes) -> Any:
         return self.request(
             "POST", f"/v3/workspaces/{workspace_id}/documents/upload",

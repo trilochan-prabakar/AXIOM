@@ -60,7 +60,9 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 
 ### 6. Validation and release evidence
 - [x] Existing V1 and V2 tests remain intact and pass without weakened assertions.
-- [x] Unit, API, integration and end-to-end coverage includes PostgreSQL and SQLite; UI smoke remains pending.
+- [x] V3 Streamlit surface is separate from V1/V2 and uses bearer-authenticated API calls for login, bootstrap, invitation acceptance, workspace selection/creation, document ingestion, Q&A, answer history, evidence inspection, revalidation jobs, approved repair and audit verification.
+- [x] V3 HTTP client tests cover bearer headers, JSON requests, multipart uploads, API errors, bootstrap-token headers and invitation session creation.
+- [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending.
 - [ ] Multi-user isolation, RBAC, concurrent writes, retry/restart and fault-injection tests pass.
 - [ ] Security regression tests pass.
 - [ ] Performance tests publish reproducible workload, environment and measured results.

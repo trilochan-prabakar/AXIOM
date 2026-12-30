@@ -72,3 +72,21 @@ def test_bootstrap_never_sends_bearer_token():
     request = mocked.call_args.args[0]
     assert request.get_header("Authorization") is None
     assert request.get_header("X-bootstrap-token") == "operator-secret"
+
+
+def test_accept_invitation_stores_returned_session_token():
+    client = AnswerPatchV3Client("http://localhost:8000")
+    response = {
+        "access_token": "invited-session",
+        "workspace": {"id": 7, "name": "Research", "role": "editor"},
+    }
+    with patch("urllib.request.urlopen", return_value=FakeResponse(json.dumps(response).encode())) as mocked:
+        result = client.accept_invitation("member@example.test", "one-time-token-value", "long-password")
+    assert result == response
+    assert client.token == "invited-session"
+    request = mocked.call_args.args[0]
+    assert json.loads(request.data) == {
+        "email": "member@example.test",
+        "invitation_token": "one-time-token-value",
+        "password": "long-password",
+    }

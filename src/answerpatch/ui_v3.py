@@ -45,9 +45,21 @@ def main() -> None:
                 st.session_state.pop("v3_token", None)
                 st.session_state.pop("v3_workspace_id", None)
                 st.rerun()
+        if st.session_state.get("v3_token"):
+            with st.expander("Create another workspace"):
+                with st.form("v3_sidebar_create_workspace"):
+                    new_workspace_name = st.text_input("New workspace name")
+                    create_workspace = st.form_submit_button("Create workspace")
+                if create_workspace:
+                    try:
+                        _call("POST", "/v3/workspaces", {"name": new_workspace_name})
+                        st.success("Workspace created.")
+                        st.rerun()
+                    except APIError as exc:
+                        st.error(str(exc))
 
     if not st.session_state.get("v3_token"):
-        login_tab, bootstrap_tab = st.tabs(["Sign in", "First-time setup"])
+        login_tab, accept_tab, bootstrap_tab = st.tabs(["Sign in", "Accept invitation", "First-time setup"])
         with login_tab:
             with st.form("v3_login"):
                 email = st.text_input("Email address")
@@ -58,6 +70,21 @@ def main() -> None:
                     result = AnswerPatchV3Client(api_url).login(email.strip(), password)
                     st.session_state["v3_token"] = result["access_token"]
                     st.success("Signed in.")
+                    st.rerun()
+                except (APIError, KeyError) as exc:
+                    st.error(str(exc))
+        with accept_tab:
+            with st.form("v3_accept_invitation"):
+                invite_email = st.text_input("Invited email address")
+                invitation_token = st.text_input("One-time invitation token", type="password")
+                invite_password = st.text_input("Account password (12+ characters)", type="password")
+                accept_invite = st.form_submit_button("Accept invitation")
+            if accept_invite:
+                try:
+                    client = AnswerPatchV3Client(api_url)
+                    result = client.accept_invitation(invite_email.strip(), invitation_token.strip(), invite_password)
+                    st.session_state["v3_token"] = result["access_token"]
+                    st.success(f"Joined {result['workspace']['name']}.")
                     st.rerun()
                 except (APIError, KeyError) as exc:
                     st.error(str(exc))
@@ -278,7 +305,8 @@ def main() -> None:
                 st.dataframe(members, use_container_width=True, hide_index=True)
                 with st.form("v3_invite"):
                     invite_email = st.text_input("Invite email")
-                    invite_role = st.selectbox("Role", ["viewer", "member", "editor", "admin"])
+                    allowed_roles = ["viewer", "member", "editor", "admin"] if workspace["role"] == "owner" else ["viewer", "member", "editor"]
+                    invite_role = st.selectbox("Role", allowed_roles)
                     invite = st.form_submit_button("Create invitation")
                 if invite:
                     result = _call("POST", f"{root}/invitations", {"email": invite_email, "role": invite_role})
