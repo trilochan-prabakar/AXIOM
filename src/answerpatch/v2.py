@@ -455,6 +455,10 @@ class AnswerPatchV2:
         new_claims=self._extract(new_text,question)
         if not new_claims:
             raise ValueError("Repair would produce an answer without extractable claims")
+        repaired_target_index=next((index for index,item in enumerate(new_claims)
+            if item.start_offset <= start_offset < item.end_offset),None)
+        if repaired_target_index is None:
+            raise ValueError("Atomic extractor did not preserve the repaired claim span; repair was not committed")
         new_texts=[item.text for item in new_claims]
         old_texts=[row["claim_text"] for row in old_v2]
         lineage=infer_lineage(old_texts,new_texts) if old_texts else []
