@@ -1,37 +1,39 @@
-"""Command-line interface for the AnswerPatch prototype."""
+"""Command-line interface for AnswerPatch V1."""
 from __future__ import annotations
-
 import argparse
 import json
-from pathlib import Path
-
 from .engine import AnswerPatch
-
-
-def _read(path: str) -> str:
-    return Path(path).read_text(encoding="utf-8")
-
+from .ingestion import read_document
 
 def main() -> None:
-    parser=argparse.ArgumentParser(prog="answerpatch",description="Maintain source-grounded answers across source revisions")
-    parser.add_argument("--db",default="answerpatch.db",help="SQLite database path")
-    sub=parser.add_subparsers(dest="command",required=True)
+    parser = argparse.ArgumentParser(prog="answerpatch", description="Maintain source-grounded answers across source revisions")
+    parser.add_argument("--db", default="answerpatch.db", help="SQLite database path")
+    sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init")
-    p=sub.add_parser("add-source"); p.add_argument("--name",required=True); p.add_argument("--file",required=True)
-    p=sub.add_parser("revise-source"); p.add_argument("--name",required=True); p.add_argument("--file",required=True)
-    p=sub.add_parser("create-answer"); p.add_argument("--question",required=True); p.add_argument("--text",required=True); p.add_argument("--source",required=True)
-    p=sub.add_parser("ask"); p.add_argument("--question",required=True); p.add_argument("--source",required=True); p.add_argument("--limit",type=int,default=3)\n    p=sub.add_parser("search"); p.add_argument("--question",required=True); p.add_argument("--source"); p.add_argument("--limit",type=int,default=5)\n    p=sub.add_parser("maintain"); p.add_argument("--answer-id",type=int,required=True)
-    p=sub.add_parser("show-answer"); p.add_argument("--answer-id",type=int,required=True)
-    p=sub.add_parser("events"); p.add_argument("--answer-id",type=int,required=True)
-    args=parser.parse_args(); app=AnswerPatch(args.db)
-    if args.command == "init": result={"initialized":True,"database":args.db}
-    elif args.command == "add-source": result={"version_id":app.add_source(args.name,_read(args.file))}
-    elif args.command == "revise-source": result=app.revise_source(args.name,_read(args.file))
-    elif args.command == "create-answer": result={"answer_id":app.create_answer(args.question,args.text,args.source)}
-    elif args.command == "ask": result=app.answer_question(args.question,args.source,args.limit)\n    elif args.command == "search": result=app.retrieve(args.question,args.source,args.limit)\n    elif args.command == "maintain": result=app.maintain(args.answer_id)
-    elif args.command == "show-answer": result=app.show_answer(args.answer_id)
-    else: result=app.events(args.answer_id)
-    print(json.dumps(result,indent=2))
+    p = sub.add_parser("add-source"); p.add_argument("--name", required=True); p.add_argument("--file", required=True)
+    p = sub.add_parser("revise-source"); p.add_argument("--name", required=True); p.add_argument("--file", required=True)
+    p = sub.add_parser("create-answer"); p.add_argument("--question", required=True); p.add_argument("--text", required=True); p.add_argument("--source", required=True)
+    p = sub.add_parser("ask"); p.add_argument("--question", required=True); p.add_argument("--source", required=True); p.add_argument("--limit", type=int, default=3)
+    p = sub.add_parser("search"); p.add_argument("--question", required=True); p.add_argument("--source"); p.add_argument("--limit", type=int, default=5)
+    p = sub.add_parser("maintain"); p.add_argument("--answer-id", type=int, required=True)
+    p = sub.add_parser("show-answer"); p.add_argument("--answer-id", type=int, required=True)
+    p = sub.add_parser("answer-history"); p.add_argument("--answer-id", type=int, required=True)
+    sub.add_parser("sources")
+    p = sub.add_parser("events"); p.add_argument("--answer-id", type=int, required=True)
+    args = parser.parse_args()
+    app = AnswerPatch(args.db)
+    if args.command == "init": result = {"initialized": True, "database": args.db}
+    elif args.command == "add-source": result = {"version_id": app.add_source(args.name, read_document(args.file))}
+    elif args.command == "revise-source": result = app.revise_source(args.name, read_document(args.file))
+    elif args.command == "create-answer": result = {"answer_id": app.create_answer(args.question, args.text, args.source)}
+    elif args.command == "ask": result = app.answer_question(args.question, args.source, args.limit)
+    elif args.command == "search": result = app.retrieve(args.question, args.source, args.limit)
+    elif args.command == "maintain": result = app.maintain(args.answer_id)
+    elif args.command == "show-answer": result = app.show_answer(args.answer_id)
+    elif args.command == "answer-history": result = app.answer_versions(args.answer_id)
+    elif args.command == "sources": result = app.list_sources()
+    else: result = app.events(args.answer_id)
+    print(json.dumps(result, indent=2))
 
 if __name__ == "__main__":
     main()
