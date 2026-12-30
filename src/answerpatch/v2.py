@@ -275,6 +275,33 @@ class AnswerPatchV2:
         return {"claim":claim["claim_text"],"candidates":candidates,
                 "requires_human_approval":True,"status":"CANDIDATES_FOUND" if candidates else "NO_SAFE_CANDIDATE"}
 
+    def evidence_catalog(self, source_name: str | None = None) -> list[dict]:
+        with connect(self.db_path) as db:
+            params=[]
+            where=""
+            if source_name:
+                where="WHERE d.name=?"
+                params.append(source_name)
+            rows=db.execute("""SELECT ec.id,ec.content,d.name AS source_name,dv.version_number
+                FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
+                JOIN documents d ON d.id=dv.document_id """ + where + """
+                AND dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2
+                    WHERE v2.document_id=d.id) ORDER BY d.name,ec.chunk_index""" if where else
+                """SELECT ec.id,ec.content,d.name AS source_name,dv.version_number
+                FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
+                JOIN documents d ON d.id=dv.document_id
+                WHERE dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2
+                    WHERE v2.document_id=d.id) ORDER BY d.name,ec.chunk_index""",params).fetchall()
+            return [dict(row) for row in rows]
+
+    def list_claims(self, answer_id: int) -> list[dict]:
+        with connect(self.db_path) as db:
+            rows=db.execute("""SELECT co.ordinal,cv.claim_text,co.id AS occurrence_id
+                FROM v2_claim_occurrences co JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                JOIN answers a ON a.current_version_id=co.answer_version_id
+                WHERE a.id=? ORDER BY co.ordinal""",(answer_id,)).fetchall()
+            return [dict(row) for row in rows]
+
     def verify_audit(self) -> dict:
         with connect(self.db_path) as db:
             return verify_audit_chain(db)
