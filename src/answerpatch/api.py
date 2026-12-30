@@ -14,7 +14,7 @@ from .v2 import AnswerPatchV2
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .auth import (
+from .auth import ROLE_LEVEL,
     AuthenticationError, AuthorizationError, authenticate, create_session,
     create_user, require_workspace_role, resolve_session, revoke_session,
 )
@@ -82,6 +82,11 @@ class LoginRequest(BaseModel):
 
 class WorkspaceCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+
+
+class WorkspaceMemberRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    role: str = Field(default="member", min_length=1, max_length=20)
 
 
 class V3DocumentCreateRequest(BaseModel):
@@ -231,6 +236,121 @@ def v3_create_workspace(
     db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
     db.commit()
     return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": "owner"}
+
+
+@app.get("/v3/workspaces/{workspace_id}/members")
+def v3_list_members(
+    workspace_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    rows = db.execute(
+        select(User.id, User.email, WorkspaceMembership.role)
+        .join(WorkspaceMembership, WorkspaceMembership.user_id == User.id)
+        .where(WorkspaceMembership.workspace_id == workspace_id)
+        .order_by(User.email)
+    ).all()
+    return [{"user_id": row.id, "email": row.email, "role": row.role} for row in rows]
+
+
+@app.post("/v3/workspaces/{workspace_id}/members", status_code=201)
+def v3_add_member(
+    workspace_id: int,
+    request: WorkspaceMemberRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    if request.role not in ROLE_LEVEL:
+        raise HTTPException(422, "Unknown workspace role")
+    if request.role in {"admin", "owner"} and not user.is_platform_admin:
+        membership = db.scalar(select(WorkspaceMembership).where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.user_id == user.id,
+        ))
+        if membership is None or membership.role != "owner":
+            raise HTTPException(403, "Only a workspace owner may grant admin or owner roles")
+    target = db.scalar(select(User).where(User.email == request.email.strip().lower()))
+    if target is None or not target.is_active:
+        raise HTTPException(404, "User not found")
+    existing = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == workspace_id,
+        WorkspaceMembership.user_id == target.id,
+    ))
+    if existing is not None:
+        raise HTTPException(409, "User is already a workspace member")
+    membership = WorkspaceMembership(workspace_id=workspace_id, user_id=target.id, role=request.role)
+    db.add(membership)
+    db.flush()
+    return {"user_id": target.id, "email": target.email, "role": membership.role}
+
+
+@app.put("/v3/workspaces/{workspace_id}/members/{member_user_id}")
+def v3_change_member_role(
+    workspace_id: int,
+    member_user_id: int,
+    request: WorkspaceMemberRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    if request.role not in ROLE_LEVEL:
+        raise HTTPException(422, "Unknown workspace role")
+    actor_membership = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == workspace_id,
+        WorkspaceMembership.user_id == user.id,
+    ))
+    if request.role in {"admin", "owner"} and actor_membership.role != "owner" and not user.is_platform_admin:
+        raise HTTPException(403, "Only a workspace owner may grant admin or owner roles")
+    target = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == workspace_id,
+        WorkspaceMembership.user_id == member_user_id,
+    ))
+    if target is None:
+        raise HTTPException(404, "Workspace member not found")
+    if target.role == "owner" and request.role != "owner":
+        owners = db.scalar(select(func.count(WorkspaceMembership.id)).where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.role == "owner",
+        )) or 0
+        if owners <= 1:
+            raise HTTPException(409, "A workspace must retain at least one owner")
+    target.role = request.role
+    db.flush()
+    return {"user_id": member_user_id, "role": target.role}
+
+
+@app.delete("/v3/workspaces/{workspace_id}/members/{member_user_id}", status_code=204)
+def v3_remove_member(
+    workspace_id: int,
+    member_user_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    target = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == workspace_id,
+        WorkspaceMembership.user_id == member_user_id,
+    ))
+    if target is None:
+        raise HTTPException(404, "Workspace member not found")
+    if target.role == "owner":
+        owners = db.scalar(select(func.count(WorkspaceMembership.id)).where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.role == "owner",
+        )) or 0
+        if owners <= 1:
+            raise HTTPException(409, "A workspace must retain at least one owner")
+        if not user.is_platform_admin:
+            actor = db.scalar(select(WorkspaceMembership).where(
+                WorkspaceMembership.workspace_id == workspace_id,
+                WorkspaceMembership.user_id == user.id,
+            ))
+            if actor is None or actor.role != "owner":
+                raise HTTPException(403, "Only a workspace owner may remove another owner")
+    db.delete(target)
+    return None
 
 
 @app.get("/v3/workspaces/{workspace_id}")
