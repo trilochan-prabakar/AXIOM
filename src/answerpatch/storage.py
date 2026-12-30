@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS document_versions (
  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES documents(id),
  version_number INTEGER NOT NULL, content_hash TEXT NOT NULL, content TEXT NOT NULL,
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(document_id, version_number),
- UNIQUE(document_id, content_hash)
+ 
 );
 CREATE TABLE IF NOT EXISTS evidence_chunks (
  id INTEGER PRIMARY KEY, document_version_id INTEGER NOT NULL REFERENCES document_versions(id),
@@ -51,6 +51,30 @@ CREATE TABLE IF NOT EXISTS maintenance_events (
 CREATE INDEX IF NOT EXISTS idx_occurrence_claim ON claim_occurrences(claim_id);
 CREATE INDEX IF NOT EXISTS idx_snapshot_chunk ON evidence_snapshots(evidence_chunk_id);
 CREATE INDEX IF NOT EXISTS idx_versions_document ON document_versions(document_id, version_number);
+CREATE INDEX IF NOT EXISTS idx_documents_name ON documents(name);
+CREATE INDEX IF NOT EXISTS idx_events_answer ON maintenance_events(answer_id, id);
+
+-- Historical evidence and version records are immutable at the database boundary.
+CREATE TRIGGER IF NOT EXISTS immutable_document_versions_update
+BEFORE UPDATE ON document_versions BEGIN SELECT RAISE(ABORT, 'document versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_document_versions_delete
+BEFORE DELETE ON document_versions BEGIN SELECT RAISE(ABORT, 'document versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_evidence_chunks_update
+BEFORE UPDATE ON evidence_chunks BEGIN SELECT RAISE(ABORT, 'evidence chunks are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_evidence_chunks_delete
+BEFORE DELETE ON evidence_chunks BEGIN SELECT RAISE(ABORT, 'evidence chunks are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_answer_versions_update
+BEFORE UPDATE ON answer_versions BEGIN SELECT RAISE(ABORT, 'answer versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_answer_versions_delete
+BEFORE DELETE ON answer_versions BEGIN SELECT RAISE(ABORT, 'answer versions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_evidence_snapshots_update
+BEFORE UPDATE ON evidence_snapshots BEGIN SELECT RAISE(ABORT, 'evidence snapshots are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_evidence_snapshots_delete
+BEFORE DELETE ON evidence_snapshots BEGIN SELECT RAISE(ABORT, 'evidence snapshots are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_maintenance_events_update
+BEFORE UPDATE ON maintenance_events BEGIN SELECT RAISE(ABORT, 'maintenance events are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_maintenance_events_delete
+BEFORE DELETE ON maintenance_events BEGIN SELECT RAISE(ABORT, 'maintenance events are immutable'); END;
 """
 
 
