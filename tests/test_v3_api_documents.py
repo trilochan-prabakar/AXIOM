@@ -39,6 +39,14 @@ def test_v3_documents_are_versioned_and_workspace_scoped(tmp_path, monkeypatch):
         created = client.post(f"/v3/workspaces/{workspace_id}/documents", headers=owner_headers, json={"name": "policy.md", "content": "Retention is 30 days. " * 100})
         assert created.status_code == 201, created.text
         assert created.json()["version_number"] == 1
+        duplicate_content = client.post(
+            f"/v3/workspaces/{workspace_id}/documents",
+            headers=owner_headers,
+            json={"name": "policy.md", "content": "Retention is 30 days. " * 100},
+        )
+        assert duplicate_content.status_code == 201
+        assert duplicate_content.json()["version_number"] == 1
+        assert duplicate_content.json()["unchanged"] is True
         assert created.json()["chunk_count"] >= 1
         updated = client.post(f"/v3/workspaces/{workspace_id}/documents", headers=owner_headers, json={"name": "policy.md", "content": "Retention is 45 days."})
         assert updated.status_code == 201, updated.text
@@ -51,6 +59,43 @@ def test_v3_documents_are_versioned_and_workspace_scoped(tmp_path, monkeypatch):
         assert client.get(f"/v3/workspaces/{workspace_id}/documents", headers=outsider_headers).status_code == 404
         assert client.post(f"/v3/workspaces/{workspace_id}/documents", headers=outsider_headers, json={"name": "stolen.md", "content": "secret"}).status_code == 404
         assert client.post(f"/v3/workspaces/{workspace_id}/documents", json={"name": "anonymous.md", "content": "secret"}).status_code == 401
+    finally:
+        api.app.dependency_overrides.pop(api.get_v3_session, None)
+        engine.dispose()
+
+def test_viewer_cannot_create_documents(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'v3-viewer.db'}")
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    with factory() as db:
+        viewer = create_user(db, "viewer-docs@example.test", "viewer-password-long-enough")
+        token, _ = create_session(db, viewer)
+        workspace = Workspace(name="Read Only", slug="read-only-v3")
+        db.add(workspace)
+        db.flush()
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=viewer.id, role="viewer"))
+        workspace_id = workspace.id
+        db.commit()
+
+    def override_session():
+        with factory() as session:
+            try:
+                yield session
+                session.commit()
+            except BaseException:
+                session.rollback()
+                raise
+
+    monkeypatch.setattr(api, "v3_session_factory", factory)
+    api.app.dependency_overrides[api.get_v3_session] = override_session
+    try:
+        client = TestClient(api.app)
+        response = client.post(
+            f"/v3/workspaces/{workspace_id}/documents",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"name": "blocked.md", "content": "Should not be accepted."},
+        )
+        assert response.status_code == 403
     finally:
         api.app.dependency_overrides.pop(api.get_v3_session, None)
         engine.dispose()
