@@ -228,14 +228,17 @@ class AnswerPatchV2:
             impacted=[]
             unchanged=[]
             for claim in claims:
-                refs=db.execute("""SELECT DISTINCT dv.document_id,dv.id AS evidence_version,
-                    (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id
-                     ORDER BY version_number DESC LIMIT 1) AS latest_version
+                refs=db.execute("""SELECT DISTINCT dv.document_id,
+                    EXISTS(SELECT 1 FROM document_versions latest JOIN evidence_chunks current_ec
+                        ON current_ec.document_version_id=latest.id
+                        WHERE latest.document_id=dv.document_id
+                        AND latest.version_number=(SELECT MAX(vn.version_number) FROM document_versions vn WHERE vn.document_id=dv.document_id)
+                        AND current_ec.content_hash=ec.content_hash) AS survives_latest
                     FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id
                     JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
                     JOIN document_versions dv ON dv.id=ec.document_version_id
                     WHERE g.claim_occurrence_id=?""",(claim["id"],)).fetchall()
-                stale=any(row["evidence_version"] != row["latest_version"] for row in refs)
+                stale=any(not row["survives_latest"] for row in refs)
                 if stale:
                     impacted.append(claim["ordinal"])
                 else:
