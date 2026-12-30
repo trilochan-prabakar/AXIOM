@@ -7,9 +7,9 @@ from .nli import NLIValidator
 from .text import normalize
 
 
-@lru_cache(maxsize=1)
-def _validator() -> NLIValidator:
-    return NLIValidator()
+@lru_cache(maxsize=4)
+def _validator(model_name: str | None, calibration_path: str | None, temperature: str) -> NLIValidator:
+    return NLIValidator(model_name=model_name, temperature=float(temperature))
 
 
 def _without_citations(claim: str) -> str:
@@ -31,7 +31,11 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
             "calibrated": True,
         }
 
-    validator = _validator()
+    validator = _validator(
+        os.getenv("ANSWERPATCH_NLI_MODEL"),
+        os.getenv("ANSWERPATCH_NLI_CALIBRATION"),
+        os.getenv("ANSWERPATCH_NLI_TEMPERATURE", "1.0"),
+    )
     if not validator.available:
         return {
             "status": "UNRESOLVED",
@@ -48,8 +52,13 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
             "reason": f"{type(exc).__name__}: {exc}",
         }
 
-    entailment_threshold = float(os.getenv("ANSWERPATCH_NLI_ENTAILMENT_THRESHOLD", "0.90"))
-    contradiction_threshold = float(os.getenv("ANSWERPATCH_NLI_CONTRADICTION_THRESHOLD", "0.05"))
+    try:
+        entailment_threshold = float(os.getenv("ANSWERPATCH_NLI_ENTAILMENT_THRESHOLD", "0.90"))
+        contradiction_threshold = float(os.getenv("ANSWERPATCH_NLI_CONTRADICTION_THRESHOLD", "0.05"))
+        if not (0.0 <= entailment_threshold <= 1.0 and 0.0 <= contradiction_threshold <= 1.0):
+            raise ValueError("NLI thresholds must be between 0 and 1")
+    except ValueError as exc:
+        return {"status": "UNRESOLVED", "method": "invalid_nli_threshold", "reason": str(exc)}
     supported = (
         result.predicted == "entailment"
         and result.entailment >= entailment_threshold
