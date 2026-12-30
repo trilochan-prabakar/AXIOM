@@ -1,10 +1,12 @@
 """V2 advanced claim/evidence reasoning, selective revalidation and audit services."""
 from __future__ import annotations
 import json
+import os
 from pathlib import Path
 from .audit import append_audit_event, verify_audit_chain
-from .claims import extract_atomic_claims, infer_lineage
+from .claims import AtomicClaim, extract_atomic_claims, infer_lineage
 from .nli import NLIValidator, lexical_baseline
+from .llm import extract_atomic_claims as llm_extract_atomic_claims
 from .storage import connect, initialize
 from .text import normalize
 
@@ -65,18 +67,27 @@ class AnswerPatchV2:
         with connect(self.db_path) as db:
             db.executescript(V2_SCHEMA)
         self.validator = NLIValidator(nli_model, temperature)
+        self.claim_extraction_mode = os.getenv("ANSWERPATCH_CLAIM_EXTRACTION_MODE", "deterministic").lower()
+        if self.claim_extraction_mode not in {"deterministic", "semantic"}:
+            raise ValueError("ANSWERPATCH_CLAIM_EXTRACTION_MODE must be deterministic or semantic")
 
-    def extract_claims(self, text: str) -> list[dict]:
-        return [claim.__dict__ for claim in extract_atomic_claims(text)]
+    def _extract(self, text: str, question: str = ""):
+        if self.claim_extraction_mode == "semantic":
+            values = llm_extract_atomic_claims(question, text)
+            return [AtomicClaim(value, index) for index, value in enumerate(values)]
+        return extract_atomic_claims(text)
+
+    def extract_claims(self, text: str, question: str = "") -> list[dict]:
+        return [claim.__dict__ for claim in self._extract(text, question)]
 
     def register_answer_claims(self, answer_id: int) -> dict:
         with connect(self.db_path) as db:
-            answer = db.execute("SELECT current_version_id FROM answers WHERE id=?", (answer_id,)).fetchone()
+            answer = db.execute("SELECT current_version_id,question FROM answers WHERE id=?", (answer_id,)).fetchone()
             if answer is None:
                 raise ValueError(f"Unknown answer id: {answer_id}")
             av_id = answer["current_version_id"]
             av = db.execute("SELECT answer_text FROM answer_versions WHERE id=?", (av_id,)).fetchone()
-            claims = extract_atomic_claims(av["answer_text"])
+            claims = self._extract(av["answer_text"], answer["question"])
             existing = db.execute("SELECT COUNT(*) FROM v2_claim_occurrences WHERE answer_version_id=?", (av_id,)).fetchone()[0]
             if existing:
                 rows = db.execute("""SELECT cv.claim_text FROM v2_claim_occurrences co
@@ -325,6 +336,49 @@ class AnswerPatchV2:
                 {"claim_ordinal":claim_ordinal,"candidate_count":len(candidates),"candidates":candidates})
         return {"claim":claim["claim_text"],"candidates":candidates,
                 "requires_human_approval":True,"status":"CANDIDATES_FOUND" if candidates else "NO_SAFE_CANDIDATE"}
+
+    def commit_repair(self, answer_id: int, claim_ordinal: int, evidence_chunk_id: int) -> dict:
+        """Human-approved V2 repair commit after rechecking current evidence and NLI support."""
+        from .engine import AnswerPatch
+        with connect(self.db_path) as db:
+            claim=db.execute("""SELECT cv.claim_text FROM v2_claim_occurrences co
+                JOIN v2_claim_versions cv ON cv.id=co.v2_claim_version_id
+                JOIN answers a ON a.current_version_id=co.answer_version_id
+                WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
+            evidence=db.execute("""SELECT ec.id,ec.content,ec.content_hash,d.name AS source_name,dv.id AS version_id,
+                (SELECT id FROM document_versions latest WHERE latest.document_id=d.id ORDER BY version_number DESC LIMIT 1) AS latest_id
+                FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id
+                JOIN documents d ON d.id=dv.document_id WHERE ec.id=?""",(evidence_chunk_id,)).fetchone()
+            if claim is None or evidence is None:
+                raise ValueError("Unknown claim or evidence chunk")
+            if evidence["version_id"] != evidence["latest_id"]:
+                raise ValueError("Repair candidate is not from the current source version")
+            result=self.validator.validate(claim["claim_text"],evidence["content"]) if self.validator.available else lexical_baseline(claim["claim_text"],evidence["content"])
+            if self.validator.available:
+                if result.entailment < 0.80 or result.contradiction >= 0.20:
+                    raise ValueError("Repair rejected: NLI does not provide sufficient calibrated support")
+            elif normalize(claim["claim_text"]) == normalize(evidence["content"]):
+                pass
+            else:
+                from .text import overlap_score
+                if overlap_score(claim["claim_text"],evidence["content"]) < 0.80:
+                    raise ValueError("Repair rejected: lexical baseline is insufficient; configure NLI for semantic validation")
+            replacement=evidence["content"]
+            source_name=evidence["source_name"]
+        base=AnswerPatch(self.db_path)
+        review=base.maintain(answer_id)
+        decision=next((d for d in review["decisions"] if d.get("claim")==claim["claim_text"]),None)
+        if decision is None or decision.get("status") != "UNRESOLVED":
+            raise ValueError("Repair not committed: the V1 maintenance gate does not classify this claim as unresolved")
+        committed=base.approve_repair(answer_id,claim_ordinal,replacement,source_name)
+        registered=self.register_answer_claims(answer_id)
+        with connect(self.db_path) as db:
+            append_audit_event(db,answer_id,"V2_REPAIR_COMMITTED",
+                {"claim_ordinal":claim_ordinal,"evidence_chunk_id":evidence_chunk_id,
+                 "source":source_name,"method":result.method,"entailment":result.entailment,
+                 "contradiction":result.contradiction,"answer_version":committed["version"]})
+        return {"repair":committed,"claim_registration":registered,"validation_method":result.method,
+                "entailment":result.entailment,"contradiction":result.contradiction}
 
     def evidence_catalog(self, source_name: str | None = None) -> list[dict]:
         with connect(self.db_path) as db:
