@@ -48,7 +48,7 @@ def test_complete_source_evolution_and_approved_repair_workflow(tmp_path):
     assert maintenance["status"] == "REVIEW_REQUIRED"
     repaired = app.approve_repair(
         answer["answer_id"], 0,
-        "Employees may work remotely on Mondays, Tuesdays and Fridays.",
+        "Employees may work remotely on Tuesdays and Fridays.",
         "handbook",
     )
     assert repaired["status"] == "REPAIR_COMMITTED"
