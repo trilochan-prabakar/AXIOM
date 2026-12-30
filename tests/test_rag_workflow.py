@@ -27,3 +27,31 @@ def test_answer_history_retains_original_version(tmp_path):
     history = app.answer_versions(result["answer_id"])
     assert len(history) == 1
     assert history[0]["answer_text"] == result["answer"]
+
+def test_complete_source_evolution_and_approved_repair_workflow(tmp_path):
+    app = AnswerPatch(tmp_path / "complete.db")
+    app.add_source(
+        "handbook",
+        "Employees may work remotely on Mondays and Fridays. "
+        "Expense claims must be submitted within 30 days.",
+    )
+    answer = app.answer_question(
+        "Which days may employees work remotely?", "handbook"
+    )
+    assert answer["answer_id"] is not None
+    app.revise_source(
+        "handbook",
+        "Employees may work remotely on Mondays, Wednesdays and Fridays. "
+        "Expense claims must be submitted within 30 days.",
+    )
+    maintenance = app.maintain(answer["answer_id"])
+    assert maintenance["status"] == "REVIEW_REQUIRED"
+    repaired = app.approve_repair(
+        answer["answer_id"], 0,
+        "Employees may work remotely on Mondays, Wednesdays and Fridays.",
+        "handbook",
+    )
+    assert repaired["status"] == "REPAIR_COMMITTED"
+    assert "Wednesdays" in app.show_answer(answer["answer_id"])["answer"]
+    assert "Wednesdays" not in app.answer_versions(answer["answer_id"])[0]["answer_text"]
+    assert app.events(answer["answer_id"])[-1]["event_type"] == "CLAIM_REPAIR_APPROVED"
