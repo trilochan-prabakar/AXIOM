@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .jobs import claim_next_job, complete_job, fail_job, recover_stale_jobs
 from .audit import append_v3_audit_event
+from .validation import validate_claim_against_any
 from .models import (
     Answer, AnswerVersion, BackgroundJob, ClaimOccurrence, Document,
     DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
@@ -80,15 +81,19 @@ def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
                         .where(EvidenceChunk.document_version_id == latest.id)
                         .order_by(EvidenceChunk.chunk_index)
                     ).all()
-                    normalized_claim = _normal(occurrence.claim_text)
-                    match = next(
-                        (chunk for chunk in latest_chunks
-                         if normalized_claim and normalized_claim in _normal(chunk.content)),
+                    evaluations = [
+                        (chunk, validate_claim_against_any(occurrence.claim_text, [chunk.content]))
+                        for chunk in latest_chunks
+                    ]
+                    supported_match = next(
+                        ((chunk, validation) for chunk, validation in evaluations
+                         if validation["status"] == "SUPPORTED"),
                         None,
                     )
-                    if match is not None:
+                    if supported_match is not None:
+                        match, validation = supported_match
                         status = "SUPPORTED"
-                        reason = "Claim remains verbatim in current source evidence"
+                        reason = "Claim passed current-source evidence validation"
                         selected_snapshot = EvidenceSnapshot(
                             occurrence_id=0,
                             evidence_chunk_id=match.id,
@@ -96,7 +101,7 @@ def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
                             captured_hash=match.content_hash,
                         )
                     else:
-                        reason = "Claim not found verbatim in current source evidence"
+                        reason = "Claim did not pass validation against current source evidence"
 
         new_occurrence = ClaimOccurrence(
             claim_id=occurrence.claim_id,

@@ -19,6 +19,7 @@ from .ingestion import read_document
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
 from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
+from .validation import validate_claim_against_any
 from .audit import append_v3_audit_event, create_v3_audit_checkpoint, verify_v3_audit_chain, verify_v3_audit_checkpoints
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
@@ -931,7 +932,8 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
                 if claim_key in seen_claims:
                     continue
                 seen_claims.add(claim_key)
-                claim_records.append((claim_text, "SUPPORTED", [chunk]))
+                validation = validate_claim_against_any(claim_text, [chunk.content])
+                claim_records.append((claim_text, validation, [chunk]))
     else:
         import re
         atomic_claims = extract_atomic_claims(answer_text)
@@ -942,12 +944,13 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
             cited = [ranked[index - 1][1] for index in refs if 1 <= index <= len(ranked)]
             clean_claim = re.sub(r"\s*\[E\d+\]", "", claim_text).strip()
             normalized_claim = " ".join(re.findall(r"[a-z0-9]+", clean_claim.lower()))
-            supported = bool(cited) and any(
-                normalized_claim and normalized_claim in " ".join(re.findall(r"[a-z0-9]+", chunk.content.lower()))
-                for chunk in cited
-            ) and len(cited) == len(refs)
-            claim_records.append((claim_text, "SUPPORTED" if supported else "UNRESOLVED", cited))
-    for claim_text, claim_status, supporting_chunks in claim_records:
+            validation = validate_claim_against_any(
+                claim_text,
+                [chunk.content for chunk in cited] if cited and len(cited) == len(refs) else [],
+            )
+            claim_records.append((claim_text, validation, cited))
+    for claim_text, validation, supporting_chunks in claim_records:
+        claim_status = validation["status"]
         claim = Claim()
         db.add(claim)
         db.flush()
@@ -967,7 +970,7 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
                 captured_text=chunk.content,
                 captured_hash=chunk.content_hash,
             ))
-        validation_summary.append({"ordinal": ordinal, "status": claim_status})
+        validation_summary.append({"ordinal": ordinal, **validation})
         ordinal += 1
     answer.current_version_id = answer_version.id
     db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
