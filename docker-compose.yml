@@ -19,6 +19,7 @@ services:
       context: .
       args:
         INSTALL_NLI: ${ANSWERPATCH_DOCKER_NLI:-false}
+        INSTALL_OCR: ${ANSWERPATCH_DOCKER_OCR:-false}
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn answerpatch.api:app --host 0.0.0.0 --port 8000"]
     ports:
       - "127.0.0.1:${ANSWERPATCH_API_PORT:-8000}:8000"
@@ -35,6 +36,7 @@ services:
       ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
       ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
       ANSWERPATCH_NLI_MODEL: ${ANSWERPATCH_NLI_MODEL:-}
+      ANSWERPATCH_OCR_ENABLED: ${ANSWERPATCH_OCR_ENABLED:-false}
     volumes:
       - answerpatch-legacy:/data
     depends_on:

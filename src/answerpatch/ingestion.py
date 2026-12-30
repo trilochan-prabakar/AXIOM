@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
+from io import BytesIO
 
 SUPPORTED_SUFFIXES = {".txt", ".md", ".pdf", ".docx"}
 MAX_DOCUMENT_BYTES = 25 * 1024 * 1024
@@ -23,7 +25,27 @@ def read_document(path: str | Path) -> str:
         reader = PdfReader(str(file_path), strict=False)
         if reader.is_encrypted:
             raise ValueError("Encrypted PDFs are not supported")
-        content = "\n".join(page.extract_text() or "" for page in reader.pages)
+        if len(reader.pages) > 100:
+            raise ValueError("PDF exceeds the 100-page extraction limit")
+        page_text = [page.extract_text() or "" for page in reader.pages]
+        if os.getenv("ANSWERPATCH_OCR_ENABLED", "false").lower() == "true":
+            empty_pages = [index for index, text in enumerate(page_text) if not text.strip()]
+            if empty_pages:
+                try:
+                    import fitz
+                    import pytesseract
+                    from PIL import Image
+                except ImportError as exc:
+                    raise ValueError("OCR is enabled but optional OCR dependencies are not installed") from exc
+                try:
+                    pdf = fitz.open(str(file_path))
+                    for index in empty_pages:
+                        pixmap = pdf.load_page(index).get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                        page_text[index] = pytesseract.image_to_string(Image.open(BytesIO(pixmap.tobytes("png"))))
+                    pdf.close()
+                except Exception as exc:
+                    raise ValueError("OCR processing failed; check the PDF and Tesseract installation") from exc
+        content = "\n".join(page_text)
     else:
         from docx import Document
         doc = Document(str(file_path))

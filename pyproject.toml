@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.6"]
 nli = ["transformers>=4.44", "torch>=2.2"]
-ocr = ["pytesseract>=0.3.13", "Pillow>=10.0"]
+ocr = ["pytesseract>=0.3.13", "Pillow>=10.0", "PyMuPDF>=1.24"]
 
 [project.scripts]
 answerpatch = "answerpatch.cli:main"
