@@ -348,7 +348,7 @@ def _rank_workspace_chunks(db: Session, workspace_id: int, question: str, limit:
         .join(DocumentVersion, EvidenceChunk.document_version_id == DocumentVersion.id)
         .join(Document, Document.id == DocumentVersion.document_id)
         .where(Document.workspace_id == workspace_id)
-        .where(DocumentVersion.version_number == select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == Document.id).scalar_subquery())
+        .where(DocumentVersion.version_number == select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == Document.id).correlate(Document).scalar_subquery())
     ).all()
     ranked = []
     for chunk, source_name, version_number in rows:
