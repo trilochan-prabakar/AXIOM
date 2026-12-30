@@ -348,3 +348,15 @@ def test_nli_validator_marks_loaded_calibration_even_at_temperature_one(tmp_path
     }
     result = validator.validate("Claim.", "Evidence.")
     assert result.calibrated is True
+
+def test_alternative_group_rejects_dependent_chunks_from_same_document(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Support is open weekdays. Support is available by phone.")
+    answer_id = base.create_answer("Hours?", "Support is open weekdays.", "policy")
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    with pytest.raises(ValueError, match="independent logical source documents"):
+        v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [
+            {"evidence_chunk_id": ids[0]}, {"evidence_chunk_id": ids[1]}
+        ])
