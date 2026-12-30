@@ -71,3 +71,33 @@ def test_source_history_is_reconstructable(tmp_path):
     history = app.source_versions("policy")
     assert [item["version_number"] for item in history] == [1, 2]
     assert history[0]["content"] == "Version one."
+
+def test_user_approved_repair_changes_only_selected_claim_and_preserves_history(tmp_path):
+    app = AnswerPatch(tmp_path / "repair.db")
+    app.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
+    answer_id = app.create_answer(
+        "What are the support details?",
+        "Support is open Monday to Friday. Replies take two days.",
+        "policy",
+    )
+    original = app.show_answer(answer_id)["answer"]
+    app.revise_source("policy", "Support is open Monday to Saturday. Replies take two days.")
+    result = app.approve_repair(
+        answer_id, 0, "Support is open Monday to Saturday.", "policy"
+    )
+    assert result["status"] == "REPAIR_COMMITTED"
+    assert result["answer"] == "Support is open Monday to Saturday. Replies take two days."
+    assert app.answer_versions(answer_id)[0]["answer_text"] == original
+    current = app.show_answer(answer_id)
+    assert current["claims"][0]["status"] == "REPAIRED"
+    assert current["claims"][1]["claim_text"] == "Replies take two days."
+
+
+def test_repair_rejects_text_not_present_in_latest_source(tmp_path):
+    app = AnswerPatch(tmp_path / "repair-reject.db")
+    app.add_source("policy", "Support is open Monday to Friday.")
+    answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
+    app.revise_source("policy", "Support is open Monday to Saturday.")
+    with pytest.raises(ValueError, match="exactly match"):
+        app.approve_repair(answer_id, 0, "Support is open every day.", "policy")
+    assert app.show_answer(answer_id)["version"] == 1
