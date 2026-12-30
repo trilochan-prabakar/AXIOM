@@ -210,3 +210,33 @@ def test_repair_commit_rejects_superseded_evidence(tmp_path):
         ).fetchone()[0]
     with pytest.raises(ValueError, match="current source version"):
         v2.commit_repair(answer_id, 0, old_chunk)
+
+def test_v2_repair_commits_one_atomic_claim_and_preserves_sibling_claim(tmp_path):
+    base, v2 = _app(tmp_path)
+    base.add_source("policy", "Portal is offline. Users can call support.")
+    answer_id = base.create_answer(
+        "What is the portal status and support option?",
+        "Portal is offline. Users can call support.", "policy"
+    )
+    v2.register_answer_claims(answer_id)
+    with sqlite3.connect(base.db_path) as db:
+        old_ids = [row[0] for row in db.execute("SELECT id FROM evidence_chunks ORDER BY id")]
+    v2.add_evidence_group(answer_id, 0, "ALTERNATIVE", [{"evidence_chunk_id": old_ids[0]}])
+    v2.add_evidence_group(answer_id, 1, "ALTERNATIVE", [{"evidence_chunk_id": old_ids[1]}])
+    base.revise_source("policy", "Portal is online. Users can call support.")
+    new_chunks = v2.evidence_catalog()
+    new_portal = next(row for row in new_chunks if row["content"] == "Portal is online.")
+    calls = {"count": 0}
+    def fake_pipeline(**kwargs):
+        calls["count"] += 1
+        scores = [0.02, 0.02, 0.96] if calls["count"] == 1 else [0.94, 0.02, 0.04]
+        return {"labels": ["entailment", "contradiction", "neutral"], "scores": scores}
+    v2.validator._pipeline = fake_pipeline
+    review = v2.revalidate_answer(answer_id)
+    assert review["decisions"][0]["status"] == "UNRESOLVED"
+    committed = v2.commit_repair(answer_id, 0, new_portal["id"])
+    assert committed["status"] == "REPAIR_COMMITTED"
+    assert committed["answer"] == "Portal is online. Users can call support."
+    current = base.show_answer(answer_id)
+    assert current["claims"][1]["claim_text"] == "Users can call support."
+    assert v2.verify_audit()["valid"] is True
