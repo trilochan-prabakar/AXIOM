@@ -29,6 +29,8 @@ V2 adds an advanced claim/evidence reasoning layer while retaining the complete 
 - Deterministic atomic-clause extraction and claim lineage candidates across immutable answer versions.
 - Explicit ALTERNATIVE (OR) and JOINT (AND) evidence groups, with SUPPORTS, CONTRADICTS and CONTEXTUALIZES relationships.
 - Optional Hugging Face NLI validation with entailment, contradiction and neutral scores. Install with `python -m pip install -e ".[nli]"` and set `ANSWERPATCH_NLI_MODEL` to a supported NLI model. No model is downloaded implicitly.
+- Optional provider-backed semantic claim decomposition. Set `ANSWERPATCH_CLAIM_EXTRACTION_MODE=semantic` to use the configured OpenAI-compatible LLM endpoint; the default is transparent deterministic decomposition.
+- Human-approved V2 repair commits that recheck current source version and evidence validation before creating a new immutable answer version.
 - Temperature scaling and expected calibration error utilities. Fit temperature on a held-out calibration set; the default temperature is not calibrated.
 - Current-version alternative evidence retrieval when a linked evidence chunk has disappeared. Unchanged chunk hashes are preserved without revalidation.
 - Selective revalidation, evidence-backed repair proposals and human approval before any repair is committed.
@@ -56,6 +58,7 @@ answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json
 - POST /v2/answers/{id}/claims/{ordinal}/validate
 - POST /v2/answers/{id}/revalidate
 - GET /v2/answers/{id}/claims/{ordinal}/repair-proposals
+- POST /v2/answers/{id}/repair
 - GET /v2/audit/verify
 - GET /v2/audit/events
 
