@@ -157,3 +157,48 @@ def test_postgresql_concurrent_job_enqueue_is_idempotent():
         db.execute(delete(Workspace).where(Workspace.id == workspace_id))
         db.execute(delete(User).where(User.id == user_id))
     engine.dispose()
+
+
+def test_postgresql_concurrent_document_version_allocation_is_idempotent():
+    from answerpatch.api import V3DocumentCreateRequest, v3_create_document
+    engine = make_engine(URL)
+    factory = make_session_factory(engine)
+    slug = "doc-race-" + secrets.token_hex(8)
+    with session_scope(factory) as db:
+        workspace = Workspace(name="Document Race", slug=slug)
+        user = create_user(db, slug + "@example.test", "postgres-integration-password")
+        db.add(workspace)
+        db.flush()
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        workspace_id, user_id = workspace.id, user.id
+
+    barrier = Barrier(2)
+
+    def create_version():
+        with session_scope(factory) as db:
+            user = db.get(User, user_id)
+            barrier.wait(timeout=10)
+            result = v3_create_document(
+                workspace_id,
+                V3DocumentCreateRequest(name="same.md", content="The exact same document body."),
+                user,
+                db,
+            )
+            return result["document_id"], result["version_id"], result["version_number"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: create_version(), range(2)))
+    assert results[0] == results[1]
+    with session_scope(factory) as db:
+        document = db.get(Document, results[0][0])
+        versions = db.scalars(select(DocumentVersion).where(
+            DocumentVersion.document_id == document.id
+        )).all()
+        assert len(versions) == 1
+        db.execute(delete(EvidenceChunk).where(EvidenceChunk.document_version_id == versions[0].id))
+        db.execute(delete(DocumentVersion).where(DocumentVersion.document_id == document.id))
+        db.execute(delete(Document).where(Document.id == document.id))
+        db.execute(delete(WorkspaceMembership).where(WorkspaceMembership.workspace_id == workspace_id))
+        db.execute(delete(Workspace).where(Workspace.id == workspace_id))
+        db.execute(delete(User).where(User.id == user_id))
+    engine.dispose()
