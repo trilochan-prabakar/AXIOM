@@ -53,6 +53,12 @@ def test_v3_answer_generation_and_revalidation_job_lifecycle(tmp_path, monkeypat
         assert detail.status_code == 200
         assert detail.json()["version"] == 1
         assert len(detail.json()["claims"]) == 2
+        claim_evidence = client.get(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/claims/0/evidence",
+            headers=headers,
+        )
+        assert claim_evidence.status_code == 200
+        assert claim_evidence.json()[0]["document_name"] == "retention.md"
 
         revised = client.post(
             f"/v3/workspaces/{workspace_id}/documents",

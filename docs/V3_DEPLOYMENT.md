@@ -65,6 +65,8 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `POST /v3/workspaces/{workspace_id}/documents` — create a document version from text.
 - `POST /v3/workspaces/{workspace_id}/documents/upload` — upload bounded TXT, Markdown, PDF or DOCX files.
 - `GET /v3/workspaces/{workspace_id}/documents` — list documents.
+- `GET /v3/workspaces/{workspace_id}/documents/{document_id}/evidence` — inspect versioned evidence chunks.
+- `GET /v3/workspaces/{workspace_id}/answers/{answer_id}/claims/{ordinal}/evidence` — inspect claim evidence snapshots.
 - `GET /v3/workspaces/{workspace_id}/documents/{document_id}/versions` — list immutable versions.
 - `POST /v3/workspaces/{workspace_id}/answers` — create an extractive answer from workspace evidence.
 - `GET /v3/workspaces/{workspace_id}/answers/{answer_id}` — read an answer and claim statuses.
