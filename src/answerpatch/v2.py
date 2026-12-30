@@ -158,7 +158,7 @@ class AnswerPatchV2:
                 WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
             if claim is None:
                 raise ValueError("V2 claim occurrence not found; register answer claims first")
-            groups=db.execute("""`SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content,dv.id AS evidence_version, (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id ORDER BY version_number DESC LIMIT 1) AS latest_version FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id JOIN document_versions dv ON dv.id=ec.document_version_id WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id`""",(claim["id"],)).fetchall()
+            groups=db.execute("""SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content,dv.id AS evidence_version, (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id ORDER BY version_number DESC LIMIT 1) AS latest_version FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id JOIN document_versions dv ON dv.id=ec.document_version_id WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id""",(claim["id"],)).fetchall()
             if not groups:
                 return {"status":"UNRESOLVED","reason":"No evidence groups are registered","groups":[]}
             if not any(row["evidence_version"] == row["latest_version"] for row in groups):
