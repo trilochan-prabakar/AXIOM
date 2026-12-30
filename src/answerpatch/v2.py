@@ -158,16 +158,25 @@ class AnswerPatchV2:
                 WHERE a.id=? AND co.ordinal=?""",(answer_id,claim_ordinal)).fetchone()
             if claim is None:
                 raise ValueError("V2 claim occurrence not found; register answer claims first")
-            groups=db.execute("""SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content,dv.id AS evidence_version, (SELECT id FROM document_versions latest WHERE latest.document_id=dv.document_id ORDER BY version_number DESC LIMIT 1) AS latest_version FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id JOIN document_versions dv ON dv.id=ec.document_version_id WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id""",(claim["id"],)).fetchall()
+            groups=db.execute("""SELECT g.id,g.group_type,m.evidence_chunk_id,m.relationship,ec.content,dv.id AS evidence_version,
+                EXISTS(SELECT 1 FROM document_versions latest JOIN evidence_chunks current_ec
+                    ON current_ec.document_version_id=latest.id
+                    WHERE latest.document_id=dv.document_id
+                    AND latest.version_number=(SELECT MAX(vn.version_number) FROM document_versions vn WHERE vn.document_id=dv.document_id)
+                    AND current_ec.content_hash=ec.content_hash) AS survives_latest
+                FROM v2_evidence_groups g JOIN v2_evidence_group_members m ON m.group_id=g.id
+                JOIN evidence_chunks ec ON ec.id=m.evidence_chunk_id
+                JOIN document_versions dv ON dv.id=ec.document_version_id
+                WHERE g.claim_occurrence_id=? ORDER BY g.id,m.id""",(claim["id"],)).fetchall()
             if not groups:
                 return {"status":"UNRESOLVED","reason":"No evidence groups are registered","groups":[]}
-            if not any(row["evidence_version"] == row["latest_version"] for row in groups):
+            if not any(row["survives_latest"] for row in groups):
                 return {"claim":claim["claim_text"],"status":"UNRESOLVED",
                         "reason":"All registered evidence is stale; no current evidence group is available",
                         "groups":[],"evidence_results":[]}
             results=[]
             for row in groups:
-                if row["evidence_version"] != row["latest_version"]:
+                if not row["survives_latest"]:
                     continue
                 if use_nli and self.validator.available:
                     result=self.validator.validate(claim["claim_text"],row["content"])
