@@ -199,6 +199,19 @@ class AnswerPatch:
                 "SELECT id, version_number FROM document_versions WHERE document_id=? "
                 "ORDER BY version_number DESC LIMIT 1", (document["id"],)
             ).fetchone()
+            review = db.execute(
+                "SELECT payload FROM maintenance_events WHERE answer_id=? AND event_type=? "
+                "ORDER BY id DESC LIMIT 1", (answer_id, "REVALIDATION_COMPLETED")
+            ).fetchone()
+            if review is None:
+                raise ValueError("Run maintenance and review the claim before approving a repair")
+            review_payload = json.loads(review["payload"])
+            reviewed = review_payload.get("decisions", [])
+            if claim_ordinal >= len(reviewed):
+                raise ValueError("The selected claim was not included in the latest maintenance review")
+            decision = reviewed[claim_ordinal]
+            if decision.get("status") != "UNRESOLVED" or decision.get("source_version_id") != latest["id"]:
+                raise ValueError("Repair rejected: claim is not unresolved against the current source version")
             evidence = db.execute(
                 "SELECT * FROM evidence_chunks WHERE document_version_id=? ORDER BY chunk_index",
                 (latest["id"],),
