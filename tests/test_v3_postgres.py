@@ -12,6 +12,8 @@ from answerpatch.models import (
     Answer, AnswerVersion, BackgroundJob, Claim, ClaimOccurrence, Document,
     DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
     User, UserSession, Workspace, WorkspaceMembership,
+    V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage,
+    V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation,
 )
 from answerpatch.worker import process_one
 
@@ -101,6 +103,19 @@ def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
         version_ids = select(AnswerVersion.id).where(AnswerVersion.answer_id.in_(answer_ids))
         occurrence_ids = select(ClaimOccurrence.id).where(ClaimOccurrence.answer_version_id.in_(version_ids))
         db.execute(delete(EvidenceSnapshot).where(EvidenceSnapshot.occurrence_id.in_(occurrence_ids)))
+        v2_occurrence_ids = select(V2ClaimOccurrence.id).where(V2ClaimOccurrence.answer_version_id.in_(version_ids))
+        v2_claim_version_ids = select(V2ClaimVersion.id).where(V2ClaimVersion.id.in_(
+            select(V2ClaimOccurrence.v2_claim_version_id).where(V2ClaimOccurrence.id.in_(v2_occurrence_ids))
+        ))
+        v2_group_ids = select(V2EvidenceGroup.id).where(V2EvidenceGroup.claim_occurrence_id.in_(v2_occurrence_ids))
+        db.execute(delete(V2ClaimValidation).where(V2ClaimValidation.claim_occurrence_id.in_(v2_occurrence_ids)))
+        db.execute(delete(V2EvidenceGroupMember).where(V2EvidenceGroupMember.group_id.in_(v2_group_ids)))
+        db.execute(delete(V2EvidenceGroup).where(V2EvidenceGroup.id.in_(v2_group_ids)))
+        db.execute(delete(V2ClaimLineage).where(V2ClaimLineage.answer_id.in_(answer_ids)))
+        db.execute(delete(V2ClaimOccurrence).where(V2ClaimOccurrence.id.in_(v2_occurrence_ids)))
+        db.execute(delete(V2ClaimVersion).where(V2ClaimVersion.id.in_(v2_claim_version_ids)))
+        v2_claim_ids = select(V2Claim.id).where(V2Claim.answer_id.in_(answer_ids))
+        db.execute(delete(V2Claim).where(V2Claim.id.in_(v2_claim_ids)))
         db.execute(delete(MaintenanceEvent).where(MaintenanceEvent.answer_id.in_(answer_ids)))
         claim_ids = select(ClaimOccurrence.claim_id).where(ClaimOccurrence.answer_version_id.in_(version_ids))
         db.execute(delete(ClaimOccurrence).where(ClaimOccurrence.answer_version_id.in_(version_ids)))
