@@ -48,9 +48,11 @@ class NLIValidator:
         calibration_path = os.getenv("ANSWERPATCH_NLI_CALIBRATION")
         if calibration_path:
             self.calibrator = TemperatureCalibrator.from_file(calibration_path)
+            self.is_calibrated = True
         else:
             configured_temperature = float(os.getenv("ANSWERPATCH_NLI_TEMPERATURE", temperature))
             self.calibrator = TemperatureCalibrator(configured_temperature)
+            self.is_calibrated = "ANSWERPATCH_NLI_TEMPERATURE" in os.environ
         self._pipeline = None
 
     @property
@@ -75,7 +77,7 @@ class NLIValidator:
         scores = dict(zip(raw["labels"], raw["scores"]))
         calibrated = self.calibrator.calibrate(scores)
         predicted = max(calibrated, key=calibrated.get)
-        return NLIResult(**calibrated, predicted=predicted, method=f"transformers:{self.model_name}", calibrated=self.calibrator.temperature != 1.0)
+        return NLIResult(**calibrated, predicted=predicted, method=f"transformers:{self.model_name}", calibrated=self.is_calibrated)
 
 def lexical_baseline(claim: str, evidence: str) -> NLIResult:
     """Explicit lexical similarity baseline; it does not infer entailment or contradiction."""
