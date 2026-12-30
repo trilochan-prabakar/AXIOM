@@ -4,6 +4,7 @@ import os
 import hmac
 import time
 import threading
+from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -26,7 +27,7 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
 app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
@@ -53,7 +54,7 @@ async def restrict_legacy_routes(request, call_next):
     if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true":
         if path != "/health" and not path.startswith("/v3/"):
             return JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
-    if path in {"/v3/auth/login", "/v3/auth/change-password", "/v3/bootstrap"}:
+    if path in {"/v3/auth/login", "/v3/auth/change-password", "/v3/auth/accept-invitation", "/v3/bootstrap"}:
         limit = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_LIMIT", "10")))
         window = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS", "60")))
         client_ip = request.client.host if request.client else "unknown"
@@ -137,6 +138,17 @@ class WorkspaceCreateRequest(StrictRequest):
 class WorkspaceMemberRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     role: str = Field(default="member", min_length=1, max_length=20)
+
+
+class WorkspaceInvitationRequest(StrictRequest):
+    email: str = Field(min_length=3, max_length=320)
+    role: str = Field(default="member", min_length=1, max_length=20)
+
+
+class AcceptInvitationRequest(StrictRequest):
+    email: str = Field(min_length=3, max_length=320)
+    invitation_token: str = Field(min_length=20, max_length=256)
+    password: str = Field(min_length=12, max_length=1024)
 
 
 class V3DocumentCreateRequest(StrictRequest):
@@ -310,6 +322,111 @@ def v3_create_workspace(
     db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
     db.commit()
     return {"id": workspace.id, "name": workspace.name, "slug": workspace.slug, "role": "owner"}
+
+
+@app.post("/v3/workspaces/{workspace_id}/invitations", status_code=201)
+def v3_create_invitation(
+    workspace_id: int,
+    request: WorkspaceInvitationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "admin")
+    if request.role not in ROLE_LEVEL:
+        raise HTTPException(422, "Unknown workspace role")
+    actor = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == workspace_id,
+        WorkspaceMembership.user_id == user.id,
+    ))
+    if request.role in {"admin", "owner"} and actor.role != "owner":
+        raise HTTPException(403, "Only a workspace owner may invite admins or owners")
+    email = request.email.strip().lower()
+    target = db.scalar(select(User).where(User.email == email))
+    if target is not None:
+        existing_member = db.scalar(select(WorkspaceMembership).where(
+            WorkspaceMembership.workspace_id == workspace_id,
+            WorkspaceMembership.user_id == target.id,
+        ))
+        if existing_member is not None:
+            raise HTTPException(409, "User is already a workspace member")
+    pending = db.scalar(select(WorkspaceInvitation).where(
+        WorkspaceInvitation.workspace_id == workspace_id,
+        WorkspaceInvitation.email == email,
+        WorkspaceInvitation.accepted_at.is_(None),
+        WorkspaceInvitation.revoked_at.is_(None),
+    ))
+    now = datetime.now(timezone.utc)
+    if pending is not None:
+        pending.revoked_at = now
+    raw_token = __import__("secrets").token_urlsafe(32)
+    token_hash = __import__("hashlib").sha256(raw_token.encode("utf-8")).hexdigest()
+    invitation = WorkspaceInvitation(
+        workspace_id=workspace_id,
+        email=email,
+        role=request.role,
+        token_hash=token_hash,
+        created_by_user_id=user.id,
+        expires_at=now + timedelta(days=7),
+    )
+    db.add(invitation)
+    db.flush()
+    return {
+        "invitation_id": invitation.id,
+        "email": email,
+        "role": invitation.role,
+        "invitation_token": raw_token,
+        "expires_at": invitation.expires_at,
+        "delivery": "share this token with the invitee through a secure out-of-band channel",
+    }
+
+
+@app.post("/v3/auth/accept-invitation", status_code=201)
+def v3_accept_invitation(
+    request: AcceptInvitationRequest,
+    db: Session = Depends(get_v3_session),
+):
+    email = request.email.strip().lower()
+    token_hash = __import__("hashlib").sha256(request.invitation_token.encode("utf-8")).hexdigest()
+    invitation = db.scalar(select(WorkspaceInvitation).where(
+        WorkspaceInvitation.email == email,
+        WorkspaceInvitation.token_hash == token_hash,
+    ))
+    if invitation is None or invitation.accepted_at is not None or invitation.revoked_at is not None:
+        raise HTTPException(400, "Invitation is invalid, revoked or already used")
+    expires_at = invitation.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(400, "Invitation has expired")
+    target = db.scalar(select(User).where(User.email == email))
+    if target is None:
+        try:
+            target = create_user(db, email, request.password)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    elif not target.is_active or not verify_password(request.password, target.password_hash):
+        raise HTTPException(401, "Existing account credentials are invalid")
+    existing = db.scalar(select(WorkspaceMembership).where(
+        WorkspaceMembership.workspace_id == invitation.workspace_id,
+        WorkspaceMembership.user_id == target.id,
+    ))
+    if existing is not None:
+        raise HTTPException(409, "User is already a workspace member")
+    db.add(WorkspaceMembership(
+        workspace_id=invitation.workspace_id,
+        user_id=target.id,
+        role=invitation.role,
+    ))
+    invitation.accepted_at = datetime.now(timezone.utc)
+    token, _ = create_session(db, target)
+    workspace = db.get(Workspace, invitation.workspace_id)
+    db.flush()
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"id": target.id, "email": target.email},
+        "workspace": {"id": workspace.id, "name": workspace.name, "role": invitation.role},
+    }
 
 
 @app.get("/v3/workspaces/{workspace_id}/members")
