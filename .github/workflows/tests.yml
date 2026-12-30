@@ -49,7 +49,7 @@ jobs:
           PGPASSWORD: answerpatch-ci
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client
+          sudo apt-get install -y postgresql-client-16
           pg_dump -h localhost -U answerpatch -d answerpatch -Fc -f /tmp/answerpatch-ci.dump
           createdb -h localhost -U answerpatch answerpatch_restore
           pg_restore -h localhost -U answerpatch -d answerpatch_restore --no-owner /tmp/answerpatch-ci.dump
