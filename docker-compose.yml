@@ -19,7 +19,7 @@ services:
       context: .
       args:
         INSTALL_NLI: ${ANSWERPATCH_DOCKER_NLI:-false}
-    command: ["uvicorn", "answerpatch.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn answerpatch.api:app --host 0.0.0.0 --port 8000"]
     ports:
       - "127.0.0.1:${ANSWERPATCH_API_PORT:-8000}:8000"
     environment:
@@ -56,7 +56,7 @@ services:
     volumes:
       - answerpatch-legacy:/data
     depends_on:
-      db:
+      api:
         condition: service_healthy
     restart: unless-stopped
 
