@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
+from .claims import extract_atomic_claims
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -606,15 +607,30 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
     answer_version = AnswerVersion(answer_id=answer.id, version_number=1, answer_text=answer_text)
     db.add(answer_version)
     db.flush()
-    cursor = 0
-    for ordinal, (_, chunk, source_name, version_number) in enumerate(ranked):
-        claim = Claim()
-        db.add(claim)
-        db.flush()
-        occurrence = ClaimOccurrence(claim_id=claim.id, answer_version_id=answer_version.id, claim_text=chunk.content, ordinal=ordinal, status="SUPPORTED")
-        db.add(occurrence)
-        db.flush()
-        db.add(EvidenceSnapshot(occurrence_id=occurrence.id, evidence_chunk_id=chunk.id, captured_text=chunk.content, captured_hash=chunk.content_hash))
+    ordinal = 0
+    for _, chunk, source_name, version_number in ranked:
+        atomic_claims = extract_atomic_claims(chunk.content)
+        claim_texts = [item.text for item in atomic_claims] or [chunk.content]
+        for claim_text in claim_texts:
+            claim = Claim()
+            db.add(claim)
+            db.flush()
+            occurrence = ClaimOccurrence(
+                claim_id=claim.id,
+                answer_version_id=answer_version.id,
+                claim_text=claim_text,
+                ordinal=ordinal,
+                status="SUPPORTED",
+            )
+            db.add(occurrence)
+            db.flush()
+            db.add(EvidenceSnapshot(
+                occurrence_id=occurrence.id,
+                evidence_chunk_id=chunk.id,
+                captured_text=chunk.content,
+                captured_hash=chunk.content_hash,
+            ))
+            ordinal += 1
     answer.current_version_id = answer_version.id
     db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
     db.flush()
