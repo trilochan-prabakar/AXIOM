@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 
 from .storage import connect, initialize
+from .retrieval import rank_chunks
 from .text import normalize, overlap_score, split_sentences
 
 
@@ -66,6 +67,42 @@ class AnswerPatch:
                     db.execute("INSERT INTO evidence_snapshots(occurrence_id,evidence_chunk_id,captured_text,captured_hash) VALUES (?,?,?,?)", (occ_id, chosen["id"], chosen["content"], chosen["content_hash"]))
             db.execute("INSERT INTO maintenance_events(answer_id,event_type,payload) VALUES (?,?,?)", (answer_id, "ANSWER_CREATED", json.dumps({"source": source_name, "claims": len(claims)})))
             return answer_id
+
+    def retrieve(self, question: str, source_name: str | None = None, limit: int = 5) -> list[dict]:
+        """Retrieve ranked chunks from the latest version of indexed sources."""
+        with self._db() as db:
+            params = []
+            where = ""
+            if source_name is not None:
+                where = "WHERE d.name = ?"
+                params.append(source_name)
+            rows = db.execute(
+                "SELECT ec.id, ec.content, ec.chunk_index, d.name AS source_name, "
+                "dv.version_number, dv.id AS document_version_id "
+                "FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id "
+                "JOIN documents d ON d.id=dv.document_id " + where +
+                " AND dv.version_number=(SELECT MAX(v2.version_number) FROM document_versions v2 "
+                "WHERE v2.document_id=d.id)" if where else
+                "SELECT ec.id, ec.content, ec.chunk_index, d.name AS source_name, "
+                "dv.version_number, dv.id AS document_version_id "
+                "FROM evidence_chunks ec JOIN document_versions dv ON dv.id=ec.document_version_id "
+                "JOIN documents d ON d.id=dv.document_id WHERE dv.version_number=(SELECT MAX(v2.version_number) "
+                "FROM document_versions v2 WHERE v2.document_id=d.id)",
+                params,
+            ).fetchall()
+            chunks = [dict(row) for row in rows]
+        return rank_chunks(question, chunks, limit)
+
+    def answer_question(self, question: str, source_name: str, limit: int = 3) -> dict:
+        """Create an extractive, source-grounded answer from one selected source."""
+        retrieved = self.retrieve(question, source_name=source_name, limit=limit)
+        if not retrieved:
+            return {"question": question, "answer": None, "answer_id": None,
+                    "status": "NO_RELEVANT_EVIDENCE", "evidence": []}
+        answer_text = " ".join(item["content"] for item in retrieved)
+        answer_id = self.create_answer(question, answer_text, source_name)
+        return {"question": question, "answer": answer_text, "answer_id": answer_id,
+                "status": "ANSWERED_EXTRACTIVELY", "evidence": retrieved}
 
     def revise_source(self, name: str, content: str) -> dict:
         with self._db() as db:
