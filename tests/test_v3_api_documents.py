@@ -57,6 +57,10 @@ def test_v3_documents_are_versioned_and_workspace_scoped(tmp_path, monkeypatch):
         versions = client.get(f"/v3/workspaces/{workspace_id}/documents/{created.json()['document_id']}/versions", headers=owner_headers)
         assert [item["version_number"] for item in versions.json()] == [1, 2]
         assert client.get(f"/v3/workspaces/{workspace_id}/documents", headers=outsider_headers).status_code == 404
+        assert client.get(
+            f"/v3/workspaces/{workspace_id}/documents/{created.json()['document_id']}/evidence",
+            headers=outsider_headers,
+        ).status_code == 404
         assert client.post(f"/v3/workspaces/{workspace_id}/documents", headers=outsider_headers, json={"name": "stolen.md", "content": "secret"}).status_code == 404
         assert client.post(f"/v3/workspaces/{workspace_id}/documents", json={"name": "anonymous.md", "content": "secret"}).status_code == 401
     finally:
