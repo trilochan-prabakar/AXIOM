@@ -18,7 +18,7 @@ from .engine import AnswerPatch
 from .ingestion import read_document
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
-from .audit import append_audit_event, create_audit_checkpoint, verify_audit_chain, verify_audit_checkpoints
+from .audit import append_v3_audit_event, create_v3_audit_checkpoint, verify_v3_audit_chain, verify_v3_audit_checkpoints
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -375,7 +375,7 @@ def v3_create_invitation(
     )
     db.add(invitation)
     db.flush()
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="WORKSPACE_INVITATION_CREATED", entity_type="workspace_invitation", entity_id=invitation.id,
         payload={"email": email, "role": invitation.role, "expires_at": invitation.expires_at.isoformat()},
@@ -427,7 +427,7 @@ def v3_accept_invitation(
         user_id=target.id,
         role=invitation.role,
     ))
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=invitation.workspace_id, actor_user_id=target.id,
         event_type="WORKSPACE_INVITATION_ACCEPTED", entity_type="workspace_member", entity_id=target.id,
         payload={"email": email, "role": invitation.role, "invitation_id": invitation.id},
@@ -453,14 +453,14 @@ def v3_create_audit_checkpoint(
 ):
     _require_workspace(db, user, workspace_id, "admin")
     try:
-        checkpoint = create_audit_checkpoint(db, workspace_id)
+        checkpoint = create_v3_audit_checkpoint(db, workspace_id)
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     if request.external_reference:
         checkpoint.external_reference = request.external_reference
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="AUDIT_CHECKPOINT_CREATED", entity_type="audit_checkpoint", entity_id=checkpoint.id,
         payload={"sequence": checkpoint.sequence, "chain_hash": checkpoint.chain_hash,
@@ -479,7 +479,7 @@ def v3_verify_audit_checkpoints(
 ):
     _require_workspace(db, user, workspace_id, "admin")
     try:
-        return verify_audit_checkpoints(db, workspace_id)
+        return verify_v3_audit_checkpoints(db, workspace_id)
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
 
@@ -487,7 +487,7 @@ def v3_verify_audit_checkpoints(
 @app.get("/v3/workspaces/{workspace_id}/audit/verify")
 def v3_verify_audit_chain(workspace_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_v3_session)):
     _require_workspace(db, user, workspace_id, "viewer")
-    return verify_audit_chain(db, workspace_id)
+    return verify_v3_audit_chain(db, workspace_id)
 
 
 @app.get("/v3/workspaces/{workspace_id}/audit/events")
@@ -546,7 +546,7 @@ def v3_add_member(
     membership = WorkspaceMembership(workspace_id=workspace_id, user_id=target.id, role=request.role)
     db.add(membership)
     db.flush()
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="WORKSPACE_MEMBER_ADDED", entity_type="workspace_member", entity_id=target.id,
         payload={"email": target.email, "role": membership.role},
@@ -587,7 +587,7 @@ def v3_change_member_role(
     old_role = target.role
     target.role = request.role
     db.flush()
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="WORKSPACE_MEMBER_ROLE_CHANGED", entity_type="workspace_member", entity_id=member_user_id,
         payload={"old_role": old_role, "new_role": target.role},
@@ -626,7 +626,7 @@ def v3_remove_member(
     removed_user_id = target.user_id
     removed_role = target.role
     db.delete(target)
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="WORKSPACE_MEMBER_REMOVED", entity_type="workspace_member", entity_id=removed_user_id,
         payload={"removed_role": removed_role},
@@ -716,7 +716,7 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     for index, chunk in enumerate(chunks):
         db.add(EvidenceChunk(document_version_id=version.id, chunk_index=index, content=chunk, content_hash=hashlib.sha256(chunk.encode("utf-8")).hexdigest()))
     db.flush()
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="DOCUMENT_VERSION_CREATED", entity_type="document",
         entity_id=document.id,
@@ -852,7 +852,7 @@ def v3_create_answer(workspace_id: int, request: V3AskRequest, user: User = Depe
             ordinal += 1
     answer.current_version_id = answer_version.id
     db.add(MaintenanceEvent(answer_id=answer.id, event_type="V3_ANSWER_CREATED", payload=__import__("json").dumps({"workspace_id": workspace_id, "evidence_chunks": [item[1].id for item in ranked]}, sort_keys=True)))
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="ANSWER_CREATED", entity_type="answer", entity_id=answer.id,
         payload={"answer_version_id": answer_version.id, "claim_count": ordinal,
@@ -944,7 +944,7 @@ def v3_enqueue_revalidation(workspace_id: int, answer_id: int, request: V3Revali
         job = enqueue_job(db, workspace_id=workspace_id, actor_user_id=user.id, job_type="revalidate_answer", idempotency_key=request.idempotency_key, payload={"answer_id": answer_id})
     except JobStateError as exc:
         raise HTTPException(409, str(exc)) from exc
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="ANSWER_REVALIDATION_QUEUED", entity_type="answer", entity_id=answer.id,
         payload={"job_id": job.id, "idempotency_key": job.idempotency_key},
@@ -1081,7 +1081,7 @@ def v3_approve_repair(
             "answer_version": next_version.version_number,
         }, sort_keys=True),
     ))
-    append_audit_event(
+    append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="CLAIM_REPAIR_APPROVED", entity_type="answer", entity_id=answer.id,
         payload={"claim_ordinal": request.claim_ordinal, "source_document_id": document.id,

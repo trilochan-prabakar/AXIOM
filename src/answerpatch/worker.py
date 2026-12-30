@@ -8,7 +8,7 @@ import time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .jobs import claim_next_job, complete_job, fail_job, recover_stale_jobs
-from .audit import append_audit_event
+from .audit import append_v3_audit_event
 from .models import (
     Answer, AnswerVersion, BackgroundJob, ClaimOccurrence, Document,
     DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
@@ -124,7 +124,7 @@ def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
         })
 
     answer.current_version_id = next_version.id
-    append_audit_event(
+    append_v3_audit_event(
         session, workspace_id=job.workspace_id, actor_user_id=job.actor_user_id,
         event_type="ANSWER_REVALIDATED", entity_type="answer", entity_id=answer.id,
         payload={"job_id": job.id, "answer_version": next_version.version_number, "decisions": outcomes},
