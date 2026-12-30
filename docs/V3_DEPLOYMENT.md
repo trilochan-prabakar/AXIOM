@@ -55,11 +55,16 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `POST /v3/auth/logout` — revoke the current session.
 - `GET /v3/me` — inspect the authenticated user.
 - `GET /v3/workspaces` — list workspaces the user belongs to.
+- `GET /v3/workspaces/{workspace_id}/members` — list members (admin/owner).
+- `POST /v3/workspaces/{workspace_id}/members` — add an existing account with a role.
+- `PUT /v3/workspaces/{workspace_id}/members/{user_id}` — change a member role.
+- `DELETE /v3/workspaces/{workspace_id}/members/{user_id}` — remove a member; the last owner cannot be removed.
 - `POST /v3/workspaces/{workspace_id}/documents` — create a document version.
 - `GET /v3/workspaces/{workspace_id}/documents` — list documents.
 - `GET /v3/workspaces/{workspace_id}/documents/{document_id}/versions` — list immutable versions.
 - `POST /v3/workspaces/{workspace_id}/answers` — create an extractive answer from workspace evidence.
 - `GET /v3/workspaces/{workspace_id}/answers/{answer_id}` — read an answer and claim statuses.
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/repair` — explicitly approve an evidence-checked repair against the selected document's latest version (editor/owner).
 - `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/revalidate` — enqueue revalidation with an idempotency key.
 - `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` — inspect job status.
 
