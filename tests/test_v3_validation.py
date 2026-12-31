@@ -32,3 +32,25 @@ def test_optional_nli_requires_conservative_thresholds(monkeypatch):
     monkeypatch.setattr(validation, "_validator", lambda *args: FakeValidator(weak))
     result = validation.validate_claim_against_evidence("Retention lasts 30 days.", "The retention window is thirty days.")
     assert result["status"] == "UNRESOLVED"
+
+def test_joint_only_support_is_not_promoted_to_supported(monkeypatch):
+    monkeypatch.delenv("ANSWERPATCH_NLI_MODEL", raising=False)
+    result = validation.validate_claim_against_any(
+        "Access requires MFA for all administrators.",
+        ["Access requires MFA", "for all administrators."],
+    )
+    assert result["status"] == "UNRESOLVED"
+    assert result["method"] == "no_exact_match_no_nli"
+
+
+def test_high_contradiction_nli_result_remains_unresolved(monkeypatch):
+    monkeypatch.setenv("ANSWERPATCH_NLI_MODEL", "test-model")
+    monkeypatch.setenv("ANSWERPATCH_NLI_ENTAILMENT_THRESHOLD", "0.90")
+    monkeypatch.setenv("ANSWERPATCH_NLI_CONTRADICTION_THRESHOLD", "0.05")
+    contradiction = NLIResult(0.01, 0.97, 0.02, "contradiction", "test-nli", True)
+    monkeypatch.setattr(validation, "_validator", lambda *args: FakeValidator(contradiction))
+    result = validation.validate_claim_against_evidence(
+        "Backups are encrypted.", "Backups are not encrypted."
+    )
+    assert result["status"] == "UNRESOLVED"
+    assert result["contradiction"] == 0.97
