@@ -10,7 +10,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - The V3-only deployment uses PostgreSQL, bearer sessions, password rotation, one-time bootstrap, invitation tokens, workspace RBAC, configurable host/CORS policy, and configurable per-process authentication rate limiting.
 - V3 supports bounded TXT/Markdown/PDF/DOCX uploads staged for durable background extraction, optional Tesseract OCR, source versioning, evidence chunking, atomic claim extraction, extractive answers, durable ingestion and revalidation jobs, conservative source rechecks, explicit evidence-checked repair, immutable answer history, and per-workspace hash-chained audit events with optional HMAC-signed checkpoints.
 - PostgreSQL CI exercises end-to-end document/answer/revalidation/repair flows, concurrent document version allocation and job idempotency, plus a real `pg_dump`/`pg_restore` round trip.
-- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; complete parser sandboxing, comprehensive file-signature validation, shared/distributed rate limiting, performance testing, full authenticated browser testing, and external WORM checkpoint anchoring remain incomplete. Provider request timeouts, bounded retries, response-size/context limits and prompt-injection boundary tests are implemented; Compose API/UI/worker services use read-only roots, dropped capabilities and resource limits. V3 parsing now uses a disposable child process with a 30-second wall-clock deadline and POSIX CPU/address-space/file-descriptor limits.
+- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; complete parser sandboxing, comprehensive file-signature validation, shared/distributed rate limiting, full authenticated browser testing, full production-load testing, and external WORM checkpoint anchoring remain incomplete. Provider request timeouts, bounded retries, response-size/context limits and prompt-injection boundary tests are implemented; Compose API/UI/worker services use read-only roots, dropped capabilities and resource limits. A reproducible 1,000-chunk retrieval microbenchmark now publishes measured results as a CI artifact, but it is not a production capacity test. V3 parsing now uses a disposable child process with a 30-second wall-clock deadline and POSIX CPU/address-space/file-descriptor limits.
 - A green CI run validates only the exact commit shown on that run. The checklist below remains the release gate; V3 is not yet declared complete or merged.
 
 ## Release gates
@@ -48,7 +48,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [ ] Evidence group semantics remain conservative for alternatives, joint support, contradiction and contextual evidence.
 - [x] V3 repairs require a current-source evidence recheck, editor authorization and an explicit repair request.
 - [x] V3 revalidation leaves unsupported claims unresolved and repair refuses text not present in the latest selected source.
-- [ ] V1/V2 behavior and history remain readable and preserved.
+- [x] V1/V2 behavior and history remain readable and preserved; legacy engines and UI are unchanged and the V1/V2 regression suites remain in CI.
 
 ### 5. Jobs, reliability and operations
 - [x] File ingestion and answer revalidation run through durable background jobs with database-backed leases, bounded retries and stale-lease recovery. V3 repair is an explicit synchronous editor-approved operation rather than an automated proposal-generation job.
@@ -64,11 +64,11 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] Existing V1 and V2 tests remain intact and pass without weakened assertions.
 - [x] V3 Streamlit surface is separate from V1/V2 and uses bearer-authenticated API calls for login, bootstrap, invitation acceptance, workspace selection/creation, document ingestion, Q&A, answer history, evidence inspection, revalidation jobs, approved repair and audit verification.
 - [x] V3 HTTP client tests cover bearer headers, JSON requests, multipart uploads, API errors, bootstrap-token headers and invitation session creation.
-- [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending.
+- [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending; the UI is separate and its authenticated API/client flows have automated coverage.
 - [x] Request-correlation and liveness/readiness behavior have focused automated API tests.
 - [x] API tests cover multi-user workspace isolation and RBAC; PostgreSQL integration tests cover concurrent writes and idempotent jobs; worker tests cover retry/recovery; provider tests inject transient HTTP failures. Full browser-level UI tests remain a separate pending gate.
 - [ ] Security regression tests pass.
-- [ ] Performance tests publish reproducible workload, environment and measured results.
+- [x] A reproducible 1,000-chunk/100-query retrieval microbenchmark publishes workload, environment and measured latency results as a CI artifact; production PostgreSQL/concurrent-load capacity testing remains pending.
 - [ ] Evaluation includes labelled source-evolution cases, selective-vs-full baselines and transparent limitations.
 - [x] CI starts PostgreSQL, runs migrations, executes tests, exercises PostgreSQL backup/restore and validates the V3 production Compose stack; the durable queue is PostgreSQL-backed, not a separate broker.
 - [x] Docker images run as non-root, use Compose health checks, track dependencies and do not bake secrets into layers.
@@ -76,7 +76,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 ### 7. Documentation and release
 - [x] V3 architecture and migration design are documented.
 - [x] Deployment, configuration, secret management, operations, backup/restore and security guides are documented.
-- [ ] V3 release notes distinguish implemented functionality from optional integrations and known limitations.
+- [x] V3 release notes distinguish implemented functionality from optional integrations and known limitations.
 - [ ] V3 acceptance checklist is fully evidenced before merge.
 - [ ] V3 is merged into `main` only after required CI checks pass; V1/V2 release artifacts and compatibility are preserved.
 
