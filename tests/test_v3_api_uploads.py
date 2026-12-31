@@ -31,6 +31,7 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
                 raise
 
     monkeypatch.setattr(api, "v3_session_factory", factory)
+    monkeypatch.setenv("ANSWERPATCH_UPLOAD_DIR", str(tmp_path / "uploads"))
     api.app.dependency_overrides[api.get_v3_session] = override_session
     client = TestClient(api.app)
     headers = {"Authorization": "Bearer " + token}
@@ -40,9 +41,16 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
             headers=headers,
             files={"file": ("../../policy.txt", b"Retention is 30 days.", "text/plain")},
         )
-        assert txt.status_code == 201, txt.text
-        assert txt.json()["name"] == "policy"
-        assert txt.json()["version_number"] == 1
+        assert txt.status_code == 202, txt.text
+        assert txt.json()["status"] == "QUEUED"
+        from answerpatch.worker import process_one, cleanup_terminal_ingest_files
+        with factory() as db:
+            outcome = process_one(db)
+            db.commit()
+            assert outcome["status"] == "completed"
+            assert outcome["result"]["name"] == "policy"
+            cleanup_terminal_ingest_files(db)
+            db.commit()
 
         doc = DocxDocument()
         doc.add_paragraph("Backups run every night.")
@@ -53,8 +61,14 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
             headers=headers,
             files={"file": ("backup-policy.docx", stream.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
         )
-        assert docx.status_code == 201, docx.text
-        assert docx.json()["name"] == "backup-policy"
+        assert docx.status_code == 202, docx.text
+        with factory() as db:
+            outcome = process_one(db)
+            db.commit()
+            assert outcome["status"] == "completed"
+            assert outcome["result"]["name"] == "backup-policy"
+            cleanup_terminal_ingest_files(db)
+            db.commit()
 
         invalid_pdf = client.post(
             f"/v3/workspaces/{workspace_id}/documents/upload",
