@@ -2,14 +2,14 @@ import json
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
-from answerpatch import api
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base
+from axiom import api
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base
 
 
 def test_request_id_is_returned_and_logged_as_structured_event(caplog):
     client = TestClient(api.app)
-    logger = __import__("logging").getLogger("answerpatch.request")
+    logger = __import__("logging").getLogger("axiom.request")
     with patch.object(logger, "info") as info:
         response = client.get("/live", headers={"X-Request-ID": "trace-2026.12.31"})
     assert response.status_code == 200

@@ -1,19 +1,19 @@
 from fastapi.testclient import TestClient
-from answerpatch import api
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import BackgroundJob, Base, User, Workspace
+from axiom import api
+from axiom.database import make_engine, make_session_factory
+from axiom.models import BackgroundJob, Base, User, Workspace
 
 
 def test_prometheus_metrics_are_disabled_by_default(monkeypatch):
-    monkeypatch.setenv("ANSWERPATCH_V3_ONLY", "true")
-    monkeypatch.setenv("ANSWERPATCH_METRICS_ENABLED", "false")
+    monkeypatch.setenv("AXIOM_V3_ONLY", "true")
+    monkeypatch.setenv("AXIOM_METRICS_ENABLED", "false")
     response = TestClient(api.app).get("/metrics")
     assert response.status_code == 404
 
 
 def test_prometheus_metrics_expose_low_cardinality_request_and_job_data(tmp_path, monkeypatch):
-    monkeypatch.setenv("ANSWERPATCH_V3_ONLY", "true")
-    monkeypatch.setenv("ANSWERPATCH_METRICS_ENABLED", "true")
+    monkeypatch.setenv("AXIOM_V3_ONLY", "true")
+    monkeypatch.setenv("AXIOM_METRICS_ENABLED", "true")
     engine = make_engine(f"sqlite:///{tmp_path / 'metrics.db'}")
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
@@ -49,12 +49,12 @@ def test_prometheus_metrics_expose_low_cardinality_request_and_job_data(tmp_path
         assert observed.status_code == 200
         response = client.get("/metrics")
         assert response.status_code == 200
-        assert "answerpatch_http_requests_total" in response.text
+        assert "axiom_http_requests_total" in response.text
         assert 'method="GET"' in response.text
         assert 'route="/live"' in response.text
-        assert "answerpatch_http_request_duration_seconds" in response.text
+        assert "axiom_http_request_duration_seconds" in response.text
         for status in ("queued", "running", "completed", "failed"):
-            assert f'answerpatch_background_jobs{{status="{status}"}} 1.0' in response.text
+            assert f'axiom_background_jobs{{status="{status}"}} 1.0' in response.text
         assert "client_ip" not in response.text
         assert "request_id" not in response.text
         assert "workspace_id" not in response.text

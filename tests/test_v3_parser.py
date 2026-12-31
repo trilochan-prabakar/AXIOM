@@ -1,7 +1,7 @@
 from docx import Document
 import pytest
 
-from answerpatch.parser import read_document_isolated
+from axiom.parser import read_document_isolated
 
 
 def test_isolated_parser_reads_text_and_docx(tmp_path):

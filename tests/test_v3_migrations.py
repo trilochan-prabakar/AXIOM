@@ -4,11 +4,11 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 
-from answerpatch.storage import initialize
+from axiom.storage import initialize
 
 
 def _upgrade(database_url: str, monkeypatch):
-    monkeypatch.setenv("ANSWERPATCH_DATABASE_URL", database_url)
+    monkeypatch.setenv("AXIOM_DATABASE_URL", database_url)
     config = Config("alembic.ini")
     command.upgrade(config, "head")
 
