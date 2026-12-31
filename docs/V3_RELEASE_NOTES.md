@@ -1,4 +1,4 @@
-# AnswerPatch V3 release notes
+# AXIOM V3 release notes
 
 V3 is the production-oriented engineering release built on the preserved V1 and V2 application. The in-scope V3 acceptance gates have CI evidence on the `v3-development` branch. The remaining items below are explicit deployment hardening responsibilities or deliberate scope boundaries, not unverified claims of implemented functionality.
 

@@ -5,18 +5,18 @@
 The PostgreSQL volume is persistent, but persistence is not a backup. Create regular logical backups and store them outside the host and outside the Docker volume:
 
 ```bash
-scripts/backup_postgres.sh answerpatch-$(date -u +%Y%m%dT%H%M%SZ).dump
+scripts/backup_postgres.sh axiom-$(date -u +%Y%m%dT%H%M%SZ).dump
 ```
 
 Encrypt the backup at rest and restrict access. Retain multiple recovery points. Do not place database dumps in the public repository.
 
 ## Restore drill
 
-A restore must be tested on a separate database or isolated deployment before it is relied on. The guarded helper stops API and worker processes and requires explicit confirmation: `CONFIRM_RESTORE=YES scripts/restore_postgres.sh answerpatch.dump`.
+A restore must be tested on a separate database or isolated deployment before it is relied on. The guarded helper stops API and worker processes and requires explicit confirmation: `CONFIRM_RESTORE=YES scripts/restore_postgres.sh axiom.dump`.
 
 ```bash
-createdb -h localhost -U answerpatch answerpatch_restore
-pg_restore -h localhost -U answerpatch -d answerpatch_restore --clean --if-exists answerpatch.dump
+createdb -h localhost -U axiom axiom_restore
+pg_restore -h localhost -U axiom -d axiom_restore --clean --if-exists axiom.dump
 ```
 
 Verify the migration version with `alembic current`, inspect users/workspaces/document counts, and run a read-only API smoke test against the restored instance. The exact restore target and credentials depend on the operator's PostgreSQL environment.
@@ -38,11 +38,11 @@ Every API response includes an `X-Request-ID`. Supply a safe caller-generated va
 
 ## Prometheus metrics
 
-Set `ANSWERPATCH_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint. It exports per-process request counters by HTTP method, normalized route template and status code, plus request-duration histograms and database-backed job counts by lifecycle status (`queued`, `running`, `completed`, `failed`). It deliberately omits request IDs, client IPs, workspace/user identifiers, query strings and payloads to avoid sensitive data and unbounded label cardinality. The endpoint is disabled by default; keep it on a private network or restrict scraping at the reverse proxy. Metrics are process-local and reset when the API process restarts. The job gauges are queried from PostgreSQL at scrape time, so they reflect the shared queue across API replicas.
+Set `AXIOM_METRICS_ENABLED=true` to enable the opt-in `/metrics` endpoint. It exports per-process request counters by HTTP method, normalized route template and status code, plus request-duration histograms and database-backed job counts by lifecycle status (`queued`, `running`, `completed`, `failed`). It deliberately omits request IDs, client IPs, workspace/user identifiers, query strings and payloads to avoid sensitive data and unbounded label cardinality. The endpoint is disabled by default; keep it on a private network or restrict scraping at the reverse proxy. Metrics are process-local and reset when the API process restarts. The job gauges are queried from PostgreSQL at scrape time, so they reflect the shared queue across API replicas.
 
 ## Worker recovery
 
-Uploads are staged in the dedicated `answerpatch-uploads` volume and represented by durable PostgreSQL jobs. The worker extracts the file in a disposable parser process and commits the document version and audit event together. Staged bytes are deleted after the job becomes completed or terminally failed; queued/retrying jobs retain their input. Immutable extracted text and its SHA-256 content hash remain in the document version; raw uploaded binary bytes are not retained after ingestion. Monitor upload-volume capacity and include the volume in the deployment's storage lifecycle policy.\n\nThe worker uses database-backed leases. On startup and during polling it recovers expired running-job leases. Jobs retry with bounded exponential backoff and become terminally failed after their configured attempt limit. Inspect `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` and worker logs. Do not manually reset a running job until its lease expiry and worker state are understood.
+Uploads are staged in the dedicated `axiom-uploads` volume and represented by durable PostgreSQL jobs. The worker extracts the file in a disposable parser process and commits the document version and audit event together. Staged bytes are deleted after the job becomes completed or terminally failed; queued/retrying jobs retain their input. Immutable extracted text and its SHA-256 content hash remain in the document version; raw uploaded binary bytes are not retained after ingestion. Monitor upload-volume capacity and include the volume in the deployment's storage lifecycle policy.\n\nThe worker uses database-backed leases. On startup and during polling it recovers expired running-job leases. Jobs retry with bounded exponential backoff and become terminally failed after their configured attempt limit. Inspect `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` and worker logs. Do not manually reset a running job until its lease expiry and worker state are understood.
 
 ## Document parser boundary
 

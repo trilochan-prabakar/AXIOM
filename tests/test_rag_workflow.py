@@ -1,8 +1,8 @@
-from answerpatch.engine import AnswerPatch
+from axiom.engine import AXIOM
 
 
 def test_end_to_end_extractive_rag_answer_is_persisted_with_evidence(tmp_path):
-    app = AnswerPatch(tmp_path / "rag.db")
+    app = AXIOM(tmp_path / "rag.db")
     app.add_source("handbook", "Support is available Monday to Friday. Replies arrive within two business days.")
     result = app.answer_question("When is support available?", "handbook")
     assert result["status"] == "ANSWERED_EXTRACTIVELY"
@@ -14,14 +14,14 @@ def test_end_to_end_extractive_rag_answer_is_persisted_with_evidence(tmp_path):
 
 
 def test_question_without_matching_evidence_abstains(tmp_path):
-    app = AnswerPatch(tmp_path / "rag.db")
+    app = AXIOM(tmp_path / "rag.db")
     app.add_source("handbook", "Support is available Monday to Friday.")
     result = app.answer_question("Explain quantum entanglement", "handbook")
     assert result["status"] == "NO_RELEVANT_EVIDENCE"
     assert result["answer"] is None
 
 def test_answer_history_retains_original_version(tmp_path):
-    app = AnswerPatch(tmp_path / "answer-history.db")
+    app = AXIOM(tmp_path / "answer-history.db")
     app.add_source("handbook", "Support is open Monday to Friday.")
     result = app.answer_question("When is support available?", "handbook")
     history = app.answer_versions(result["answer_id"])
@@ -29,7 +29,7 @@ def test_answer_history_retains_original_version(tmp_path):
     assert history[0]["answer_text"] == result["answer"]
 
 def test_complete_source_evolution_and_approved_repair_workflow(tmp_path):
-    app = AnswerPatch(tmp_path / "complete.db")
+    app = AXIOM(tmp_path / "complete.db")
     app.add_source(
         "handbook",
         "Employees may work remotely on Mondays and Fridays. "
