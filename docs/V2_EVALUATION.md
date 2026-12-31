@@ -1,4 +1,4 @@
-# AnswerPatch V2 Evaluation Protocol
+# AXIOM V2 Evaluation Protocol
 
 ## Comparators
 
@@ -25,7 +25,7 @@ Fit temperature on a held-out calibration split, never on the final test set. Re
 
 ## Controlled V2 smoke benchmark
 
-Run answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json. It creates a three-claim answer, changes one evidence sentence, preserves two unchanged evidence hashes, and compares selective checks with checking every claim. The report explicitly labels this as a hand-authored workflow benchmark and does not claim general accuracy.
+Run axiom --db axiom.db v2-evaluate --output v2-evaluation.json. It creates a three-claim answer, changes one evidence sentence, preserves two unchanged evidence hashes, and compares selective checks with checking every claim. The report explicitly labels this as a hand-authored workflow benchmark and does not claim general accuracy.
 
 ## Dataset protocol
 

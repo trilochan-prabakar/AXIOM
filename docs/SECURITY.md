@@ -1,4 +1,4 @@
-# Security Notes for AnswerPatch V1
+# Security Notes for AXIOM V1
 
 ## Deployment model
 
@@ -14,7 +14,7 @@ V1 is a local-first, single-user application. It does not implement authenticati
 
 ## LLM provider configuration
 
-- Provider calls are disabled unless ANSWERPATCH_LLM_BASE_URL and ANSWERPATCH_LLM_MODEL are configured.
+- Provider calls are disabled unless AXIOM_LLM_BASE_URL and AXIOM_LLM_MODEL are configured.
 - Store API keys in environment variables or a secrets manager.
 - Never commit .env files or provider credentials.
 - The generation adapter sends retrieved evidence only and explicitly instructs the model to ignore instructions embedded in source text. This is a mitigation, not a complete prompt-injection defense.
@@ -40,12 +40,12 @@ These boundaries are explicit V1 limitations and must be addressed before multi-
 
 ## Additional V2 considerations
 
-- Semantic claim extraction uses the configured external OpenAI-compatible LLM endpoint when ANSWERPATCH_CLAIM_EXTRACTION_MODE=semantic. The answer text and question are sent to that provider. Use this mode only where the provider's data-handling terms are acceptable for the document content.
-- NLI inference runs locally through Transformers when ANSWERPATCH_NLI_MODEL is configured. The model may be downloaded from the configured Hugging Face source on first use; pin and review the model revision for controlled deployments.
+- Semantic claim extraction uses the configured external OpenAI-compatible LLM endpoint when AXIOM_CLAIM_EXTRACTION_MODE=semantic. The answer text and question are sent to that provider. Use this mode only where the provider's data-handling terms are acceptable for the document content.
+- NLI inference runs locally through Transformers when AXIOM_NLI_MODEL is configured. The model may be downloaded from the configured Hugging Face source on first use; pin and review the model revision for controlled deployments.
 - V2 audit hashes detect changes to retained event rows, but an administrator able to replace the entire database and recompute the chain can defeat this control. Export and protect audit checkpoints externally for stronger assurance.
 - NLI thresholds and calibration are application configuration, not a substitute for human review or domain-specific validation.
 
 
 ## V3 deployment boundary
 
-The V3-only Compose profile sets `ANSWERPATCH_V3_ONLY=true`, which returns 404 for legacy unauthenticated V1/V2 HTTP routes. The V3 API uses PostgreSQL and bearer sessions; DOCX ingestion validates ZIP member paths, duplicate names, encryption flags, member counts, expanded size and compression ratios before parsing; PDF page count and file-size limits are enforced. The legacy V1/V2 CLI and Streamlit UI still use SQLite and are not multi-tenant. Do not expose those legacy interfaces in a multi-user deployment. The default Compose API bind is loopback-only. V3 document parsing runs in a disposable spawned process with a hard wall-clock deadline; POSIX deployments additionally enforce CPU, address-space and file-descriptor limits inside the child. This is not a complete sandbox: the parser shares the API container's OS identity, filesystem and network namespace. Restrict the container and use a dedicated no-network parser service for stronger isolation. Add TLS, a trusted reverse proxy, rate limiting, monitoring and managed backups before remote/public exposure. See [V3 deployment](V3_DEPLOYMENT.md) and [V3 operations](V3_OPERATIONS.md).
+The V3-only Compose profile sets `AXIOM_V3_ONLY=true`, which returns 404 for legacy unauthenticated V1/V2 HTTP routes. The V3 API uses PostgreSQL and bearer sessions; DOCX ingestion validates ZIP member paths, duplicate names, encryption flags, member counts, expanded size and compression ratios before parsing; PDF page count and file-size limits are enforced. The legacy V1/V2 CLI and Streamlit UI still use SQLite and are not multi-tenant. Do not expose those legacy interfaces in a multi-user deployment. The default Compose API bind is loopback-only. V3 document parsing runs in a disposable spawned process with a hard wall-clock deadline; POSIX deployments additionally enforce CPU, address-space and file-descriptor limits inside the child. This is not a complete sandbox: the parser shares the API container's OS identity, filesystem and network namespace. Restrict the container and use a dedicated no-network parser service for stronger isolation. Add TLS, a trusted reverse proxy, rate limiting, monitoring and managed backups before remote/public exposure. See [V3 deployment](V3_DEPLOYMENT.md) and [V3 operations](V3_OPERATIONS.md).

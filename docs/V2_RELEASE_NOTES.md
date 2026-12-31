@@ -1,4 +1,4 @@
-# AnswerPatch V2.0.0 Release Notes
+# AXIOM V2.0.0 Release Notes
 
 ## Scope
 
@@ -24,9 +24,9 @@ V2 is the advanced general build on top of the complete V1 application. It adds 
 - Python 3.12+.
 - Install base application: python -m pip install -e ".[dev]".
 - Install local NLI dependencies: python -m pip install -e ".[nli]".
-- Configure ANSWERPATCH_NLI_MODEL with a supported NLI model.
-- Optional semantic extraction: ANSWERPATCH_CLAIM_EXTRACTION_MODE=semantic with the LLM provider variables configured.
-- Configure a fitted calibration JSON using ANSWERPATCH_NLI_CALIBRATION. The default temperature is not calibrated.
+- Configure AXIOM_NLI_MODEL with a supported NLI model.
+- Optional semantic extraction: AXIOM_CLAIM_EXTRACTION_MODE=semantic with the LLM provider variables configured.
+- Configure a fitted calibration JSON using AXIOM_NLI_CALIBRATION. The default temperature is not calibrated.
 
 ## Safety and evaluation boundaries
 
