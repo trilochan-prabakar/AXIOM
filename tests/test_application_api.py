@@ -1,10 +1,10 @@
 from fastapi.testclient import TestClient
-from answerpatch import api
+from axiom import api
 
 
 def test_health_and_source_question_maintenance_workflow(tmp_path, monkeypatch):
-    monkeypatch.setattr(api, "engine", api.AnswerPatch(tmp_path / "api.db"))
-    monkeypatch.setattr(api, "v2_engine", api.AnswerPatchV2(tmp_path / "api.db"))
+    monkeypatch.setattr(api, "engine", api.AXIOM(tmp_path / "api.db"))
+    monkeypatch.setattr(api, "v2_engine", api.AXIOMV2(tmp_path / "api.db"))
     client = TestClient(api.app)
     assert client.get("/health").json()["status"] == "ok"
     upload = client.post(
@@ -29,8 +29,8 @@ def test_health_and_source_question_maintenance_workflow(tmp_path, monkeypatch):
 
 def test_v2_claim_and_audit_api(tmp_path, monkeypatch):
     db_path = tmp_path / "v2-api.db"
-    monkeypatch.setattr(api, "engine", api.AnswerPatch(db_path))
-    monkeypatch.setattr(api, "v2_engine", api.AnswerPatchV2(db_path))
+    monkeypatch.setattr(api, "engine", api.AXIOM(db_path))
+    monkeypatch.setattr(api, "v2_engine", api.AXIOMV2(db_path))
     client = TestClient(api.app)
     api.engine.add_source("policy", "Support is open weekdays.")
     answer = api.engine.create_answer("Hours?", "Support is open weekdays.", "policy")
