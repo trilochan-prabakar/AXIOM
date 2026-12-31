@@ -13,9 +13,9 @@ RUN if [ "$INSTALL_OCR" = "true" ]; then apt-get update && apt-get install -y --
        elif [ "$INSTALL_OCR" = "true" ]; then python -m pip install --no-cache-dir ".[ocr]"; \
        else python -m pip install --no-cache-dir .; fi \
     && chmod +x docker-entrypoint.sh \
-    && mkdir -p /data \
+    && mkdir -p /data /uploads \
     && useradd --create-home --uid 10001 answerpatch \
-    && chown -R answerpatch:answerpatch /app /data
+    && chown -R answerpatch:answerpatch /app /data /uploads
 USER 10001:10001
 EXPOSE 8501 8000
 CMD ["./docker-entrypoint.sh"]
