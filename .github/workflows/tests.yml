@@ -30,6 +30,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[dev]"
+      - name: Install Chromium for browser-level UI tests
+        run: python -m playwright install chromium --with-deps
       - name: Compile source and tests
         run: python -m compileall -q src tests examples migrations scripts
       - name: Upgrade PostgreSQL schema
