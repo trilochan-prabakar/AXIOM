@@ -28,6 +28,7 @@ V3 is the production-oriented engineering line built on the preserved V1 and V2 
 ## Known limitations before release
 
 - The parser child shares the API container's identity, filesystem and network namespace; this is not a complete parser sandbox.
+- Uploaded binary bytes are staged only while an ingestion job is queued/running and are deleted after terminal completion; immutable extracted text and its SHA-256 content hash are retained. Separate normalized-content hashes are not persisted.
 - Comprehensive file-signature validation, full browser-based multi-user UI tests, and concurrent production-load/performance tests remain release work.
 - The V3 reasoning surface does not expose all V2 alternative/joint evidence-group management features.
 - Authentication throttling is per API process; multi-replica deployments need a shared gateway-level limiter.

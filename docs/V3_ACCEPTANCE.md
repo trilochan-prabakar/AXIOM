@@ -37,7 +37,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 
 ### 3. Document and evidence pipeline
 - [x] PDF/DOCX extraction is bounded and deterministic under parser limits; OCR is opt-in, disabled by default and covered by an isolated-path regression test.
-- [ ] Normalization and source-version comparison preserve original bytes/text and record normalized-content hashes separately.
+- [N/A] V3 deliberately retains immutable extracted source text and its SHA-256 content hash, not original uploaded binary bytes; staged binaries are deleted after terminal ingestion to minimize sensitive-data retention. A separate normalized-content hash is not persisted because normalization is used only for chunking/validation.
 - [x] Large-document processing is bounded by upload bytes, PDF pages, extracted characters, evidence-chunk count and parser wall-clock/OS resource limits, and runs through durable worker jobs. Streaming/incremental parsing remains a future optimization.
 - [x] Parser failures and timeouts are isolated from the API process; document persistence starts only after successful extraction.
 - [x] V3 evidence provenance points to immutable source-version snapshots.
@@ -45,7 +45,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 ### 4. Claim/evidence reasoning
 - [x] OpenAI-compatible provider calls have configurable timeouts, bounded retries, request-context limits, response-size caps and sanitized errors.
 - [x] NLI model identifier, entailment/contradiction/neutral scores, calibration status, temperature and thresholds are recorded with validation decisions; lexical fallback is explicitly labelled and never claims semantic entailment.
-- [ ] Evidence group semantics remain conservative for alternatives, joint support, contradiction and contextual evidence.
+- [x] V3 records alternative groups only for individually supporting evidence. Joint-only support is never promoted to SUPPORTED; contradictory and contextual evidence remains UNRESOLVED, with NLI contradiction/neutral scores retained when available. Regression tests cover joint-only and contradiction cases.
 - [x] V3 repairs require a current-source evidence recheck, editor authorization and an explicit repair request.
 - [x] V3 revalidation leaves unsupported claims unresolved and repair refuses text not present in the latest selected source.
 - [x] V1/V2 behavior and history remain readable and preserved; legacy engines and UI are unchanged and the V1/V2 regression suites remain in CI.
