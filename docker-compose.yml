@@ -38,6 +38,9 @@ services:
       ANSWERPATCH_LLM_BASE_URL: ${ANSWERPATCH_LLM_BASE_URL:-}
       ANSWERPATCH_LLM_API_KEY: ${ANSWERPATCH_LLM_API_KEY:-}
       ANSWERPATCH_LLM_MODEL: ${ANSWERPATCH_LLM_MODEL:-}
+      ANSWERPATCH_LLM_TIMEOUT_SECONDS: ${ANSWERPATCH_LLM_TIMEOUT_SECONDS:-30}
+      ANSWERPATCH_LLM_MAX_RETRIES: ${ANSWERPATCH_LLM_MAX_RETRIES:-2}
+      ANSWERPATCH_LLM_MAX_RESPONSE_BYTES: ${ANSWERPATCH_LLM_MAX_RESPONSE_BYTES:-1000000}
       ANSWERPATCH_NLI_MODEL: ${ANSWERPATCH_NLI_MODEL:-}
       ANSWERPATCH_NLI_TEMPERATURE: ${ANSWERPATCH_NLI_TEMPERATURE:-1.0}
       ANSWERPATCH_NLI_CALIBRATION: ${ANSWERPATCH_NLI_CALIBRATION:-}
@@ -55,6 +58,14 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: 2.0
     restart: unless-stopped
 
   ui:
@@ -68,6 +79,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /home/answerpatch/.streamlit:rw,nosuid,size=16m,uid=10001,gid=10001
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
     restart: unless-stopped
 
   worker:
@@ -85,6 +105,14 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
     restart: unless-stopped
 
 volumes:
