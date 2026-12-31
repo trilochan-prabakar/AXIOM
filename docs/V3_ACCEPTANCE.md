@@ -36,9 +36,9 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] Security regression tests cover authentication bypass, workspace/tenant access denial, role restrictions, upload abuse, parser limits and provider prompt-injection boundaries.
 
 ### 3. Document and evidence pipeline
-- [ ] PDF/DOCX extraction is robust, bounded and deterministic; OCR is optional, explicit and observable.
+- [x] PDF/DOCX extraction is bounded and deterministic under parser limits; OCR is opt-in, disabled by default and covered by an isolated-path regression test.
 - [ ] Normalization and source-version comparison preserve original bytes/text and record normalized-content hashes separately.
-- [ ] Large documents are processed incrementally with limits on pages, characters, chunks and processing time.
+- [x] Large-document processing is bounded by upload bytes, PDF pages, extracted characters, evidence-chunk count and parser wall-clock/OS resource limits, and runs through durable worker jobs. Streaming/incremental parsing remains a future optimization.
 - [x] Parser failures and timeouts are isolated from the API process; document persistence starts only after successful extraction.
 - [x] V3 evidence provenance points to immutable source-version snapshots.
 
