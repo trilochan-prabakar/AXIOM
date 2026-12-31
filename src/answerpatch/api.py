@@ -863,6 +863,8 @@ async def v3_upload_document(
         raise HTTPException(415, "File content does not match PDF format")
     if suffix == ".docx" and not data.startswith(b"PK"):
         raise HTTPException(415, "File content does not match DOCX format")
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext('answerpatch:upload-storage'))"))
     upload_root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
     try:
         storage_limit = int(os.getenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024)))
