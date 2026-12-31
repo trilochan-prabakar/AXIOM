@@ -14,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -865,7 +866,7 @@ async def v3_upload_document(
         with TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / ("upload" + suffix)
             temp_path.write_bytes(data)
-            content = read_document_isolated(temp_path)
+            content = await run_in_threadpool(read_document_isolated, temp_path)
         if len(content) > 2_000_000:
             raise HTTPException(413, "Extracted document text exceeds the 2,000,000 character limit")
         return v3_create_document(
