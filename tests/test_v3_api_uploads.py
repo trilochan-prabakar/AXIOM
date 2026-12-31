@@ -1,10 +1,10 @@
 from io import BytesIO
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
-from answerpatch import api
-from answerpatch.auth import create_session, create_user
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base, Workspace, WorkspaceMembership
+from axiom import api
+from axiom.auth import create_session, create_user
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base, Workspace, WorkspaceMembership
 
 
 def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, monkeypatch):
@@ -31,19 +31,19 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
                 raise
 
     monkeypatch.setattr(api, "v3_session_factory", factory)
-    monkeypatch.setenv("ANSWERPATCH_UPLOAD_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("AXIOM_UPLOAD_DIR", str(tmp_path / "uploads"))
     api.app.dependency_overrides[api.get_v3_session] = override_session
     client = TestClient(api.app)
     headers = {"Authorization": "Bearer " + token}
     try:
-        monkeypatch.setenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", "1")
+        monkeypatch.setenv("AXIOM_UPLOAD_STORAGE_LIMIT_BYTES", "1")
         over_budget = client.post(
             f"/v3/workspaces/{workspace_id}/documents/upload",
             headers=headers,
             files={"file": ("over-budget.txt", b"Not staged.", "text/plain")},
         )
         assert over_budget.status_code == 507
-        monkeypatch.setenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024))
+        monkeypatch.setenv("AXIOM_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024))
         txt = client.post(
             f"/v3/workspaces/{workspace_id}/documents/upload",
             headers=headers,
@@ -51,7 +51,7 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
         )
         assert txt.status_code == 202, txt.text
         assert txt.json()["status"] == "QUEUED"
-        from answerpatch.worker import process_one, cleanup_terminal_ingest_files
+        from axiom.worker import process_one, cleanup_terminal_ingest_files
         with factory() as db:
             outcome = process_one(db)
             db.commit()
@@ -95,7 +95,7 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
         engine.dispose()
 
 from pypdf import PdfWriter
-from answerpatch.ingestion import read_document
+from axiom.ingestion import read_document
 
 
 def test_pdf_page_limit_is_enforced_before_parsing(tmp_path):

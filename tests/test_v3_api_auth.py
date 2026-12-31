@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
-from answerpatch import api
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base
+from axiom import api
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base
 
 
 def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatch):
@@ -19,7 +19,7 @@ def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatc
                 raise
 
     monkeypatch.setattr(api, "v3_session_factory", factory)
-    monkeypatch.setenv("ANSWERPATCH_BOOTSTRAP_TOKEN", "test-bootstrap-secret-that-is-long-enough")
+    monkeypatch.setenv("AXIOM_BOOTSTRAP_TOKEN", "test-bootstrap-secret-that-is-long-enough")
     api.app.dependency_overrides[api.get_v3_session] = override_session
     client = TestClient(api.app)
     try:
@@ -69,8 +69,8 @@ def test_v3_bootstrap_login_session_and_workspace_isolation(tmp_path, monkeypatc
 
         # A separate user cannot enumerate or read another user's workspace.
         with factory() as db:
-            from answerpatch.auth import create_user, create_session
-            from answerpatch.models import User
+            from axiom.auth import create_user, create_session
+            from axiom.models import User
             outsider = create_user(db, "outsider@example.test", "outsider-long-password")
             token, _ = create_session(db, outsider)
             db.commit()

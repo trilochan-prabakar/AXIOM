@@ -1,13 +1,13 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from answerpatch import api
-from answerpatch.auth import create_session, create_user
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base, Answer, AnswerVersion, ClaimOccurrence, V3AuditEvent, Workspace, WorkspaceMembership
+from axiom import api
+from axiom.auth import create_session, create_user
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base, Answer, AnswerVersion, ClaimOccurrence, V3AuditEvent, Workspace, WorkspaceMembership
 
 
 def test_v3_repair_requires_unresolved_claim_and_current_source_evidence(tmp_path, monkeypatch):
-    monkeypatch.setenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "z" * 64)
+    monkeypatch.setenv("AXIOM_AUDIT_SIGNING_KEY", "z" * 64)
     engine = make_engine(f"sqlite:///{tmp_path / 'v3-repair.db'}")
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
