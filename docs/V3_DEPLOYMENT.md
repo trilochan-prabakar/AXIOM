@@ -1,6 +1,6 @@
 # V3 deployment guide
 
-AnswerPatch V3 is the production-oriented multi-user engineering release built on the preserved V1 and V2 application. The `v3-development` branch has passed its in-scope acceptance suite; see [V3 acceptance](V3_ACCEPTANCE.md) and [V3 release notes](V3_RELEASE_NOTES.md) for verified scope and remaining deployment responsibilities. The Compose profile below runs the authenticated V3 API against PostgreSQL, a durable worker, and a separate authenticated multi-workspace Streamlit UI. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy V1/V2 interface.
+AXIOM V3 is the production-oriented multi-user engineering release built on the preserved V1 and V2 application. The `v3-development` branch has passed its in-scope acceptance suite; see [V3 acceptance](V3_ACCEPTANCE.md) and [V3 release notes](V3_RELEASE_NOTES.md) for verified scope and remaining deployment responsibilities. The Compose profile below runs the authenticated V3 API against PostgreSQL, a durable worker, and a separate authenticated multi-workspace Streamlit UI. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy V1/V2 interface.
 
 ## Requirements
 
@@ -14,8 +14,8 @@ AnswerPatch V3 is the production-oriented multi-user engineering release built o
 Copy `.env.example` to a private `.env` file in the repository root (do not commit it). Replace placeholders. Use hexadecimal secrets so the PostgreSQL URL remains unambiguous:
 
 ```bash
-ANSWERPATCH_POSTGRES_PASSWORD=$(openssl rand -hex 32)
-ANSWERPATCH_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
+AXIOM_POSTGRES_PASSWORD=$(openssl rand -hex 32)
+AXIOM_BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
 ```
 
 Store both values in your deployment secret manager. Restrict file permissions if using `.env`:
@@ -24,7 +24,7 @@ Store both values in your deployment secret manager. Restrict file permissions i
 chmod 600 .env
 ```
 
-Optional NLI validation is available by setting `ANSWERPATCH_DOCKER_NLI=true`, installing the optional NLI dependencies, and explicitly configuring `ANSWERPATCH_NLI_MODEL`; conservative entailment/contradiction thresholds and calibration settings are configurable. NLI scores, method, temperature and calibration status are recorded with claim decisions. Without a configured model, V3 only marks exact normalized evidence matches as supported. Optional scanned-PDF OCR is available by building with `ANSWERPATCH_DOCKER_OCR=true` and setting `ANSWERPATCH_OCR_ENABLED=true`; the image then installs Tesseract and the optional PyMuPDF/Pillow/pytesseract dependencies. OCR is disabled by default. PDF parsing is capped at 100 pages and 25 MiB per file; extracted text is capped at 2,000,000 characters and each source version at 2,000 evidence chunks. Provider calls use a configurable 1–120 second timeout (default 30 seconds), up to three retries for transient failures (default two), a 1 MiB response cap (configurable up to 10 MiB), and a 100,000-character retrieved-evidence context cap. Configure `ANSWERPATCH_LLM_TIMEOUT_SECONDS`, `ANSWERPATCH_LLM_MAX_RETRIES` and `ANSWERPATCH_LLM_MAX_RESPONSE_BYTES` deliberately for the provider and workload. Optional settings include `ANSWERPATCH_API_PORT`, `ANSWERPATCH_WORKER_POLL_SECONDS`, `ANSWERPATCH_ALLOWED_HOSTS`, `ANSWERPATCH_CORS_ORIGINS`, `ANSWERPATCH_AUDIT_SIGNING_KEY`, `ANSWERPATCH_AUDIT_KEY_ID`, `ANSWERPATCH_AUTH_RATE_LIMIT`, `ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS`, `ANSWERPATCH_METRICS_ENABLED` (opt-in; disabled by default), and the OpenAI-compatible provider variables. Authentication, password-change and bootstrap endpoints are rate-limited per source IP in the API process. This in-process limiter is suitable for the single API process in the supplied Compose profile; deployments with multiple API replicas must enforce a shared rate limit at their gateway/reverse proxy. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access. API responses include `X-Request-ID`; structured JSON request logs include request ID, method, normalized route, status, duration and peer IP without request bodies or credentials. Opt-in Prometheus request metrics are available at `/metrics` when `ANSWERPATCH_METRICS_ENABLED=true`; keep this endpoint private. Use `/live` for process liveness and `/ready` for database readiness.
+Optional NLI validation is available by setting `AXIOM_DOCKER_NLI=true`, installing the optional NLI dependencies, and explicitly configuring `AXIOM_NLI_MODEL`; conservative entailment/contradiction thresholds and calibration settings are configurable. NLI scores, method, temperature and calibration status are recorded with claim decisions. Without a configured model, V3 only marks exact normalized evidence matches as supported. Optional scanned-PDF OCR is available by building with `AXIOM_DOCKER_OCR=true` and setting `AXIOM_OCR_ENABLED=true`; the image then installs Tesseract and the optional PyMuPDF/Pillow/pytesseract dependencies. OCR is disabled by default. PDF parsing is capped at 100 pages and 25 MiB per file; extracted text is capped at 2,000,000 characters and each source version at 2,000 evidence chunks. Provider calls use a configurable 1–120 second timeout (default 30 seconds), up to three retries for transient failures (default two), a 1 MiB response cap (configurable up to 10 MiB), and a 100,000-character retrieved-evidence context cap. Configure `AXIOM_LLM_TIMEOUT_SECONDS`, `AXIOM_LLM_MAX_RETRIES` and `AXIOM_LLM_MAX_RESPONSE_BYTES` deliberately for the provider and workload. Optional settings include `AXIOM_API_PORT`, `AXIOM_WORKER_POLL_SECONDS`, `AXIOM_ALLOWED_HOSTS`, `AXIOM_CORS_ORIGINS`, `AXIOM_AUDIT_SIGNING_KEY`, `AXIOM_AUDIT_KEY_ID`, `AXIOM_AUTH_RATE_LIMIT`, `AXIOM_AUTH_RATE_WINDOW_SECONDS`, `AXIOM_METRICS_ENABLED` (opt-in; disabled by default), and the OpenAI-compatible provider variables. Authentication, password-change and bootstrap endpoints are rate-limited per source IP in the API process. This in-process limiter is suitable for the single API process in the supplied Compose profile; deployments with multiple API replicas must enforce a shared rate limit at their gateway/reverse proxy. The API binds to loopback by default; place a TLS reverse proxy in front of it and configure firewall rules before remote access. API responses include `X-Request-ID`; structured JSON request logs include request ID, method, normalized route, status, duration and peer IP without request bodies or credentials. Opt-in Prometheus request metrics are available at `/metrics` when `AXIOM_METRICS_ENABLED=true`; keep this endpoint private. Use `/live` for process liveness and `/ready` for database readiness.
 
 ## Start the stack
 
@@ -34,20 +34,20 @@ docker compose ps
 docker compose logs -f api worker
 ```
 
-The API container runs `alembic upgrade head` before starting. PostgreSQL health is checked before API startup, and the worker and V3 UI wait for the API readiness check. Containers run as an unprivileged user, drop all Linux capabilities, prohibit privilege escalation, use read-only root filesystems with bounded temporary storage, and have explicit PID, memory and CPU limits. PostgreSQL data is persisted in the `answerpatch-postgres` volume. The V3 UI is available at `http://127.0.0.1:8501` by default; set `ANSWERPATCH_UI_PORT` to change its local port. The UI connects to the internal API service and never receives database credentials.
+The API container runs `alembic upgrade head` before starting. PostgreSQL health is checked before API startup, and the worker and V3 UI wait for the API readiness check. Containers run as an unprivileged user, drop all Linux capabilities, prohibit privilege escalation, use read-only root filesystems with bounded temporary storage, and have explicit PID, memory and CPU limits. PostgreSQL data is persisted in the `axiom-postgres` volume. The V3 UI is available at `http://127.0.0.1:8501` by default; set `AXIOM_UI_PORT` to change its local port. The UI connects to the internal API service and never receives database credentials.
 
 ## One-time bootstrap
 
-The bootstrap endpoint is enabled only when `ANSWERPATCH_BOOTSTRAP_TOKEN` contains at least 32 characters. It permanently closes after the first user is created. The V3 Streamlit UI at `http://127.0.0.1:8501` has a **First-time setup** tab that sends this value in the required `X-Bootstrap-Token` header; alternatively, run it from the deployment host:
+The bootstrap endpoint is enabled only when `AXIOM_BOOTSTRAP_TOKEN` contains at least 32 characters. It permanently closes after the first user is created. The V3 Streamlit UI at `http://127.0.0.1:8501` has a **First-time setup** tab that sends this value in the required `X-Bootstrap-Token` header; alternatively, run it from the deployment host:
 
 ```bash
 curl --fail-with-body -X POST http://127.0.0.1:8000/v3/bootstrap \
   -H "Content-Type: application/json" \
-  -H "X-Bootstrap-Token: $ANSWERPATCH_BOOTSTRAP_TOKEN" \
+  -H "X-Bootstrap-Token: $AXIOM_BOOTSTRAP_TOKEN" \
   -d '{"email":"owner@example.com","password":"replace-with-a-unique-password","workspace_name":"Default"}'
 ```
 
-The response contains an opaque bearer token. Store it securely; the database stores only its SHA-256 digest. The bootstrap secret is not the user's login password. After initialization, remove `ANSWERPATCH_BOOTSTRAP_TOKEN` from the deployment environment and restart the API; Compose treats the variable as optional, and bootstrap remains permanently closed once an account exists. The UI also provides **Sign in** and **Accept invitation** flows. Workspace owners/admins can create invitation tokens in the Workspace tab; invitees accept them in the UI using their invited email, one-time token and account password.
+The response contains an opaque bearer token. Store it securely; the database stores only its SHA-256 digest. The bootstrap secret is not the user's login password. After initialization, remove `AXIOM_BOOTSTRAP_TOKEN` from the deployment environment and restart the API; Compose treats the variable as optional, and bootstrap remains permanently closed once an account exists. The UI also provides **Sign in** and **Accept invitation** flows. Workspace owners/admins can create invitation tokens in the Workspace tab; invitees accept them in the UI using their invited email, one-time token and account password.
 
 ## API workflow
 
@@ -100,6 +100,6 @@ Do not use `docker compose down -v` unless intentionally deleting the database v
 - Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
 - Before public exposure, deploy TLS termination and gateway-level/shared rate limiting for multi-replica deployments, configure request-size controls and monitoring, rotate secrets, and establish managed backups, restore drills, alerting and incident response.
 
-Set `ANSWERPATCH_AUDIT_SIGNING_KEY` to a secret of at least 32 characters and preserve previous keys for verification during key rotation. Export checkpoint signatures/hashes to an independent immutable store; the application records an optional external reference but does not itself provide WORM storage.
+Set `AXIOM_AUDIT_SIGNING_KEY` to a secret of at least 32 characters and preserve previous keys for verification during key rotation. Export checkpoint signatures/hashes to an independent immutable store; the application records an optional external reference but does not itself provide WORM storage.
 
 Use the V3 acceptance checklist as the authoritative release gate.

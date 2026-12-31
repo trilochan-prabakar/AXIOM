@@ -8,8 +8,8 @@ This is an incremental foundation. The legacy V1/V2 engines still use their exis
 
 ## Configuration
 
-- `ANSWERPATCH_DATABASE_URL`: preferred SQLAlchemy URL.
-- `ANSWERPATCH_DB`: legacy SQLite path fallback when no SQLAlchemy URL is supplied.
+- `AXIOM_DATABASE_URL`: preferred SQLAlchemy URL.
+- `AXIOM_DB`: legacy SQLite path fallback when no SQLAlchemy URL is supplied.
 - Supported SQLAlchemy dialects: SQLite and PostgreSQL via psycopg 3.
 - SQLite connections enable foreign keys and a 30-second busy timeout.
 - PostgreSQL connections use pool pre-ping.
@@ -17,8 +17,8 @@ This is an incremental foundation. The legacy V1/V2 engines still use their exis
 Examples:
 
 ```bash
-export ANSWERPATCH_DATABASE_URL='sqlite:////var/lib/answerpatch/answerpatch.db'
-export ANSWERPATCH_DATABASE_URL='postgresql+psycopg://answerpatch:change-me@db:5432/answerpatch'
+export AXIOM_DATABASE_URL='sqlite:////var/lib/axiom/axiom.db'
+export AXIOM_DATABASE_URL='postgresql+psycopg://axiom:change-me@db:5432/axiom'
 ```
 
 Do not commit real credentials. Use a secret manager or deployment environment injection.

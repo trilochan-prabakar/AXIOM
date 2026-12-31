@@ -7,6 +7,6 @@ The report compares two controlled policies:
 1. **Selective revalidation:** preserve claims linked to unchanged sources and revalidate claims whose source changed.
 2. **Full revalidation:** validate every claim against its current evidence.
 
-The report includes per-class recall, overall accuracy, check counts and avoided checks. CI publishes the JSON report as the `answerpatch-v3-evaluation` artifact.
+The report includes per-class recall, overall accuracy, check counts and avoided checks. CI publishes the JSON report as the `axiom-v3-evaluation` artifact.
 
 This is a small hand-labelled deterministic regression fixture. It is not a representative production dataset, generalized factuality estimate or statistically meaningful accuracy claim. In the default no-NLI configuration, only normalized exact evidence matches are marked supported; non-exact paraphrases remain unresolved. Model-assisted NLI results must be reported separately with model revision, held-out calibration data and thresholds.

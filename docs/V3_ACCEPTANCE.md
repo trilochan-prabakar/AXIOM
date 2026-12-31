@@ -1,4 +1,4 @@
-# AnswerPatch V3 Acceptance Checklist
+# AXIOM V3 Acceptance Checklist
 
 V3 is the production-oriented engineering release built on the completed V1 and V2 application. This checklist is a release gate, not a list of claimed capabilities. A checkbox is completed only when implementation, automated tests and CI evidence exist.
 
