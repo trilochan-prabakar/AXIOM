@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from answerpatch import api
+from axiom import api
 
 
 def test_v3_request_schemas_reject_unexpected_fields():

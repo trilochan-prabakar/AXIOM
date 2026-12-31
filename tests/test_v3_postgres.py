@@ -4,20 +4,20 @@ import pytest
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from sqlalchemy import delete, select
-from answerpatch.auth import create_session, create_user, resolve_session
-from answerpatch.audit import verify_v3_audit_chain
-from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
-from answerpatch.jobs import enqueue_job
-from answerpatch.models import (
+from axiom.auth import create_session, create_user, resolve_session
+from axiom.audit import verify_v3_audit_chain
+from axiom.database import check_database, make_engine, make_session_factory, session_scope
+from axiom.jobs import enqueue_job
+from axiom.models import (
     Answer, AnswerVersion, BackgroundJob, Claim, ClaimOccurrence, Document,
     DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
     User, UserSession, Workspace, WorkspaceMembership,
     V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage,
     V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation,
 )
-from answerpatch.worker import process_one
+from axiom.worker import process_one
 
-URL = os.getenv("ANSWERPATCH_DATABASE_URL", "")
+URL = os.getenv("AXIOM_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(
     not URL.startswith(("postgresql://", "postgresql+psycopg://")),
     reason="PostgreSQL integration runs in CI",
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
-    from answerpatch.api import (
+    from axiom.api import (
         V3AskRequest, V3DocumentCreateRequest, V3RepairRequest,
         v3_approve_repair, v3_create_answer, v3_create_document,
     )
@@ -134,7 +134,7 @@ def test_postgresql_end_to_end_v3_workspace_rag_jobs_and_repair():
 
 
 def test_postgresql_concurrent_job_enqueue_is_idempotent():
-    from answerpatch.jobs import enqueue_job
+    from axiom.jobs import enqueue_job
     engine = make_engine(URL)
     factory = make_session_factory(engine)
     slug = "race-" + secrets.token_hex(8)
@@ -177,7 +177,7 @@ def test_postgresql_concurrent_job_enqueue_is_idempotent():
 
 
 def test_postgresql_concurrent_document_version_allocation_is_idempotent():
-    from answerpatch.api import V3DocumentCreateRequest, v3_create_document
+    from axiom.api import V3DocumentCreateRequest, v3_create_document
     engine = make_engine(URL)
     factory = make_session_factory(engine)
     slug = "doc-race-" + secrets.token_hex(8)
