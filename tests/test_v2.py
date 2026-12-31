@@ -1,15 +1,15 @@
-from answerpatch.engine import AnswerPatch
-from answerpatch.v2 import AnswerPatchV2
-from answerpatch.claims import extract_atomic_claims, infer_lineage
-from answerpatch.nli import NLIValidator, TemperatureCalibrator, expected_calibration_error, fit_temperature, fit_calibration_file
+from axiom.engine import AXIOM
+from axiom.v2 import AXIOMV2
+from axiom.claims import extract_atomic_claims, infer_lineage
+from axiom.nli import NLIValidator, TemperatureCalibrator, expected_calibration_error, fit_temperature, fit_calibration_file
 import sqlite3
 import json
 import pytest
 
 
 def _app(tmp_path):
-    base = AnswerPatch(tmp_path / "v2.db")
-    v2 = AnswerPatchV2(tmp_path / "v2.db")
+    base = AXIOM(tmp_path / "v2.db")
+    v2 = AXIOMV2(tmp_path / "v2.db")
     return base, v2
 
 
@@ -203,14 +203,14 @@ def test_claim_identity_and_lineage_survive_answer_repair(tmp_path):
     assert current_claim_id == original_claim_id
 
 def test_semantic_claim_extraction_mode_uses_configured_provider(tmp_path, monkeypatch):
-    import answerpatch.v2 as v2_module
-    monkeypatch.setenv("ANSWERPATCH_CLAIM_EXTRACTION_MODE", "semantic")
+    import axiom.v2 as v2_module
+    monkeypatch.setenv("AXIOM_CLAIM_EXTRACTION_MODE", "semantic")
     monkeypatch.setattr(v2_module, "llm_extract_atomic_claims",
                         lambda question, text: ["The office opens at 9 AM.", "The office closes at 5 PM."])
-    base = AnswerPatch(tmp_path / "semantic.db")
+    base = AXIOM(tmp_path / "semantic.db")
     base.add_source("policy", "The office opens at 9 AM and closes at 5 PM.")
     answer_id = base.create_answer("What are the hours?", "The office opens at 9 AM and closes at 5 PM.", "policy")
-    v2 = AnswerPatchV2(tmp_path / "semantic.db")
+    v2 = AXIOMV2(tmp_path / "semantic.db")
     registered = v2.register_answer_claims(answer_id)
     assert registered["claims"] == ["The office opens at 9 AM.", "The office closes at 5 PM."]
 
@@ -343,7 +343,7 @@ def test_calibration_file_round_trip(tmp_path):
 def test_nli_validator_marks_loaded_calibration_even_at_temperature_one(tmp_path, monkeypatch):
     calibration = tmp_path / "calibration.json"
     calibration.write_text(json.dumps({"temperature": 1.0}), encoding="utf-8")
-    monkeypatch.setenv("ANSWERPATCH_NLI_CALIBRATION", str(calibration))
+    monkeypatch.setenv("AXIOM_NLI_CALIBRATION", str(calibration))
     validator = NLIValidator("test-model")
     validator._pipeline = lambda **kwargs: {
         "labels": ["entailment", "contradiction", "neutral"], "scores": [0.9, 0.05, 0.05]

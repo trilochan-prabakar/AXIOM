@@ -1,4 +1,4 @@
-from answerpatch.text import normalize, overlap_score, split_sentences, tokens
+from axiom.text import normalize, overlap_score, split_sentences, tokens
 
 
 def test_normalize_and_tokens():

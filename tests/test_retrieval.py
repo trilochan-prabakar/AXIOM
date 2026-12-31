@@ -1,4 +1,4 @@
-from answerpatch.retrieval import rank_chunks
+from axiom.retrieval import rank_chunks
 
 
 def test_retrieval_ranks_relevant_chunks_first():
