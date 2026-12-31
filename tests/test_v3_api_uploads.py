@@ -36,6 +36,14 @@ def test_v3_upload_ingests_txt_and_docx_with_safe_filename_handling(tmp_path, mo
     client = TestClient(api.app)
     headers = {"Authorization": "Bearer " + token}
     try:
+        monkeypatch.setenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", "1")
+        over_budget = client.post(
+            f"/v3/workspaces/{workspace_id}/documents/upload",
+            headers=headers,
+            files={"file": ("over-budget.txt", b"Not staged.", "text/plain")},
+        )
+        assert over_budget.status_code == 507
+        monkeypatch.setenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024))
         txt = client.post(
             f"/v3/workspaces/{workspace_id}/documents/upload",
             headers=headers,

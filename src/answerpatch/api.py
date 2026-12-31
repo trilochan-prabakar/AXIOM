@@ -864,7 +864,19 @@ async def v3_upload_document(
     if suffix == ".docx" and not data.startswith(b"PK"):
         raise HTTPException(415, "File content does not match DOCX format")
     upload_root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
-    upload_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        storage_limit = int(os.getenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024)))
+        if storage_limit < 1:
+            raise ValueError("upload storage limit must be positive")
+        upload_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        staged_bytes = sum(
+            item.stat().st_size for item in upload_root.iterdir()
+            if item.is_file() and not item.is_symlink()
+        )
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, "Upload storage is unavailable or misconfigured") from exc
+    if staged_bytes + len(data) > storage_limit:
+        raise HTTPException(507, "Upload staging storage budget is exhausted; retry after queued uploads are processed")
     upload_path = upload_root / f"upload-{uuid.uuid4().hex}{suffix}"
     try:
         await run_in_threadpool(upload_path.write_bytes, data)
