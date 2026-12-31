@@ -10,7 +10,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - The V3-only deployment uses PostgreSQL, bearer sessions, password rotation, one-time bootstrap, invitation tokens, workspace RBAC, configurable host/CORS policy, and configurable per-process authentication rate limiting.
 - V3 supports bounded TXT/Markdown/PDF/DOCX ingestion, optional Tesseract OCR, source versioning, evidence chunking, atomic claim extraction, extractive answers, durable revalidation jobs, conservative source rechecks, explicit evidence-checked repair, immutable answer history, and per-workspace hash-chained audit events with optional HMAC-signed checkpoints.
 - PostgreSQL CI exercises end-to-end document/answer/revalidation/repair flows, concurrent document version allocation and job idempotency, plus a real `pg_dump`/`pg_restore` round trip.
-- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; parser sandboxing, processing time budgets, provider fault-injection, shared/distributed rate limiting, metrics, performance testing, and external WORM checkpoint anchoring remain incomplete.
+- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; complete parser sandboxing, comprehensive file-signature validation, provider fault-injection, shared/distributed rate limiting, performance testing, and external WORM checkpoint anchoring remain incomplete. V3 parsing now uses a disposable child process with a 30-second wall-clock deadline and POSIX CPU/address-space/file-descriptor limits.
 - A green CI run validates only the exact commit shown on that run. The checklist below remains the release gate; V3 is not yet declared complete or merged.
 
 ## Release gates
@@ -31,7 +31,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] Request schemas reject invalid/oversized/unexpected input; authentication rate limits are configurable.
 - [x] CORS and trusted hosts are explicit/configurable; V3 uses bearer headers rather than cookies and does not trust forwarded proxy headers by default.
 - [x] Uploads have byte and extracted-text limits; PDF page count is capped; DOCX package member paths, duplicate names, encryption, entry count, expanded size and compression ratio are checked before parsing.
-- [ ] Parser sandboxing, enforceable CPU/memory budgets and comprehensive file-signature validation remain incomplete.
+- [x] Parsing is isolated in a disposable child process with a hard wall-clock timeout and POSIX CPU, address-space and file-descriptor limits; complete container/network/filesystem sandboxing and comprehensive file-signature validation remain incomplete.
 - [ ] Prompt-injection boundaries treat document contents and retrieved evidence as untrusted data.
 - [ ] Security tests cover authentication bypass, privilege escalation, IDOR/tenant escape, upload abuse and injection cases.
 
@@ -39,7 +39,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [ ] PDF/DOCX extraction is robust, bounded and deterministic; OCR is optional, explicit and observable.
 - [ ] Normalization and source-version comparison preserve original bytes/text and record normalized-content hashes separately.
 - [ ] Large documents are processed incrementally with limits on pages, characters, chunks and processing time.
-- [ ] Parser failures are isolated and recorded without partial source-version commits.
+- [x] Parser failures and timeouts are isolated from the API process; document persistence starts only after successful extraction.
 - [x] V3 evidence provenance points to immutable source-version snapshots.
 
 ### 4. Claim/evidence reasoning
