@@ -68,6 +68,10 @@ answerpatch --db answerpatch.db v2-fit-calibration --input calibration-data.json
 - GET /v2/audit/verify
 - GET /v2/audit/events
 
+## V3 development status
+
+V3 development is active on the `v3-development` branch. The branch adds a SQLAlchemy/Alembic persistence foundation, PostgreSQL CI coverage, authenticated workspaces, a separate authenticated multi-workspace Streamlit UI, document versioning, extractive answers and durable revalidation jobs. The V3 UI supports first-time bootstrap, sign-in, invitation acceptance, workspace switching/creation, queued document ingestion with job-status refresh, Q&A, answer history, evidence inspection, revalidation jobs, evidence-checked repair and audit verification. It talks only to the authenticated V3 API and does not replace or modify the V1/V2 local UI. V3 is not yet a released production-ready replacement for V1/V2. The current V3-only deployment boundary and known gaps are documented in [V3 deployment](docs/V3_DEPLOYMENT.md), with the release gates in [V3 acceptance](docs/V3_ACCEPTANCE.md), [V3 release notes](docs/V3_RELEASE_NOTES.md) and [V3 evaluation](docs/V3_EVALUATION.md).
+
 ## Quick start
 
 Python 3.12+ is required.
@@ -137,15 +141,21 @@ answerpatch --db answerpatch.db evaluate --output evaluation.json
 
 ## Docker
 
+The Compose deployment runs the authenticated V3 application surface with PostgreSQL, a durable worker and the separate V3 Streamlit UI. Configure the deployment secrets first:
+
 ```bash
-docker compose up --build
+cp .env.example .env
+# Set strong ANSWERPATCH_POSTGRES_PASSWORD and ANSWERPATCH_BOOTSTRAP_TOKEN values in .env.
+docker compose up --build -d
+docker compose ps
 ```
 
-- Streamlit: http://localhost:8501
-- API: http://localhost:8000
-- API schema: http://localhost:8000/docs
+- V3 Streamlit UI: http://127.0.0.1:8501
+- V3 API health: http://127.0.0.1:8000/v3/health
+- The V3-only Compose profile disables legacy routes and the interactive API schema; use the V3 API reference in [V3 deployment](docs/V3_DEPLOYMENT.md).
+- Complete the one-time owner/workspace setup in the UI's **First-time setup** tab, then remove `ANSWERPATCH_BOOTSTRAP_TOKEN` from the runtime environment and restart the API.
 
-The database is stored in the persistent `answerpatch-data` volume.
+PostgreSQL data is stored in the persistent `answerpatch-postgres` volume. The legacy V1/V2 Streamlit interface remains available separately with `streamlit run src/answerpatch/ui.py` when running the local SQLite application.
 
 ## Tests
 

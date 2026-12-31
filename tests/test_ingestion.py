@@ -46,3 +46,80 @@ def test_rejects_unsupported_empty_and_missing_files(tmp_path):
         read_document(empty)
     with pytest.raises(ValueError):
         read_document(tmp_path / "missing.txt")
+
+
+
+def test_rejects_docx_with_extreme_compression_ratio(tmp_path):
+    import zipfile
+
+    path = tmp_path / "compressed-bomb.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "A" * 1_000_000)
+    with pytest.raises(ValueError, match="compression ratio"):
+        read_document(path)
+
+
+def test_rejects_docx_with_unsafe_package_path(tmp_path):
+    import zipfile
+
+    path = tmp_path / "unsafe-path.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "<document/>")
+        archive.writestr("../outside.xml", "not extracted")
+    with pytest.raises(ValueError, match="unsafe or duplicate"):
+        read_document(path)
+
+
+def test_rejects_docx_missing_required_package_parts(tmp_path):
+    import zipfile
+
+    path = tmp_path / "incomplete.docx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+    with pytest.raises(ValueError, match="missing required"):
+        read_document(path)
+
+def test_optional_pdf_ocr_is_explicit_and_returns_extracted_text(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    path = tmp_path / "scanned.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    with path.open("wb") as handle:
+        writer.write(handle)
+
+    class FakePixmap:
+        def tobytes(self, image_format):
+            assert image_format == "png"
+            return b"fake-png"
+
+    class FakePage:
+        def get_pixmap(self, **kwargs):
+            return FakePixmap()
+
+    class FakePDF:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def load_page(self, index):
+            assert index == 0
+            return FakePage()
+
+    class FakeImage:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setenv("ANSWERPATCH_OCR_ENABLED", "true")
+    monkeypatch.setitem(sys.modules, "fitz", SimpleNamespace(open=lambda filename: FakePDF(), Matrix=lambda *args: object()))
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(image_to_string=lambda image: "Scanned policy text."))
+    monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace(Image=SimpleNamespace(open=lambda data: FakeImage())))
+    assert read_document(path) == "Scanned policy text."

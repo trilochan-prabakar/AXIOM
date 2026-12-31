@@ -1,0 +1,66 @@
+[
+  {
+    "id": "unchanged-retention",
+    "change_type": "unchanged",
+    "source_changed": false,
+    "claim": "Retention is 30 days.",
+    "current_evidence": "Retention is 30 days.",
+    "expected_status": "SUPPORTED"
+  },
+  {
+    "id": "changed-retention-value",
+    "change_type": "factual-value-change",
+    "source_changed": true,
+    "claim": "Retention is 30 days.",
+    "current_evidence": "Retention is 45 days.",
+    "expected_status": "UNRESOLVED"
+  },
+  {
+    "id": "deleted-support-hours",
+    "change_type": "deletion",
+    "source_changed": true,
+    "claim": "Support is open on Sundays.",
+    "current_evidence": "Support is open Monday to Friday.",
+    "expected_status": "UNRESOLVED"
+  },
+  {
+    "id": "unrelated-addition",
+    "change_type": "unrelated-addition",
+    "source_changed": true,
+    "claim": "The office is in Chennai.",
+    "current_evidence": "The office is in Chennai. Security reviews happen quarterly.",
+    "expected_status": "SUPPORTED"
+  },
+  {
+    "id": "negation-change",
+    "change_type": "negation-change",
+    "source_changed": true,
+    "claim": "Backups are encrypted.",
+    "current_evidence": "Backups are not encrypted.",
+    "expected_status": "UNRESOLVED"
+  },
+  {
+    "id": "formatting-only",
+    "change_type": "formatting-only",
+    "source_changed": true,
+    "claim": "Retention is 30 days.",
+    "current_evidence": "RETENTION IS 30 DAYS!",
+    "expected_status": "SUPPORTED"
+  },
+  {
+    "id": "changed-time",
+    "change_type": "factual-value-change",
+    "source_changed": true,
+    "claim": "Support closes at 5 PM.",
+    "current_evidence": "Support closes at 6 PM.",
+    "expected_status": "UNRESOLVED"
+  },
+  {
+    "id": "scope-change",
+    "change_type": "scope-change",
+    "source_changed": true,
+    "claim": "The policy applies to employees.",
+    "current_evidence": "The policy applies to all employees.",
+    "expected_status": "UNRESOLVED"
+  }
+]
