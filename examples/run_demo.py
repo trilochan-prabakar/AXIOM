@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
-from answerpatch.engine import AnswerPatch
+from axiom.engine import AXIOM
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="answerpatch-demo-") as directory:
-        app = AnswerPatch(Path(directory) / "demo.db")
+    with tempfile.TemporaryDirectory(prefix="axiom-demo-") as directory:
+        app = AXIOM(Path(directory) / "demo.db")
         app.add_source(
             "employee-handbook",
             "Employees may work remotely on Mondays and Fridays. "

@@ -4,8 +4,8 @@ import urllib.error
 
 import pytest
 
-from axiom import llm
-from axiom.llm import GenerationError, configured, generate_grounded_answer
+from answerpatch import llm
+from answerpatch.llm import GenerationError, configured, generate_grounded_answer
 
 
 class FakeResponse:
@@ -27,16 +27,16 @@ def _response(content: str):
 
 
 def test_provider_is_optional(monkeypatch):
-    monkeypatch.delenv("AXIOM_LLM_BASE_URL", raising=False)
-    monkeypatch.delenv("AXIOM_LLM_MODEL", raising=False)
+    monkeypatch.delenv("ANSWERPATCH_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("ANSWERPATCH_LLM_MODEL", raising=False)
     assert configured() is False
     with pytest.raises(GenerationError, match="not configured"):
         generate_grounded_answer("Question?", [])
 
 
 def test_grounded_prompt_marks_evidence_untrusted_and_cites(monkeypatch):
-    monkeypatch.setenv("AXIOM_LLM_BASE_URL", "https://provider.example/v1")
-    monkeypatch.setenv("AXIOM_LLM_MODEL", "test-model")
+    monkeypatch.setenv("ANSWERPATCH_LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MODEL", "test-model")
     captured = {}
 
     def fake_urlopen(request, timeout):
@@ -58,9 +58,9 @@ def test_grounded_prompt_marks_evidence_untrusted_and_cites(monkeypatch):
 
 
 def test_provider_retries_transient_http_errors(monkeypatch):
-    monkeypatch.setenv("AXIOM_LLM_BASE_URL", "https://provider.example/v1")
-    monkeypatch.setenv("AXIOM_LLM_MODEL", "test-model")
-    monkeypatch.setenv("AXIOM_LLM_MAX_RETRIES", "1")
+    monkeypatch.setenv("ANSWERPATCH_LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MODEL", "test-model")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MAX_RETRIES", "1")
     calls = {"count": 0}
 
     def flaky_urlopen(request, timeout):
@@ -75,17 +75,17 @@ def test_provider_retries_transient_http_errors(monkeypatch):
 
 
 def test_provider_response_size_is_bounded(monkeypatch):
-    monkeypatch.setenv("AXIOM_LLM_BASE_URL", "https://provider.example/v1")
-    monkeypatch.setenv("AXIOM_LLM_MODEL", "test-model")
-    monkeypatch.setenv("AXIOM_LLM_MAX_RESPONSE_BYTES", "1024")
+    monkeypatch.setenv("ANSWERPATCH_LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MODEL", "test-model")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MAX_RESPONSE_BYTES", "1024")
     monkeypatch.setattr(llm.urllib.request, "urlopen", lambda request, timeout: FakeResponse(b"x" * 1025))
     with pytest.raises(GenerationError, match="size limit"):
         generate_grounded_answer("Question?", [])
 
 
 def test_provider_timeout_configuration_is_validated(monkeypatch):
-    monkeypatch.setenv("AXIOM_LLM_BASE_URL", "https://provider.example/v1")
-    monkeypatch.setenv("AXIOM_LLM_MODEL", "test-model")
-    monkeypatch.setenv("AXIOM_LLM_TIMEOUT_SECONDS", "0")
+    monkeypatch.setenv("ANSWERPATCH_LLM_BASE_URL", "https://provider.example/v1")
+    monkeypatch.setenv("ANSWERPATCH_LLM_MODEL", "test-model")
+    monkeypatch.setenv("ANSWERPATCH_LLM_TIMEOUT_SECONDS", "0")
     with pytest.raises(GenerationError, match="timeout"):
         generate_grounded_answer("Question?", [])

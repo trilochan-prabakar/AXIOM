@@ -2,7 +2,7 @@ import pytest
 from docx import Document
 from pypdf import PdfWriter
 
-from axiom.ingestion import read_document, read_directory
+from answerpatch.ingestion import read_document, read_directory
 
 
 def test_reads_text_and_markdown(tmp_path):
@@ -118,7 +118,7 @@ def test_optional_pdf_ocr_is_explicit_and_returns_extracted_text(tmp_path, monke
         def __exit__(self, *args):
             return False
 
-    monkeypatch.setenv("AXIOM_OCR_ENABLED", "true")
+    monkeypatch.setenv("ANSWERPATCH_OCR_ENABLED", "true")
     monkeypatch.setitem(sys.modules, "fitz", SimpleNamespace(open=lambda filename: FakePDF(), Matrix=lambda *args: object()))
     monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(image_to_string=lambda image: "Scanned policy text."))
     monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace(Image=SimpleNamespace(open=lambda data: FakeImage())))
