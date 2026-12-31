@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy import inspect
-from answerpatch.models import Base
+from axiom.models import Base
 
 revision = "0001_v3_foundation"
 down_revision = None
