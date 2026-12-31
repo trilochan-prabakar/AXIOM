@@ -14,6 +14,8 @@ V3 is the production-oriented engineering line built on the preserved V1 and V2 
 - Request IDs, structured request logs, liveness/readiness endpoints and opt-in Prometheus request/job metrics.
 - Bounded OpenAI-compatible provider calls with configurable timeout, transient retries, context and response-size limits.
 - Hardened Compose API/UI/worker services: non-root execution, dropped Linux capabilities, no-new-privileges, read-only root filesystems, bounded temporary storage and CPU/memory/PID limits.
+- A labelled eight-case source-evolution regression fixture compares selective versus full revalidation and publishes a transparent JSON evaluation artifact in CI.
+- A reproducible retrieval microbenchmark publishes workload/environment and p50/p95 latency results as a separate CI artifact.
 - Separate authenticated V3 Streamlit UI; legacy V1/V2 UI and engines remain outside the V3-only multi-user deployment.
 
 ## Optional integrations

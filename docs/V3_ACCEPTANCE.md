@@ -44,7 +44,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 
 ### 4. Claim/evidence reasoning
 - [x] OpenAI-compatible provider calls have configurable timeouts, bounded retries, request-context limits, response-size caps and sanitized errors.
-- [ ] NLI model and calibration metadata are recorded with decisions; lexical fallback never claims semantic entailment.
+- [x] NLI model identifier, entailment/contradiction/neutral scores, calibration status, temperature and thresholds are recorded with validation decisions; lexical fallback is explicitly labelled and never claims semantic entailment.
 - [ ] Evidence group semantics remain conservative for alternatives, joint support, contradiction and contextual evidence.
 - [x] V3 repairs require a current-source evidence recheck, editor authorization and an explicit repair request.
 - [x] V3 revalidation leaves unsupported claims unresolved and repair refuses text not present in the latest selected source.
@@ -67,9 +67,9 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending; the UI is separate and its authenticated API/client flows have automated coverage.
 - [x] Request-correlation and liveness/readiness behavior have focused automated API tests.
 - [x] API tests cover multi-user workspace isolation and RBAC; PostgreSQL integration tests cover concurrent writes and idempotent jobs; worker tests cover retry/recovery; provider tests inject transient HTTP failures. Full browser-level UI tests remain a separate pending gate.
-- [ ] Security regression tests pass.
+- [x] Security regression tests pass, covering authentication bypass, workspace/tenant access denial, role restrictions, upload abuse, parser limits and provider prompt-injection boundaries.
 - [x] A reproducible 1,000-chunk/100-query retrieval microbenchmark publishes workload, environment and measured latency results as a CI artifact; production PostgreSQL/concurrent-load capacity testing remains pending.
-- [ ] Evaluation includes labelled source-evolution cases, selective-vs-full baselines and transparent limitations.
+- [x] A labelled eight-case source-evolution fixture compares selective and full revalidation, reports class metrics and avoided checks, and states its limitations; CI publishes the JSON report.
 - [x] CI starts PostgreSQL, runs migrations, executes tests, exercises PostgreSQL backup/restore and validates the V3 production Compose stack; the durable queue is PostgreSQL-backed, not a separate broker.
 - [x] Docker images run as non-root, use Compose health checks, track dependencies and do not bake secrets into layers.
 
