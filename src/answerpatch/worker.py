@@ -154,12 +154,14 @@ def _ingest_document(session: Session, job: BackgroundJob) -> dict:
     supplied_path = Path(str(job.payload.get("file_path", "")))
     if not supplied_path.is_absolute():
         raise ValueError("Upload job path must be absolute")
+    if supplied_path.is_symlink() or not supplied_path.name.startswith("upload-"):
+        raise ValueError("Upload job file is not a staged regular upload")
     path = supplied_path.resolve(strict=True)
     try:
         path.relative_to(upload_root)
     except ValueError as exc:
         raise ValueError("Upload job path escaped the configured upload directory") from exc
-    if not path.is_file() or path.is_symlink():
+    if not path.is_file():
         raise ValueError("Upload job file is unavailable or unsafe")
     suffix = str(job.payload.get("suffix", "")).lower()
     if suffix not in {".txt", ".md", ".pdf", ".docx"} or path.suffix.lower() != suffix:
