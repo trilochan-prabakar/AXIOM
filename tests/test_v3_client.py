@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from answerpatch.v3_client import APIError, AnswerPatchV3Client
+from axiom.v3_client import APIError, AXIOMV3Client
 
 
 class FakeResponse:
@@ -23,7 +23,7 @@ class FakeResponse:
 
 
 def test_client_sends_bearer_token_and_json_payload():
-    client = AnswerPatchV3Client("http://localhost:8000/", token="secret")
+    client = AXIOMV3Client("http://localhost:8000/", token="secret")
     with patch("urllib.request.urlopen", return_value=FakeResponse(b'{"ok":true}')) as mocked:
         assert client.request("POST", "/v3/workspaces", {"name": "Research"}) == {"ok": True}
     request = mocked.call_args.args[0]
@@ -34,7 +34,7 @@ def test_client_sends_bearer_token_and_json_payload():
 
 
 def test_client_builds_multipart_upload_without_losing_bytes():
-    client = AnswerPatchV3Client("http://localhost:8000", token="token")
+    client = AXIOMV3Client("http://localhost:8000", token="token")
     content = b"document body\x00\xff"
     with patch("urllib.request.urlopen", return_value=FakeResponse(b'{"stored":true}')) as mocked:
         result = client.request(
@@ -49,7 +49,7 @@ def test_client_builds_multipart_upload_without_losing_bytes():
 
 
 def test_client_converts_http_error_detail():
-    client = AnswerPatchV3Client("http://localhost:8000")
+    client = AXIOMV3Client("http://localhost:8000")
     error = urllib.error.HTTPError(
         "http://localhost:8000/login", 401, "Unauthorized", {},
         BytesIO(b'{"detail":"Invalid credentials"}'),
@@ -62,11 +62,11 @@ def test_client_converts_http_error_detail():
 
 def test_client_rejects_non_http_api_url():
     with pytest.raises(APIError, match="http:// or https://"):
-        AnswerPatchV3Client("file:///tmp/api").request("GET", "/health")
+        AXIOMV3Client("file:///tmp/api").request("GET", "/health")
 
 
 def test_bootstrap_never_sends_bearer_token():
-    client = AnswerPatchV3Client("http://localhost:8000", token="existing-session")
+    client = AXIOMV3Client("http://localhost:8000", token="existing-session")
     with patch("urllib.request.urlopen", return_value=FakeResponse(b'{"access_token":"new"}')) as mocked:
         client.bootstrap("owner@example.test", "long-password-value", "Workspace", "operator-secret")
     request = mocked.call_args.args[0]
@@ -75,7 +75,7 @@ def test_bootstrap_never_sends_bearer_token():
 
 
 def test_accept_invitation_stores_returned_session_token():
-    client = AnswerPatchV3Client("http://localhost:8000")
+    client = AXIOMV3Client("http://localhost:8000")
     response = {
         "access_token": "invited-session",
         "workspace": {"id": 7, "name": "Research", "role": "editor"},

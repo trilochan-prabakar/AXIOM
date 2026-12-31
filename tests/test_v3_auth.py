@@ -1,9 +1,9 @@
 from datetime import timedelta
 import pytest
 from sqlalchemy import select
-from answerpatch.auth import AuthenticationError, AuthorizationError, authenticate, create_session, create_user, hash_password, require_workspace_role, resolve_session, revoke_session, verify_password
-from answerpatch.database import make_engine, make_session_factory, session_scope
-from answerpatch.models import Base, Workspace, WorkspaceMembership, User
+from axiom.auth import AuthenticationError, AuthorizationError, authenticate, create_session, create_user, hash_password, require_workspace_role, resolve_session, revoke_session, verify_password
+from axiom.database import make_engine, make_session_factory, session_scope
+from axiom.models import Base, Workspace, WorkspaceMembership, User
 def _factory(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'auth.db'}"); Base.metadata.create_all(engine); return engine, make_session_factory(engine)
 def test_scrypt_password_hashing_and_invalid_passwords():
@@ -20,7 +20,7 @@ def test_authentication_session_expiry_and_revocation(tmp_path):
     with factory() as db:
         assert resolve_session(db, token).email == "owner@example.test"
         assert revoke_session(db, token) and resolve_session(db, token) is None
-        from answerpatch.models import UserSession
+        from axiom.models import UserSession
         assert db.get(UserSession, session_id).revoked_at is not None
     engine.dispose()
 def test_expired_sessions_are_not_accepted(tmp_path):

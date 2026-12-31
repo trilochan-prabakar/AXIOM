@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from answerpatch.database import check_database, make_engine, make_session_factory, session_scope
-from answerpatch.models import Base, BackgroundJob, User, Workspace, WorkspaceMembership
+from axiom.database import check_database, make_engine, make_session_factory, session_scope
+from axiom.models import Base, BackgroundJob, User, Workspace, WorkspaceMembership
 
 
 def test_sqlite_engine_enables_foreign_keys_and_session_transactions(tmp_path):
@@ -59,13 +59,13 @@ def test_membership_and_job_constraints_are_enforced(tmp_path):
 
 
 def test_database_url_rejects_unsupported_dialects():
-    from answerpatch.database import database_url
+    from axiom.database import database_url
     with pytest.raises(ValueError):
         database_url("mysql://user:pass@localhost/app")
 
 def test_legacy_database_path_is_honored(monkeypatch, tmp_path):
-    from answerpatch.database import database_url
+    from axiom.database import database_url
     legacy_path = tmp_path / "compatibility.db"
-    monkeypatch.delenv("ANSWERPATCH_DATABASE_URL", raising=False)
-    monkeypatch.setenv("ANSWERPATCH_DB", str(legacy_path))
+    monkeypatch.delenv("AXIOM_DATABASE_URL", raising=False)
+    monkeypatch.setenv("AXIOM_DB", str(legacy_path))
     assert database_url().endswith(str(legacy_path))

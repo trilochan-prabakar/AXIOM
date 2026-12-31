@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from answerpatch.auth import create_user
-from answerpatch.models import Base, Workspace, WorkspaceMembership
+from axiom.auth import create_user
+from axiom.models import Base, Workspace, WorkspaceMembership
 
 
 def _free_port() -> int:
@@ -66,21 +66,21 @@ def test_real_browser_owner_and_viewer_ui_sessions_are_isolated(tmp_path):
     api_port, ui_port = _free_port(), _free_port()
     env = os.environ.copy()
     env.update({
-        "ANSWERPATCH_DATABASE_URL": f"sqlite:///{database_path}",
-        "ANSWERPATCH_DB": str(tmp_path / "legacy.db"),
-        "ANSWERPATCH_V3_ONLY": "true",
-        "ANSWERPATCH_UPLOAD_DIR": str(tmp_path / "uploads"),
-        "ANSWERPATCH_V3_API_URL": f"http://127.0.0.1:{api_port}",
-        "ANSWERPATCH_AUTH_RATE_LIMIT": "30",
+        "AXIOM_DATABASE_URL": f"sqlite:///{database_path}",
+        "AXIOM_DB": str(tmp_path / "legacy.db"),
+        "AXIOM_V3_ONLY": "true",
+        "AXIOM_UPLOAD_DIR": str(tmp_path / "uploads"),
+        "AXIOM_V3_API_URL": f"http://127.0.0.1:{api_port}",
+        "AXIOM_AUTH_RATE_LIMIT": "30",
     })
     api_process = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "answerpatch.api:app", "--host", "127.0.0.1", "--port", str(api_port)],
+        [sys.executable, "-m", "uvicorn", "axiom.api:app", "--host", "127.0.0.1", "--port", str(api_port)],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
     )
     ui_process = None
     try:
         _wait_http(f"http://127.0.0.1:{api_port}/ready", api_process)
-        script = Path(__file__).resolve().parents[1] / "src" / "answerpatch" / "ui_v3.py"
+        script = Path(__file__).resolve().parents[1] / "src" / "axiom" / "ui_v3.py"
         ui_process = subprocess.Popen(
             [
                 sys.executable, "-m", "streamlit", "run", str(script),
