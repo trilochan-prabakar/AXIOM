@@ -36,8 +36,8 @@ def _wait_http(url: str, process: subprocess.Popen, timeout: float = 30) -> None
 
 
 def _login(page, email: str, password: str) -> None:
-    page.get_by_label("Email address").fill(email)
-    page.get_by_label("Password").fill(password)
+    page.get_by_role("textbox", name="Email address", exact=True).fill(email)
+    page.get_by_role("textbox", name="Password", exact=True).fill(password)
     page.get_by_role("button", name="Sign in").click()
     page.get_by_text(f"Signed in as {email}").wait_for(timeout=15_000)
 
