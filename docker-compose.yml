@@ -101,9 +101,11 @@ services:
     environment:
       ANSWERPATCH_DATABASE_URL: postgresql+psycopg://answerpatch:${ANSWERPATCH_POSTGRES_PASSWORD:?Set ANSWERPATCH_POSTGRES_PASSWORD}@db:5432/answerpatch
       ANSWERPATCH_DB: /data/legacy-compatibility.db
+      ANSWERPATCH_UPLOAD_DIR: /uploads
       ANSWERPATCH_WORKER_POLL_SECONDS: ${ANSWERPATCH_WORKER_POLL_SECONDS:-2}
     volumes:
       - answerpatch-legacy:/data
+      - answerpatch-uploads:/uploads
     depends_on:
       api:
         condition: service_healthy
