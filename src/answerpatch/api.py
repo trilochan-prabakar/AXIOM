@@ -46,6 +46,7 @@ from .jobs import enqueue_job, JobStateError
 from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation)
 
 DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
+MAX_V3_DOCUMENT_CHUNKS = 2000
 app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
@@ -803,6 +804,9 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     if not name or not content:
         raise HTTPException(422, "Document name and content must not be blank")
     import hashlib
+    chunks = _document_chunks(content)
+    if len(chunks) > MAX_V3_DOCUMENT_CHUNKS:
+        raise HTTPException(413, f"Document exceeds the {MAX_V3_DOCUMENT_CHUNKS}-chunk ingestion limit")
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     if db.bind.dialect.name == "postgresql":
         lock_key = f"answerpatch:document:{workspace_id}:{name}"
@@ -829,7 +833,6 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
     version = DocumentVersion(document_id=document.id, version_number=latest + 1, content_hash=digest, content=content)
     db.add(version)
     db.flush()
-    chunks = _document_chunks(content)
     for index, chunk in enumerate(chunks):
         db.add(EvidenceChunk(document_version_id=version.id, chunk_index=index, content=chunk, content_hash=hashlib.sha256(chunk.encode("utf-8")).hexdigest()))
     db.flush()

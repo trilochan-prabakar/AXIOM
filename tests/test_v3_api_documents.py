@@ -39,6 +39,14 @@ def test_v3_documents_are_versioned_and_workspace_scoped(tmp_path, monkeypatch):
         created = client.post(f"/v3/workspaces/{workspace_id}/documents", headers=owner_headers, json={"name": "policy.md", "content": "Retention is 30 days. " * 100})
         assert created.status_code == 201, created.text
         assert created.json()["version_number"] == 1
+        monkeypatch.setattr(api, "MAX_V3_DOCUMENT_CHUNKS", 1)
+        excessive_chunks = client.post(
+            f"/v3/workspaces/{workspace_id}/documents",
+            headers=owner_headers,
+            json={"name": "too-many-chunks.md", "content": "x" * 2500},
+        )
+        assert excessive_chunks.status_code == 413
+        monkeypatch.setattr(api, "MAX_V3_DOCUMENT_CHUNKS", 2000)
         duplicate_content = client.post(
             f"/v3/workspaces/{workspace_id}/documents",
             headers=owner_headers,
