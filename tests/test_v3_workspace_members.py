@@ -1,8 +1,8 @@
 from fastapi.testclient import TestClient
-from answerpatch import api
-from answerpatch.auth import create_session, create_user
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base, Workspace, WorkspaceMembership
+from axiom import api
+from axiom.auth import create_session, create_user
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base, Workspace, WorkspaceMembership
 
 
 def test_workspace_owner_can_manage_members_without_removing_last_owner(tmp_path, monkeypatch):

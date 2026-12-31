@@ -1,8 +1,8 @@
 import pytest
-from answerpatch.database import make_engine, make_session_factory, session_scope
-from answerpatch.models import Base, Answer, AnswerVersion, BackgroundJob, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, User, Workspace
-from answerpatch.jobs import enqueue_job
-from answerpatch.worker import process_one
+from axiom.database import make_engine, make_session_factory, session_scope
+from axiom.models import Base, Answer, AnswerVersion, BackgroundJob, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, User, Workspace
+from axiom.jobs import enqueue_job
+from axiom.worker import process_one
 
 
 def test_revalidation_worker_preserves_claim_when_current_source_contains_it(tmp_path):

@@ -2,7 +2,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from answerpatch import v3_client
+from axiom import v3_client
 
 
 class FakeV3Client:
@@ -31,16 +31,16 @@ def _login(app, email):
 
 
 def test_v3_ui_renders_unauthenticated_entry_surface():
-    script = Path(__file__).resolve().parents[1] / "src" / "answerpatch" / "ui_v3.py"
+    script = Path(__file__).resolve().parents[1] / "src" / "axiom" / "ui_v3.py"
     app = AppTest.from_file(str(script), default_timeout=15).run()
     assert len(app.exception) == 0
-    assert app.title[0].value == "AnswerPatch V3"
+    assert app.title[0].value == "AXIOM V3"
     assert len(app.text_input) >= 8
 
 
 def test_v3_ui_login_reaches_authenticated_workspace_surface(monkeypatch):
-    monkeypatch.setattr(v3_client, "AnswerPatchV3Client", FakeV3Client)
-    script = Path(__file__).resolve().parents[1] / "src" / "answerpatch" / "ui_v3.py"
+    monkeypatch.setattr(v3_client, "AXIOMV3Client", FakeV3Client)
+    script = Path(__file__).resolve().parents[1] / "src" / "axiom" / "ui_v3.py"
     app = AppTest.from_file(str(script), default_timeout=15).run()
     _login(app, "ui-smoke@example.test")
     assert len(app.exception) == 0
@@ -49,8 +49,8 @@ def test_v3_ui_login_reaches_authenticated_workspace_surface(monkeypatch):
 
 
 def test_v3_ui_keeps_owner_and_viewer_sessions_separate(monkeypatch):
-    monkeypatch.setattr(v3_client, "AnswerPatchV3Client", FakeV3Client)
-    script = Path(__file__).resolve().parents[1] / "src" / "answerpatch" / "ui_v3.py"
+    monkeypatch.setattr(v3_client, "AXIOMV3Client", FakeV3Client)
+    script = Path(__file__).resolve().parents[1] / "src" / "axiom" / "ui_v3.py"
 
     owner = AppTest.from_file(str(script), default_timeout=15).run()
     _login(owner, "owner@example.test")
