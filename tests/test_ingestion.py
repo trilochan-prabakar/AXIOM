@@ -80,3 +80,46 @@ def test_rejects_docx_missing_required_package_parts(tmp_path):
         archive.writestr("[Content_Types].xml", "<Types/>")
     with pytest.raises(ValueError, match="missing required"):
         read_document(path)
+
+def test_optional_pdf_ocr_is_explicit_and_returns_extracted_text(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    path = tmp_path / "scanned.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=72, height=72)
+    with path.open("wb") as handle:
+        writer.write(handle)
+
+    class FakePixmap:
+        def tobytes(self, image_format):
+            assert image_format == "png"
+            return b"fake-png"
+
+    class FakePage:
+        def get_pixmap(self, **kwargs):
+            return FakePixmap()
+
+    class FakePDF:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def load_page(self, index):
+            assert index == 0
+            return FakePage()
+
+    class FakeImage:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setenv("ANSWERPATCH_OCR_ENABLED", "true")
+    monkeypatch.setitem(sys.modules, "fitz", SimpleNamespace(open=lambda filename: FakePDF(), Matrix=lambda *args: object()))
+    monkeypatch.setitem(sys.modules, "pytesseract", SimpleNamespace(image_to_string=lambda image: "Scanned policy text."))
+    monkeypatch.setitem(sys.modules, "PIL", SimpleNamespace(Image=SimpleNamespace(open=lambda data: FakeImage())))
+    assert read_document(path) == "Scanned policy text."
