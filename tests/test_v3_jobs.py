@@ -1,8 +1,8 @@
 import pytest
 from sqlalchemy import select
-from answerpatch.database import make_engine, make_session_factory, session_scope
-from answerpatch.jobs import JobStateError, claim_next_job, complete_job, enqueue_job, fail_job, recover_stale_jobs
-from answerpatch.models import Base, BackgroundJob, User, Workspace
+from axiom.database import make_engine, make_session_factory, session_scope
+from axiom.jobs import JobStateError, claim_next_job, complete_job, enqueue_job, fail_job, recover_stale_jobs
+from axiom.models import Base, BackgroundJob, User, Workspace
 def _setup(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'jobs.db'}"); Base.metadata.create_all(engine); factory = make_session_factory(engine)
     with session_scope(factory) as db:
