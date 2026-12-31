@@ -44,7 +44,7 @@
     "change_type": "formatting-only",
     "source_changed": true,
     "claim": "Retention is 30 days.",
-    "current_evidence": "RETENTION: 30 DAYS!",
+    "current_evidence": "RETENTION IS 30 DAYS!",
     "expected_status": "SUPPORTED"
   },
   {
