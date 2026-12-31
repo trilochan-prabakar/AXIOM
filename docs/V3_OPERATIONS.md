@@ -46,7 +46,7 @@ The worker uses database-backed leases. On startup and during polling it recover
 
 ## Document parser boundary
 
-The V3 upload path enforces the 25 MiB source-file limit, a 100-page PDF limit, a 2,000,000-character extracted-text limit, and bounded DOCX ZIP metadata (member count, per-member/aggregate expanded size, compression ratio, duplicate names, unsafe paths and encrypted entries). These are defensive input checks, not a parser sandbox: PDF/DOCX libraries still execute inside the API process. Keep the service private, apply OS/container resource limits and update parser dependencies until isolated parsing with enforceable CPU/memory budgets is delivered.
+The V3 upload path enforces the 25 MiB source-file limit, a 100-page PDF limit, a 2,000,000-character extracted-text limit, and bounded DOCX ZIP metadata (member count, per-member/aggregate expanded size, compression ratio, duplicate names, unsafe paths and encrypted entries). PDF/DOCX parsing now runs in a disposable spawned child process, with a 30-second parent-enforced wall-clock deadline. On POSIX systems the child also receives a 15-second CPU limit, a 1 GiB address-space limit and a 32-descriptor limit; timed-out children are terminated and then killed if necessary. Non-POSIX systems retain process isolation and the wall-clock deadline but require operator-provided OS limits for CPU/memory. This is a process/resource boundary, not a complete security sandbox: the child runs under the same OS identity and can access the same filesystem/network namespace. For hostile multi-tenant deployments, run the API in a restricted container and consider a dedicated no-network parser service with a read-only input mount.
 
 ## Security incidents
 

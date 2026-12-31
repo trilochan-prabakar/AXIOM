@@ -19,7 +19,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from .engine import AnswerPatch
-from .ingestion import read_document
+from .parser import read_document_isolated
 from .v2 import AnswerPatchV2
 from .claims import extract_atomic_claims
 from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
@@ -865,7 +865,7 @@ async def v3_upload_document(
         with TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / ("upload" + suffix)
             temp_path.write_bytes(data)
-            content = read_document(temp_path)
+            content = read_document_isolated(temp_path)
         if len(content) > 2_000_000:
             raise HTTPException(413, "Extracted document text exceeds the 2,000,000 character limit")
         return v3_create_document(
