@@ -1379,7 +1379,7 @@ async def upload_source(file: UploadFile = File(...), name: str | None = None):
         with TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / ("upload" + suffix)
             temp_path.write_bytes(data)
-            content = read_document_isolated(temp_path)
+            content = await run_in_threadpool(read_document_isolated, temp_path)
         source_name = (name or Path(file.filename or "document").stem).strip()
         version_id = engine.add_source(source_name, content)
         return {"source": source_name, "version_id": version_id}
