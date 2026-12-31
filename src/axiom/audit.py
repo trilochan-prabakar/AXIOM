@@ -82,7 +82,7 @@ def append_v3_audit_event(
     if session.bind.dialect.name == "postgresql":
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
-            {"lock_key": f"answerpatch:audit:{workspace_id}"},
+            {"lock_key": f"axiom:audit:{workspace_id}"},
         )
     previous = session.scalar(
         select(V3AuditEvent)
@@ -142,13 +142,13 @@ def verify_v3_audit_chain(session: Session, workspace_id: int) -> dict:
 
 
 def create_v3_audit_checkpoint(session: Session, workspace_id: int) -> V3AuditCheckpoint:
-    key = os.getenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "")
+    key = os.getenv("AXIOM_AUDIT_SIGNING_KEY", "")
     if len(key) < 32:
-        raise RuntimeError("ANSWERPATCH_AUDIT_SIGNING_KEY must contain at least 32 characters")
+        raise RuntimeError("AXIOM_AUDIT_SIGNING_KEY must contain at least 32 characters")
     if session.bind.dialect.name == "postgresql":
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"),
-            {"lock_key": f"answerpatch:checkpoint:{workspace_id}"},
+            {"lock_key": f"axiom:checkpoint:{workspace_id}"},
         )
     chain = verify_v3_audit_chain(session, workspace_id)
     if not chain["valid"]:
@@ -169,7 +169,7 @@ def create_v3_audit_checkpoint(session: Session, workspace_id: int) -> V3AuditCh
         sequence=sequence,
         chain_hash=chain["head"],
         signature=signature,
-        key_id=os.getenv("ANSWERPATCH_AUDIT_KEY_ID", "default"),
+        key_id=os.getenv("AXIOM_AUDIT_KEY_ID", "default"),
     )
     session.add(checkpoint)
     session.flush()
@@ -177,9 +177,9 @@ def create_v3_audit_checkpoint(session: Session, workspace_id: int) -> V3AuditCh
 
 
 def verify_v3_audit_checkpoints(session: Session, workspace_id: int) -> dict:
-    key = os.getenv("ANSWERPATCH_AUDIT_SIGNING_KEY", "")
+    key = os.getenv("AXIOM_AUDIT_SIGNING_KEY", "")
     if len(key) < 32:
-        raise RuntimeError("ANSWERPATCH_AUDIT_SIGNING_KEY must contain at least 32 characters")
+        raise RuntimeError("AXIOM_AUDIT_SIGNING_KEY must contain at least 32 characters")
     checkpoints = session.scalars(
         select(V3AuditCheckpoint)
         .where(V3AuditCheckpoint.workspace_id == workspace_id)

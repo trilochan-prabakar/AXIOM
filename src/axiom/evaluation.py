@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
-from .engine import AnswerPatch
+from .engine import AXIOM
 
 
 def binary_metrics(expected: list[bool], predicted: list[bool]) -> dict:
@@ -25,8 +25,8 @@ def binary_metrics(expected: list[bool], predicted: list[bool]) -> dict:
 
 def run_reference_benchmark() -> dict:
     """Run a controlled two-claim revision scenario; this is a smoke benchmark, not a general claim."""
-    with tempfile.TemporaryDirectory(prefix="answerpatch-eval-") as directory:
-        app = AnswerPatch(Path(directory) / "evaluation.db")
+    with tempfile.TemporaryDirectory(prefix="axiom-eval-") as directory:
+        app = AXIOM(Path(directory) / "evaluation.db")
         app.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
         answer_id = app.create_answer(
             "What are support hours and response time?",

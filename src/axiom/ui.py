@@ -4,15 +4,15 @@ import os
 import tempfile
 from pathlib import Path
 import streamlit as st
-from answerpatch.engine import AnswerPatch
-from answerpatch.ingestion import read_document
-from answerpatch.v2 import AnswerPatchV2
+from axiom.engine import AXIOM
+from axiom.ingestion import read_document
+from axiom.v2 import AXIOMV2
 
-st.set_page_config(page_title="AnswerPatch", page_icon="🧩", layout="wide")
-st.title("AnswerPatch")
+st.set_page_config(page_title="AXIOM", page_icon="🧩", layout="wide")
+st.title("AXIOM")
 st.caption("Maintain source-grounded answers as their documents evolve.")
-engine = AnswerPatch(os.getenv("ANSWERPATCH_DB", "answerpatch.db"))
-v2_engine = AnswerPatchV2(os.getenv("ANSWERPATCH_DB", "answerpatch.db"))
+engine = AXIOM(os.getenv("AXIOM_DB", "axiom.db"))
+v2_engine = AXIOMV2(os.getenv("AXIOM_DB", "axiom.db"))
 
 with st.sidebar:
     st.header("Knowledge base")

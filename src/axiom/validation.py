@@ -32,9 +32,9 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
         }
 
     validator = _validator(
-        os.getenv("ANSWERPATCH_NLI_MODEL"),
-        os.getenv("ANSWERPATCH_NLI_CALIBRATION"),
-        os.getenv("ANSWERPATCH_NLI_TEMPERATURE", "1.0"),
+        os.getenv("AXIOM_NLI_MODEL"),
+        os.getenv("AXIOM_NLI_CALIBRATION"),
+        os.getenv("AXIOM_NLI_TEMPERATURE", "1.0"),
     )
     if not validator.available:
         return {
@@ -53,8 +53,8 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
         }
 
     try:
-        entailment_threshold = float(os.getenv("ANSWERPATCH_NLI_ENTAILMENT_THRESHOLD", "0.90"))
-        contradiction_threshold = float(os.getenv("ANSWERPATCH_NLI_CONTRADICTION_THRESHOLD", "0.05"))
+        entailment_threshold = float(os.getenv("AXIOM_NLI_ENTAILMENT_THRESHOLD", "0.90"))
+        contradiction_threshold = float(os.getenv("AXIOM_NLI_CONTRADICTION_THRESHOLD", "0.05"))
         if not (0.0 <= entailment_threshold <= 1.0 and 0.0 <= contradiction_threshold <= 1.0):
             raise ValueError("NLI thresholds must be between 0 and 1")
     except ValueError as exc:
@@ -71,7 +71,7 @@ def validate_claim_against_evidence(claim: str, evidence: str) -> dict:
         "contradiction": result.contradiction,
         "neutral": result.neutral,
         "calibrated": result.calibrated,
-        "temperature": getattr(getattr(validator, "calibrator", None), "temperature", float(os.getenv("ANSWERPATCH_NLI_TEMPERATURE", "1.0"))),
+        "temperature": getattr(getattr(validator, "calibrator", None), "temperature", float(os.getenv("AXIOM_NLI_TEMPERATURE", "1.0"))),
         "entailment_threshold": entailment_threshold,
         "contradiction_threshold": contradiction_threshold,
         "reason": None if supported else "NLI did not meet conservative support thresholds",

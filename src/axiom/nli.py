@@ -1,6 +1,6 @@
 """Optional NLI validation and temperature calibration for V2.
 
-No model is downloaded implicitly. Configure ANSWERPATCH_NLI_MODEL to enable
+No model is downloaded implicitly. Configure AXIOM_NLI_MODEL to enable
 the Hugging Face zero-shot sequence-classification pipeline. Without it, callers
 must explicitly select the lexical baseline; lexical scores are not entailment.
 """
@@ -44,15 +44,15 @@ class TemperatureCalibrator:
 
 class NLIValidator:
     def __init__(self, model_name: str | None = None, temperature: float = 1.0):
-        self.model_name = model_name or os.getenv("ANSWERPATCH_NLI_MODEL")
-        calibration_path = os.getenv("ANSWERPATCH_NLI_CALIBRATION")
+        self.model_name = model_name or os.getenv("AXIOM_NLI_MODEL")
+        calibration_path = os.getenv("AXIOM_NLI_CALIBRATION")
         if calibration_path:
             self.calibrator = TemperatureCalibrator.from_file(calibration_path)
             self.is_calibrated = True
         else:
-            configured_temperature = float(os.getenv("ANSWERPATCH_NLI_TEMPERATURE", temperature))
+            configured_temperature = float(os.getenv("AXIOM_NLI_TEMPERATURE", temperature))
             self.calibrator = TemperatureCalibrator(configured_temperature)
-            self.is_calibrated = os.getenv("ANSWERPATCH_NLI_CALIBRATED", "false").lower() == "true"
+            self.is_calibrated = os.getenv("AXIOM_NLI_CALIBRATED", "false").lower() == "true"
         self._pipeline = None
 
     @property
@@ -62,7 +62,7 @@ class NLIValidator:
     def _load(self):
         if self._pipeline is None:
             if not self.model_name:
-                raise RuntimeError("NLI model not configured; set ANSWERPATCH_NLI_MODEL")
+                raise RuntimeError("NLI model not configured; set AXIOM_NLI_MODEL")
             try:
                 from transformers import pipeline
             except ImportError as exc:

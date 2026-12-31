@@ -1,4 +1,4 @@
-"""Authenticated multi-workspace Streamlit interface for AnswerPatch V3."""
+"""Authenticated multi-workspace Streamlit interface for AXIOM V3."""
 from __future__ import annotations
 
 import os
@@ -6,13 +6,13 @@ import time
 
 import streamlit as st
 
-from answerpatch.v3_client import APIError, AnswerPatchV3Client
+from axiom.v3_client import APIError, AXIOMV3Client
 
 
-def _client() -> AnswerPatchV3Client:
-    return AnswerPatchV3Client(
+def _client() -> AXIOMV3Client:
+    return AXIOMV3Client(
         st.session_state.get(
-            "v3_api_url", os.getenv("ANSWERPATCH_V3_API_URL", "http://127.0.0.1:8000")
+            "v3_api_url", os.getenv("AXIOM_V3_API_URL", "http://127.0.0.1:8000")
         ),
         st.session_state.get("v3_token"),
     )
@@ -23,15 +23,15 @@ def _call(method: str, path: str, payload: dict | None = None):
 
 
 def main() -> None:
-    st.set_page_config(page_title="AnswerPatch V3", page_icon="🧩", layout="wide")
-    st.title("AnswerPatch V3")
+    st.set_page_config(page_title="AXIOM V3", page_icon="🧩", layout="wide")
+    st.title("AXIOM V3")
     st.caption("Authenticated, workspace-isolated source-grounded answer maintenance.")
 
     with st.sidebar:
         st.subheader("Connection")
         api_url = st.text_input(
             "V3 API URL",
-            value=os.getenv("ANSWERPATCH_V3_API_URL", "http://127.0.0.1:8000"),
+            value=os.getenv("AXIOM_V3_API_URL", "http://127.0.0.1:8000"),
             key="v3_api_url",
         )
         st.caption(f"Connected target: {api_url}")
@@ -67,7 +67,7 @@ def main() -> None:
                 submitted = st.form_submit_button("Sign in", type="primary")
             if submitted:
                 try:
-                    result = AnswerPatchV3Client(api_url).login(email.strip(), password)
+                    result = AXIOMV3Client(api_url).login(email.strip(), password)
                     st.session_state["v3_token"] = result["access_token"]
                     st.success("Signed in.")
                     st.rerun()
@@ -81,7 +81,7 @@ def main() -> None:
                 accept_invite = st.form_submit_button("Accept invitation")
             if accept_invite:
                 try:
-                    client = AnswerPatchV3Client(api_url)
+                    client = AXIOMV3Client(api_url)
                     result = client.accept_invitation(invite_email.strip(), invitation_token.strip(), invite_password)
                     st.session_state["v3_token"] = result["access_token"]
                     st.success(f"Joined {result['workspace']['name']}.")
@@ -98,7 +98,7 @@ def main() -> None:
                 create_owner = st.form_submit_button("Create owner and workspace")
             if create_owner:
                 try:
-                    client = AnswerPatchV3Client(api_url)
+                    client = AXIOMV3Client(api_url)
                     result = client.bootstrap(
                         bootstrap_email.strip(), bootstrap_password, workspace_name.strip(), bootstrap_secret
                     )

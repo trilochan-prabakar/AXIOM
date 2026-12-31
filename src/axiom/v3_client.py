@@ -16,7 +16,7 @@ class APIError(RuntimeError):
         self.status_code = status_code
 
 
-class AnswerPatchV3Client:
+class AXIOMV3Client:
     """Authenticated API client; it never persists credentials outside its caller."""
 
     def __init__(self, base_url: str, token: str | None = None, timeout: float = 30.0):
@@ -41,7 +41,7 @@ class AnswerPatchV3Client:
         if file_name is not None:
             if file_bytes is None:
                 raise APIError("File bytes are required for an upload")
-            boundary = "AnswerPatch-" + secrets.token_hex(16)
+            boundary = "AXIOM-" + secrets.token_hex(16)
             safe_name = file_name.replace("\\", "_").replace("/", "_").replace('"', "_").replace("\r", "_").replace("\n", "_")
             body = (
                 f"--{boundary}\r\n"
@@ -73,7 +73,7 @@ class AnswerPatchV3Client:
                 detail = "The API returned an HTTP error"
             raise APIError(str(detail), exc.code) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise APIError(f"Could not reach the AnswerPatch API: {exc}") from exc
+            raise APIError(f"Could not reach the AXIOM API: {exc}") from exc
         if not raw:
             return None
         try:

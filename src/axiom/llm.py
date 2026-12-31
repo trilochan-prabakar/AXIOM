@@ -1,4 +1,4 @@
-"""Bounded OpenAI-compatible provider adapters for AnswerPatch."""
+"""Bounded OpenAI-compatible provider adapters for AXIOM."""
 from __future__ import annotations
 
 import json
@@ -17,16 +17,16 @@ class GenerationError(RuntimeError):
 
 
 def configured() -> bool:
-    return bool(os.getenv("ANSWERPATCH_LLM_BASE_URL") and os.getenv("ANSWERPATCH_LLM_MODEL"))
+    return bool(os.getenv("AXIOM_LLM_BASE_URL") and os.getenv("AXIOM_LLM_MODEL"))
 
 
 def _provider_settings() -> tuple[str, str, str, float, int, int]:
-    base = os.getenv("ANSWERPATCH_LLM_BASE_URL", "").strip().rstrip("/")
-    model = os.getenv("ANSWERPATCH_LLM_MODEL", "").strip()
-    api_key = os.getenv("ANSWERPATCH_LLM_API_KEY", "")
-    timeout = float(os.getenv("ANSWERPATCH_LLM_TIMEOUT_SECONDS", "30"))
-    max_response = int(os.getenv("ANSWERPATCH_LLM_MAX_RESPONSE_BYTES", str(DEFAULT_MAX_RESPONSE_BYTES)))
-    retries = int(os.getenv("ANSWERPATCH_LLM_MAX_RETRIES", "2"))
+    base = os.getenv("AXIOM_LLM_BASE_URL", "").strip().rstrip("/")
+    model = os.getenv("AXIOM_LLM_MODEL", "").strip()
+    api_key = os.getenv("AXIOM_LLM_API_KEY", "")
+    timeout = float(os.getenv("AXIOM_LLM_TIMEOUT_SECONDS", "30"))
+    max_response = int(os.getenv("AXIOM_LLM_MAX_RESPONSE_BYTES", str(DEFAULT_MAX_RESPONSE_BYTES)))
+    retries = int(os.getenv("AXIOM_LLM_MAX_RETRIES", "2"))
     if not base or not model:
         raise GenerationError("LLM provider is not configured")
     if not base.startswith(("https://", "http://")) or any(ch.isspace() for ch in base):

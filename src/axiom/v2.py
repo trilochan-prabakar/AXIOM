@@ -89,7 +89,7 @@ CREATE TRIGGER IF NOT EXISTS immutable_v2_validations_delete BEFORE DELETE ON v2
 BEGIN SELECT RAISE(ABORT,'V2 claim validations are immutable'); END;
 """
 
-class AnswerPatchV2:
+class AXIOMV2:
     def __init__(self, db_path: str | Path, nli_model: str | None = None, temperature: float = 1.0):
         self.db_path = str(db_path)
         initialize(self.db_path)
@@ -101,9 +101,9 @@ class AnswerPatchV2:
             if "end_offset" not in columns:
                 db.execute("ALTER TABLE v2_claim_occurrences ADD COLUMN end_offset INTEGER")
         self.validator = NLIValidator(nli_model, temperature)
-        self.claim_extraction_mode = os.getenv("ANSWERPATCH_CLAIM_EXTRACTION_MODE", "deterministic").lower()
+        self.claim_extraction_mode = os.getenv("AXIOM_CLAIM_EXTRACTION_MODE", "deterministic").lower()
         if self.claim_extraction_mode not in {"deterministic", "semantic"}:
-            raise ValueError("ANSWERPATCH_CLAIM_EXTRACTION_MODE must be deterministic or semantic")
+            raise ValueError("AXIOM_CLAIM_EXTRACTION_MODE must be deterministic or semantic")
 
     def _extract(self, text: str, question: str = ""):
         if self.claim_extraction_mode == "semantic":

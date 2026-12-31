@@ -3,15 +3,15 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
-from .engine import AnswerPatch
-from .v2 import AnswerPatchV2
+from .engine import AXIOM
+from .v2 import AXIOMV2
 
 
 def run_v2_benchmark() -> dict:
-    with tempfile.TemporaryDirectory(prefix="answerpatch-v2-eval-") as directory:
+    with tempfile.TemporaryDirectory(prefix="axiom-v2-eval-") as directory:
         db_path = Path(directory) / "benchmark.db"
-        base = AnswerPatch(db_path)
-        v2 = AnswerPatchV2(db_path)
+        base = AXIOM(db_path)
+        v2 = AXIOMV2(db_path)
         base.add_source("policy", "Support is open Monday to Friday. Replies take two days. The office is in Chennai.")
         answer_id = base.create_answer(
             "What are the support details?",
@@ -27,7 +27,7 @@ def run_v2_benchmark() -> dict:
         base.revise_source("policy", "Support is open Tuesday to Friday. Replies take two days. The office is in Chennai.")
         result = v2.revalidate_answer(answer_id)
         return {
-            "benchmark": "answerpatch-v2-controlled-dependency-comparison",
+            "benchmark": "axiom-v2-controlled-dependency-comparison",
             "method": "NLI when configured; otherwise explicitly labelled lexical baseline",
             "note": "A deterministic, hand-authored workflow benchmark; not a general accuracy claim.",
             "selective_revalidation": result,

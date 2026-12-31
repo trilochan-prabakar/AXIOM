@@ -1,17 +1,17 @@
-"""Command-line interface for AnswerPatch V2."""
+"""Command-line interface for AXIOM V2."""
 from __future__ import annotations
 import argparse
 import json
-from .engine import AnswerPatch
+from .engine import AXIOM
 from .ingestion import read_document
 from .evaluation import write_report
-from .v2 import AnswerPatchV2
+from .v2 import AXIOMV2
 from .v2_evaluation import write_v2_report
 from .nli import fit_calibration_file
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="answerpatch", description="Maintain source-grounded answers across source revisions")
-    parser.add_argument("--db", default="answerpatch.db", help="SQLite database path")
+    parser = argparse.ArgumentParser(prog="axiom", description="Maintain source-grounded answers across source revisions")
+    parser.add_argument("--db", default="axiom.db", help="SQLite database path")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init")
     p = sub.add_parser("add-source"); p.add_argument("--name", required=True); p.add_argument("--file", required=True)
@@ -24,7 +24,7 @@ def main() -> None:
     p = sub.add_parser("answer-history"); p.add_argument("--answer-id", type=int, required=True)
     p = sub.add_parser("repair"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--replacement", required=True); p.add_argument("--source", required=True)
     sub.add_parser("sources")
-    p = sub.add_parser("evaluate"); p.add_argument("--output", default="answerpatch-evaluation.json")
+    p = sub.add_parser("evaluate"); p.add_argument("--output", default="axiom-evaluation.json")
     p = sub.add_parser("events"); p.add_argument("--answer-id", type=int, required=True)
     p = sub.add_parser("v2-register-claims"); p.add_argument("--answer-id", type=int, required=True)
     p = sub.add_parser("v2-add-evidence-group"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--group-type", choices=["ALTERNATIVE","JOINT"], required=True); p.add_argument("--members-json", required=True)
@@ -33,11 +33,11 @@ def main() -> None:
     p = sub.add_parser("v2-repair-proposals"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--limit", type=int, default=5); p.add_argument("--lexical-only", action="store_true")
     p = sub.add_parser("v2-commit-repair"); p.add_argument("--answer-id", type=int, required=True); p.add_argument("--claim-ordinal", type=int, required=True); p.add_argument("--evidence-chunk-id", type=int, required=True)
     sub.add_parser("v2-audit-verify")
-    p = sub.add_parser("v2-evaluate"); p.add_argument("--output", default="answerpatch-v2-evaluation.json")
-    p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="answerpatch-nli-calibration.json")
+    p = sub.add_parser("v2-evaluate"); p.add_argument("--output", default="axiom-v2-evaluation.json")
+    p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-nli-calibration.json")
     args = parser.parse_args()
-    app = AnswerPatch(args.db)
-    v2 = AnswerPatchV2(args.db)
+    app = AXIOM(args.db)
+    v2 = AXIOMV2(args.db)
     if args.command == "init": result = {"initialized": True, "database": args.db}
     elif args.command == "add-source": result = {"version_id": app.add_source(args.name, read_document(args.file))}
     elif args.command == "revise-source": result = app.revise_source(args.name, read_document(args.file))

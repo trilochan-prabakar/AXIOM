@@ -150,7 +150,7 @@ def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
 
 def _ingest_document(session: Session, job: BackgroundJob) -> dict:
     """Extract a persisted upload in an isolated process, then commit a source version."""
-    upload_root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
+    upload_root = Path(os.getenv("AXIOM_UPLOAD_DIR", "/tmp/axiom-uploads")).resolve()
     supplied_path = Path(str(job.payload.get("file_path", "")))
     if not supplied_path.is_absolute():
         raise ValueError("Upload job path must be absolute")
@@ -182,7 +182,7 @@ def _ingest_document(session: Session, job: BackgroundJob) -> dict:
 
 def cleanup_terminal_ingest_files(session: Session) -> int:
     """Delete persisted upload bytes only after their durable job is terminal."""
-    root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
+    root = Path(os.getenv("AXIOM_UPLOAD_DIR", "/tmp/axiom-uploads")).resolve()
     jobs = session.scalars(select(BackgroundJob).where(
         BackgroundJob.job_type == "ingest_document", BackgroundJob.status.in_(("completed", "failed"))
     )).all()
@@ -227,11 +227,11 @@ def main() -> None:
     """Run the V3 durable worker until stopped; configure polling via environment."""
     from .database import make_engine, make_session_factory
     logging.basicConfig(
-        level=os.getenv("ANSWERPATCH_LOG_LEVEL", "INFO").upper(),
+        level=os.getenv("AXIOM_LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    logger = logging.getLogger("answerpatch.worker")
-    interval = max(0.25, float(os.getenv("ANSWERPATCH_WORKER_POLL_SECONDS", "2")))
+    logger = logging.getLogger("axiom.worker")
+    interval = max(0.25, float(os.getenv("AXIOM_WORKER_POLL_SECONDS", "2")))
     engine = make_engine()
     factory = make_session_factory(engine)
     logger.info("V3 worker started")

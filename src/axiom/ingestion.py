@@ -73,7 +73,7 @@ def read_document(path: str | Path) -> str:
         if len(reader.pages) > 100:
             raise ValueError("PDF exceeds the 100-page extraction limit")
         page_text = [page.extract_text() or "" for page in reader.pages]
-        if os.getenv("ANSWERPATCH_OCR_ENABLED", "false").lower() == "true":
+        if os.getenv("AXIOM_OCR_ENABLED", "false").lower() == "true":
             empty_pages = [index for index, text in enumerate(page_text) if not text.strip()]
             if empty_pages:
                 try:

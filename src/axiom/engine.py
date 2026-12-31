@@ -1,4 +1,4 @@
-"""Deterministic AnswerPatch baseline workflow."""
+"""Deterministic AXIOM baseline workflow."""
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +17,7 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-class AnswerPatch:
+class AXIOM:
     def __init__(self, db_path: str | Path):
         self.db_path = str(db_path)
         initialize(self.db_path)

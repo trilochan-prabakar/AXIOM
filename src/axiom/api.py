@@ -1,4 +1,4 @@
-"""HTTP API for the AnswerPatch V2 application."""
+"""HTTP API for the AXIOM V2 application."""
 from __future__ import annotations
 import os
 import hmac
@@ -19,9 +19,9 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
-from .engine import AnswerPatch
+from .engine import AXIOM
 from .parser import read_document_isolated
-from .v2 import AnswerPatchV2
+from .v2 import AXIOMV2
 from .claims import extract_atomic_claims
 from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
 from .validation import validate_claim_against_any
@@ -45,27 +45,27 @@ from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
 from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation)
 
-DB_PATH = os.getenv("ANSWERPATCH_DB", "answerpatch.db")
+DB_PATH = os.getenv("AXIOM_DB", "axiom.db")
 MAX_V3_DOCUMENT_CHUNKS = 2000
-app = FastAPI(title="AnswerPatch API", version="3.0.0", docs_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true" else "/redoc")
+app = FastAPI(title="AXIOM API", version="3.0.0", docs_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
 bearer_scheme = HTTPBearer(auto_error=False)
 _metrics_registry = CollectorRegistry()
 _http_requests = Counter(
-    "answerpatch_http_requests_total",
-    "Total HTTP requests handled by this AnswerPatch process.",
+    "axiom_http_requests_total",
+    "Total HTTP requests handled by this AXIOM process.",
     ("method", "route", "status_code"),
     registry=_metrics_registry,
 )
 _http_request_duration = Histogram(
-    "answerpatch_http_request_duration_seconds",
+    "axiom_http_request_duration_seconds",
     "HTTP request duration in seconds.",
     ("method", "route"),
     registry=_metrics_registry,
 )
 _background_jobs = Gauge(
-    "answerpatch_background_jobs",
+    "axiom_background_jobs",
     "Current V3 background job count by lifecycle status.",
     ("status",),
     registry=_metrics_registry,
@@ -73,13 +73,13 @@ _background_jobs = Gauge(
 
 
 def _metrics_enabled() -> bool:
-    return os.getenv("ANSWERPATCH_METRICS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("AXIOM_METRICS_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
-_allowed_hosts = [host.strip() for host in os.getenv("ANSWERPATCH_ALLOWED_HOSTS", "").split(",") if host.strip()]
+_allowed_hosts = [host.strip() for host in os.getenv("AXIOM_ALLOWED_HOSTS", "").split(",") if host.strip()]
 if _allowed_hosts:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed_hosts)
-_allowed_origins = [origin.strip() for origin in os.getenv("ANSWERPATCH_CORS_ORIGINS", "").split(",") if origin.strip()]
+_allowed_origins = [origin.strip() for origin in os.getenv("AXIOM_CORS_ORIGINS", "").split(",") if origin.strip()]
 if _allowed_origins:
     app.add_middleware(CORSMiddleware, allow_origins=_allowed_origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Bootstrap-Token", "X-Request-ID"], expose_headers=["X-Request-ID"])
 
@@ -99,15 +99,15 @@ async def restrict_legacy_routes(request, call_next):
     client_ip = request.client.host if request.client else "unknown"
     try:
         if (
-            os.getenv("ANSWERPATCH_V3_ONLY", "false").lower() == "true"
+            os.getenv("AXIOM_V3_ONLY", "false").lower() == "true"
             and path not in {"/health", "/live", "/ready"}
             and not (path == "/metrics" and _metrics_enabled())
             and not path.startswith("/v3/")
         ):
             response = JSONResponse(status_code=404, content={"detail": "Route not available in V3-only mode"})
         elif path in {"/v3/auth/login", "/v3/auth/change-password", "/v3/auth/accept-invitation", "/v3/bootstrap"}:
-            limit = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_LIMIT", "10")))
-            window = max(1, int(os.getenv("ANSWERPATCH_AUTH_RATE_WINDOW_SECONDS", "60")))
+            limit = max(1, int(os.getenv("AXIOM_AUTH_RATE_LIMIT", "10")))
+            window = max(1, int(os.getenv("AXIOM_AUTH_RATE_WINDOW_SECONDS", "60")))
             bucket = f"{client_ip}:{path}"
             now = time.monotonic()
             with _auth_attempts_lock:
@@ -137,7 +137,7 @@ async def restrict_legacy_routes(request, call_next):
         if _metrics_enabled():
             _http_requests.labels(request.method, route_template, "500").inc()
             _http_request_duration.labels(request.method, route_template).observe(duration_ms / 1000)
-        logging.getLogger("answerpatch.request").error(json.dumps({
+        logging.getLogger("axiom.request").error(json.dumps({
             "event": "http_request_failed",
             "request_id": request_id,
             "method": request.method,
@@ -154,7 +154,7 @@ async def restrict_legacy_routes(request, call_next):
     if _metrics_enabled():
         _http_requests.labels(request.method, route_template, str(response.status_code)).inc()
         _http_request_duration.labels(request.method, route_template).observe(duration_ms / 1000)
-    logging.getLogger("answerpatch.request").info(json.dumps({
+    logging.getLogger("axiom.request").info(json.dumps({
         "event": "http_request",
         "request_id": request_id,
         "method": request.method,
@@ -260,8 +260,8 @@ class V3RepairRequest(StrictRequest):
     replacement_text: str = Field(min_length=1, max_length=4000)
 
 
-engine = AnswerPatch(DB_PATH)
-v2_engine = AnswerPatchV2(DB_PATH)
+engine = AXIOM(DB_PATH)
+v2_engine = AXIOMV2(DB_PATH)
 
 class AskRequest(StrictRequest):
     question: str = Field(min_length=3, max_length=4000)
@@ -296,7 +296,7 @@ class V2RepairCommitRequest(StrictRequest):
 @app.get("/live")
 def liveness():
     """Liveness probe: the API process is accepting requests."""
-    return {"status": "ok", "service": "answerpatch-v3"}
+    return {"status": "ok", "service": "axiom-v3"}
 
 
 @app.get("/metrics")
@@ -324,7 +324,7 @@ def readiness(db: Session = Depends(get_v3_session)):
         db.execute(text("SELECT 1"))
     except Exception as exc:
         raise HTTPException(503, "Database is not ready") from exc
-    return {"status": "ok", "service": "answerpatch-v3", "database": "reachable"}
+    return {"status": "ok", "service": "axiom-v3", "database": "reachable"}
 
 
 @app.post("/v3/bootstrap", status_code=201)
@@ -334,9 +334,9 @@ def v3_bootstrap(
     db: Session = Depends(get_v3_session),
 ):
     """Create the first owner/workspace exactly once, guarded by an operator secret."""
-    configured_token = os.getenv("ANSWERPATCH_BOOTSTRAP_TOKEN", "")
+    configured_token = os.getenv("AXIOM_BOOTSTRAP_TOKEN", "")
     if len(configured_token) < 32:
-        raise HTTPException(503, "Initial bootstrap is disabled until a strong ANSWERPATCH_BOOTSTRAP_TOKEN is configured")
+        raise HTTPException(503, "Initial bootstrap is disabled until a strong AXIOM_BOOTSTRAP_TOKEN is configured")
     if db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(734928104)"))
     if not bootstrap_token or not hmac.compare_digest(bootstrap_token, configured_token):
@@ -809,7 +809,7 @@ def v3_create_document(workspace_id: int, request: V3DocumentCreateRequest, user
         raise HTTPException(413, f"Document exceeds the {MAX_V3_DOCUMENT_CHUNKS}-chunk ingestion limit")
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     if db.bind.dialect.name == "postgresql":
-        lock_key = f"answerpatch:document:{workspace_id}:{name}"
+        lock_key = f"axiom:document:{workspace_id}:{name}"
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:lock_key))"), {"lock_key": lock_key})
     document = db.scalar(
         select(Document).where(Document.workspace_id == workspace_id, Document.name == name).with_for_update()
@@ -867,10 +867,10 @@ async def v3_upload_document(
     if suffix == ".docx" and not data.startswith(b"PK"):
         raise HTTPException(415, "File content does not match DOCX format")
     if db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtext('answerpatch:upload-storage'))"))
-    upload_root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext('axiom:upload-storage'))"))
+    upload_root = Path(os.getenv("AXIOM_UPLOAD_DIR", "/tmp/axiom-uploads")).resolve()
     try:
-        storage_limit = int(os.getenv("ANSWERPATCH_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024)))
+        storage_limit = int(os.getenv("AXIOM_UPLOAD_STORAGE_LIMIT_BYTES", str(1024 * 1024 * 1024)))
         if storage_limit < 1:
             raise ValueError("upload storage limit must be positive")
         upload_root.mkdir(mode=0o700, parents=True, exist_ok=True)

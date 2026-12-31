@@ -13,14 +13,14 @@ from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-DEFAULT_DATABASE_URL = "sqlite:///answerpatch.db"
+DEFAULT_DATABASE_URL = "sqlite:///axiom.db"
 
 
 def database_url(value: str | None = None) -> str:
     """Return a validated SQLAlchemy URL without exposing credentials in errors."""
-    url = value or os.getenv("ANSWERPATCH_DATABASE_URL")
+    url = value or os.getenv("AXIOM_DATABASE_URL")
     if not url:
-        legacy_path = os.getenv("ANSWERPATCH_DB")
+        legacy_path = os.getenv("AXIOM_DB")
         url = f"sqlite:///{os.path.abspath(legacy_path)}" if legacy_path else DEFAULT_DATABASE_URL
     parsed = make_url(url)
     if parsed.drivername.startswith("postgres://"):
@@ -32,7 +32,7 @@ def database_url(value: str | None = None) -> str:
         if parsed.database.endswith("/"):
             raise ValueError("SQLite database URL must identify a file, not a directory")
     if parsed.drivername.split("+")[0] not in {"sqlite", "postgresql"}:
-        raise ValueError("ANSWERPATCH_DATABASE_URL must use SQLite or PostgreSQL")
+        raise ValueError("AXIOM_DATABASE_URL must use SQLite or PostgreSQL")
     return parsed.render_as_string(hide_password=False)
 
 
