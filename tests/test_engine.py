@@ -1,9 +1,9 @@
 import pytest
-from answerpatch.engine import AnswerPatch
+from axiom.engine import AXIOM
 
 
 def test_source_versions_are_immutable_and_identical_ingest_is_idempotent(tmp_path):
-    app=AnswerPatch(tmp_path / "test.db")
+    app=AXIOM(tmp_path / "test.db")
     first=app.add_source("policy","Support is open Monday to Friday.")
     same=app.add_source("policy","Support is open Monday to Friday.")
     second=app.add_source("policy","Support is open Monday to Saturday.")
@@ -12,7 +12,7 @@ def test_source_versions_are_immutable_and_identical_ingest_is_idempotent(tmp_pa
 
 
 def test_maintenance_flags_changed_claim_and_preserves_original_answer(tmp_path):
-    app=AnswerPatch(tmp_path / "test.db")
+    app=AXIOM(tmp_path / "test.db")
     app.add_source("policy","Support is open Monday to Friday. Replies take two days.")
     answer_id=app.create_answer("When is support open?","Support is open Monday to Friday.","policy")
     app.revise_source("policy","Support is open Monday to Saturday. Replies take two days.")
@@ -23,7 +23,7 @@ def test_maintenance_flags_changed_claim_and_preserves_original_answer(tmp_path)
 
 
 def test_unchanged_evidence_revalidates_without_new_answer_version(tmp_path):
-    app=AnswerPatch(tmp_path / "test.db")
+    app=AXIOM(tmp_path / "test.db")
     app.add_source("policy","Support is open Monday to Friday. Replies take two days.")
     answer_id=app.create_answer("Hours?","Support is open Monday to Friday.","policy")
     app.revise_source("policy","Support is open Monday to Friday. Replies take one day.")
@@ -32,7 +32,7 @@ def test_unchanged_evidence_revalidates_without_new_answer_version(tmp_path):
     assert result["new_answer_version"] is None
 
 def test_source_content_can_return_to_an_older_version(tmp_path):
-    app = AnswerPatch(tmp_path / "cycle.db")
+    app = AXIOM(tmp_path / "cycle.db")
     first = app.add_source("policy", "Support is open Monday to Friday.")
     app.add_source("policy", "Support is open Monday to Saturday.")
     third = app.add_source("policy", "Support is open Monday to Friday.")
@@ -43,7 +43,7 @@ def test_source_content_can_return_to_an_older_version(tmp_path):
 def test_historical_source_and_answer_records_are_database_immutable(tmp_path):
     import sqlite3
 
-    app = AnswerPatch(tmp_path / "immutable.db")
+    app = AXIOM(tmp_path / "immutable.db")
     version_id = app.add_source("policy", "Support is open weekdays.")
     answer_id = app.create_answer("Hours?", "Support is open weekdays.", "policy")
     with sqlite3.connect(app.db_path) as db:
@@ -53,7 +53,7 @@ def test_historical_source_and_answer_records_are_database_immutable(tmp_path):
             db.execute("UPDATE answer_versions SET answer_text='tampered' WHERE answer_id=?", (answer_id,))
 
 def test_maintenance_is_idempotent_for_same_source_state(tmp_path):
-    app = AnswerPatch(tmp_path / "idempotent.db")
+    app = AXIOM(tmp_path / "idempotent.db")
     app.add_source("policy", "Support is open Monday to Friday.")
     answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
     app.revise_source("policy", "Support is open Monday to Saturday.")
@@ -65,7 +65,7 @@ def test_maintenance_is_idempotent_for_same_source_state(tmp_path):
 
 
 def test_source_history_is_reconstructable(tmp_path):
-    app = AnswerPatch(tmp_path / "history.db")
+    app = AXIOM(tmp_path / "history.db")
     app.add_source("policy", "Version one.")
     app.revise_source("policy", "Version two.")
     history = app.source_versions("policy")
@@ -73,7 +73,7 @@ def test_source_history_is_reconstructable(tmp_path):
     assert history[0]["content"] == "Version one."
 
 def test_user_approved_repair_changes_only_selected_claim_and_preserves_history(tmp_path):
-    app = AnswerPatch(tmp_path / "repair.db")
+    app = AXIOM(tmp_path / "repair.db")
     app.add_source("policy", "Support is open Monday to Friday. Replies take two days.")
     answer_id = app.create_answer(
         "What are the support details?",
@@ -95,7 +95,7 @@ def test_user_approved_repair_changes_only_selected_claim_and_preserves_history(
 
 
 def test_repair_rejects_text_not_present_in_latest_source(tmp_path):
-    app = AnswerPatch(tmp_path / "repair-reject.db")
+    app = AXIOM(tmp_path / "repair-reject.db")
     app.add_source("policy", "Support is open Monday to Friday.")
     answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
     app.revise_source("policy", "Support is open Monday to Saturday.")
@@ -105,7 +105,7 @@ def test_repair_rejects_text_not_present_in_latest_source(tmp_path):
     assert app.show_answer(answer_id)["version"] == 1
 
 def test_repair_requires_a_current_unresolved_maintenance_decision(tmp_path):
-    app = AnswerPatch(tmp_path / "repair-gate.db")
+    app = AXIOM(tmp_path / "repair-gate.db")
     app.add_source("policy", "Support is open Monday to Friday.")
     answer_id = app.create_answer("Hours?", "Support is open Monday to Friday.", "policy")
     app.revise_source("policy", "Support is open Tuesday to Friday.")
@@ -118,7 +118,7 @@ def test_repair_requires_a_current_unresolved_maintenance_decision(tmp_path):
 def test_answer_citation_maps_to_the_retrieved_evidence_snapshot(tmp_path):
     import sqlite3
 
-    app = AnswerPatch(tmp_path / "citation.db")
+    app = AXIOM(tmp_path / "citation.db")
     app.add_source("handbook", "The emergency phone number is 112. The library closes at 6 PM.")
     retrieved = app.retrieve("emergency phone number", "handbook", limit=2)
     assert retrieved[0]["content"] == "The emergency phone number is 112."

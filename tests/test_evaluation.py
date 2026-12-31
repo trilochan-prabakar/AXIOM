@@ -1,7 +1,7 @@
 import json
 import pytest
 
-from answerpatch.evaluation import binary_metrics, run_reference_benchmark, write_report
+from axiom.evaluation import binary_metrics, run_reference_benchmark, write_report
 
 
 def test_binary_metrics():
