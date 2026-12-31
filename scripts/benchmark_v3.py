@@ -11,15 +11,15 @@ import tempfile
 import time
 from pathlib import Path
 
-from answerpatch.api import _rank_workspace_chunks
-from answerpatch.database import make_engine, make_session_factory
-from answerpatch.models import Base, Document, DocumentVersion, EvidenceChunk, Workspace
+from axiom.api import _rank_workspace_chunks
+from axiom.database import make_engine, make_session_factory
+from axiom.models import Base, Document, DocumentVersion, EvidenceChunk, Workspace
 
 
 def run_benchmark(chunk_count: int = 1000, iterations: int = 100) -> dict:
     if chunk_count < 100 or iterations < 10:
         raise ValueError("chunk_count must be >=100 and iterations must be >=10")
-    with tempfile.TemporaryDirectory(prefix="answerpatch-v3-perf-") as directory:
+    with tempfile.TemporaryDirectory(prefix="axiom-v3-perf-") as directory:
         engine = make_engine(f"sqlite:///{Path(directory) / 'benchmark.db'}")
         Base.metadata.create_all(engine)
         factory = make_session_factory(engine)
@@ -69,7 +69,7 @@ def run_benchmark(chunk_count: int = 1000, iterations: int = 100) -> dict:
     ordered = sorted(samples)
     p95_index = min(len(ordered) - 1, max(0, int(0.95 * len(ordered)) - 1))
     return {
-        "benchmark": "answerpatch-v3-lexical-retrieval-smoke",
+        "benchmark": "axiom-v3-lexical-retrieval-smoke",
         "scope": "SQLite single-process retrieval microbenchmark; not a production capacity or PostgreSQL throughput claim.",
         "environment": {
             "python": sys.version.split()[0],

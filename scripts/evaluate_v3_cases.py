@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-from answerpatch.validation import validate_claim_against_any
+from axiom.validation import validate_claim_against_any
 
 
 def _metrics(expected: list[str], predicted: list[str]) -> dict:
@@ -63,7 +63,7 @@ def run_evaluation(dataset_path: str | Path) -> dict:
             "full_method": full_result.get("method"),
         })
     return {
-        "benchmark": "answerpatch-v3-labelled-source-evolution-baseline",
+        "benchmark": "axiom-v3-labelled-source-evolution-baseline",
         "method": "normalized exact evidence match; no semantic NLI claim",
         "limitations": [
             "Small hand-labelled deterministic fixture, not a representative production dataset.",

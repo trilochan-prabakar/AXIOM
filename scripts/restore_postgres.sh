@@ -11,7 +11,7 @@ if [ "${CONFIRM_RESTORE:-}" != "YES" ]; then
 fi
 echo "Stopping API and worker before restore..."
 docker compose stop api worker
-if ! docker compose exec -T db pg_restore -U answerpatch -d answerpatch --clean --if-exists --no-owner < "$backup"; then
+if ! docker compose exec -T db pg_restore -U axiom -d axiom --clean --if-exists --no-owner < "$backup"; then
   echo "Restore failed. API and worker remain stopped; inspect database state and restore logs." >&2
   exit 1
 fi

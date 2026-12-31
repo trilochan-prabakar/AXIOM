@@ -9,7 +9,7 @@ mkdir -p "$(dirname "$out")"
 umask 077
 tmp="${out}.tmp"
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
-docker compose exec -T db pg_dump -U answerpatch -d answerpatch -Fc > "$tmp"
+docker compose exec -T db pg_dump -U axiom -d axiom -Fc > "$tmp"
 test -s "$tmp"
 mv "$tmp" "$out"
 trap - EXIT HUP INT TERM
