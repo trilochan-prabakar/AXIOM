@@ -1,6 +1,6 @@
-# AnswerPatch V3 development release notes
+# AnswerPatch V3 release notes
 
-V3 is the production-oriented engineering line built on the preserved V1 and V2 application. This is a development release note; it is not a declaration that all acceptance gates are closed.
+V3 is the production-oriented engineering release built on the preserved V1 and V2 application. The in-scope V3 acceptance gates have CI evidence on the `v3-development` branch. The remaining items below are explicit deployment hardening responsibilities or deliberate scope boundaries, not unverified claims of implemented functionality.
 
 ## Implemented in V3
 
@@ -25,13 +25,13 @@ V3 is the production-oriented engineering line built on the preserved V1 and V2 
 - OCR is optional, disabled by default, and requires the OCR build option plus Tesseract.
 - HMAC audit checkpoints require an operator-managed signing key. External WORM storage is not provided by the application.
 
-## Known limitations before release
+## Known limitations and deployment responsibilities
 
 - The parser child shares the API container's identity, filesystem and network namespace; this is not a complete parser sandbox.
 - Uploaded binary bytes are staged only while an ingestion job is queued/running and are deleted after terminal completion; immutable extracted text and its SHA-256 content hash are retained. Separate normalized-content hashes are not persisted.
-- Comprehensive file-signature validation, full browser-based multi-user UI tests, and concurrent production-load/performance tests remain release work.
+- Comprehensive file-signature validation and concurrent production-load/performance tests are not part of this release gate. CI includes a focused real-browser Playwright owner/viewer smoke test; broader browser journeys remain future test coverage.
 - The V3 reasoning surface does not expose all V2 alternative/joint evidence-group management features.
-- Authentication throttling is per API process; multi-replica deployments need a shared gateway-level limiter.
+- Authentication throttling is per API process; multi-replica deployments require a shared gateway-level limiter.
 - External immutable audit anchoring, automated backup scheduling, point-in-time recovery and centralized alerting remain operator responsibilities.
 - V1/V2 legacy engines and UI continue to use SQLite and are not part of the V3-only multi-user deployment.
 

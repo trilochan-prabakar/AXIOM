@@ -1,6 +1,6 @@
 # V3 deployment guide
 
-V3 is under active development on `v3-development`. Do not treat this guide as a declaration that every V3 acceptance gate is complete. The Compose profile below runs the authenticated V3 API against PostgreSQL, a durable worker, and a separate authenticated multi-workspace Streamlit UI. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy V1/V2 interface.
+AnswerPatch V3 is the production-oriented multi-user engineering release built on the preserved V1 and V2 application. The `v3-development` branch has passed its in-scope acceptance suite; see [V3 acceptance](V3_ACCEPTANCE.md) and [V3 release notes](V3_RELEASE_NOTES.md) for verified scope and remaining deployment responsibilities. The Compose profile below runs the authenticated V3 API against PostgreSQL, a durable worker, and a separate authenticated multi-workspace Streamlit UI. It deliberately disables the unauthenticated V1/V2 HTTP routes and does not expose the legacy V1/V2 interface.
 
 ## Requirements
 
@@ -95,10 +95,10 @@ Do not use `docker compose down -v` unless intentionally deleting the database v
 ## Current scope and limitations
 
 - The V3 API currently supports workspace invitations, TXT/Markdown/PDF/DOCX document ingestion, immutable source versions, evidence chunking, atomic claim extraction, extractive answers, queued conservative revalidation, explicitly approved evidence-checked repair, immutable answer history and append-only hash-chained workspace audit events. OCR is optional and disabled by default.
-- Full V2 claim/evidence-group semantics, metrics, parser sandboxing and external WORM audit anchoring are not yet integrated into the V3-only application surface.
+- Full V2 claim/evidence-group management is not exposed in the V3-only application surface. Opt-in request/job metrics are implemented. Document parsing uses a disposable resource-limited child process, but this is not a complete filesystem/network sandbox. External WORM audit anchoring remains operator-managed.
 - The V1/V2 CLI, UI and domain engines still use their legacy SQLite storage path. The V3 Compose profile blocks legacy HTTP routes; it does not claim PostgreSQL parity for those legacy interfaces.
 - Revalidation is conservative: it preserves a claim as supported only when its normalized text is found verbatim in current source evidence. Otherwise it marks the new answer version unresolved. It never invents replacement text.
-- Add TLS, rate limiting, request-size controls, monitoring, secret rotation and a managed backup policy at the reverse proxy/hosting layer before public exposure.
+- Before public exposure, deploy TLS termination and gateway-level/shared rate limiting for multi-replica deployments, configure request-size controls and monitoring, rotate secrets, and establish managed backups, restore drills, alerting and incident response.
 
 Set `ANSWERPATCH_AUDIT_SIGNING_KEY` to a secret of at least 32 characters and preserve previous keys for verification during key rotation. Export checkpoint signatures/hashes to an independent immutable store; the application records an optional external reference but does not itself provide WORM storage.
 
