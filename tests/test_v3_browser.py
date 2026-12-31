@@ -99,12 +99,14 @@ def test_real_browser_owner_and_viewer_ui_sessions_are_isolated(tmp_path):
             owner_page = browser.new_page()
             owner_page.goto(f"http://127.0.0.1:{ui_port}", wait_until="domcontentloaded")
             _login(owner_page, "browser-owner@example.test", owner_password)
+            owner_page.get_by_role("tab", name="Documents").click()
             owner_page.get_by_text("Upload TXT, Markdown, PDF or DOCX").wait_for(timeout=10_000)
             assert owner_page.get_by_role("button", name="Ingest document").count() == 1
 
             viewer_page = browser.new_page()
             viewer_page.goto(f"http://127.0.0.1:{ui_port}", wait_until="domcontentloaded")
             _login(viewer_page, "browser-viewer@example.test", viewer_password)
+            viewer_page.get_by_role("tab", name="Documents").click()
             assert viewer_page.get_by_text("Upload TXT, Markdown, PDF or DOCX").count() == 0
             assert viewer_page.get_by_role("button", name="Ingest document").count() == 0
         finally:
