@@ -179,10 +179,23 @@ def main() -> None:
             if upload and uploaded is not None:
                 try:
                     result = _client().upload(workspace_id, uploaded.name, uploaded.getvalue())
-                    st.success(f"{result['name']} · version {result['version_number']} · {result['chunk_count']} evidence chunks")
+                    st.session_state["v3_last_ingest_job_id"] = result["job_id"]
+                    st.session_state["v3_last_ingest_workspace_id"] = workspace_id
+                    st.success(f"Upload queued as job #{result['job_id']}. Extraction will run in the background.")
                     st.rerun()
                 except APIError as exc:
                     st.error(str(exc))
+        if st.session_state.get("v3_last_ingest_workspace_id") == workspace_id:
+            ingest_job_id = st.session_state.get("v3_last_ingest_job_id")
+            if ingest_job_id:
+                st.caption(f"Latest ingestion job: #{ingest_job_id}")
+                if st.button("Refresh ingestion status", key=f"refresh_ingest_{ingest_job_id}"):
+                    try:
+                        st.session_state["v3_ingest_job_detail"] = _call("GET", f"{root}/jobs/{ingest_job_id}")
+                    except APIError as exc:
+                        st.error(str(exc))
+                if st.session_state.get("v3_ingest_job_detail"):
+                    st.json(st.session_state["v3_ingest_job_detail"])
         try:
             documents = _call("GET", f"{root}/documents")
             st.dataframe(documents, use_container_width=True, hide_index=True)
