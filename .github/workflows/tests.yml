@@ -10,20 +10,20 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: answerpatch
-          POSTGRES_PASSWORD: answerpatch-ci
-          POSTGRES_DB: answerpatch
+          POSTGRES_USER: axiom
+          POSTGRES_PASSWORD: axiom-ci
+          POSTGRES_DB: axiom
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U answerpatch -d answerpatch"
+          --health-cmd "pg_isready -U axiom -d axiom"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      ANSWERPATCH_DATABASE_URL: postgresql+psycopg://answerpatch:answerpatch-ci@localhost:5432/answerpatch
-      ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
-      ANSWERPATCH_BOOTSTRAP_TOKEN: answerpatch-ci-bootstrap-token-that-is-long-enough
+      AXIOM_DATABASE_URL: postgresql+psycopg://axiom:axiom-ci@localhost:5432/axiom
+      AXIOM_POSTGRES_PASSWORD: axiom-ci
+      AXIOM_BOOTSTRAP_TOKEN: axiom-ci-bootstrap-token-that-is-long-enough
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,38 +43,38 @@ jobs:
       - name: Run reproducible application demo
         run: python examples/run_demo.py
       - name: Run reference evaluation
-        run: answerpatch --db /tmp/answerpatch-ci.db evaluate --output /tmp/answerpatch-evaluation.json
+        run: axiom --db /tmp/axiom-ci.db evaluate --output /tmp/axiom-evaluation.json
       - name: Run V2 selective-maintenance benchmark
-        run: answerpatch --db /tmp/answerpatch-v2-ci.db v2-evaluate --output /tmp/answerpatch-v2-evaluation.json
+        run: axiom --db /tmp/axiom-v2-ci.db v2-evaluate --output /tmp/axiom-v2-evaluation.json
       - name: Run V3 retrieval performance smoke benchmark
-        run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/answerpatch-v3-performance.json
+        run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/axiom-v3-performance.json
       - name: Publish V3 performance smoke results
         uses: actions/upload-artifact@v4
         with:
-          name: answerpatch-v3-performance
-          path: /tmp/answerpatch-v3-performance.json
+          name: axiom-v3-performance
+          path: /tmp/axiom-v3-performance.json
           if-no-files-found: error
       - name: Run labelled V3 source-evolution evaluation
-        run: python scripts/evaluate_v3_cases.py --output /tmp/answerpatch-v3-evaluation.json
+        run: python scripts/evaluate_v3_cases.py --output /tmp/axiom-v3-evaluation.json
       - name: Publish V3 evaluation results
         uses: actions/upload-artifact@v4
         with:
-          name: answerpatch-v3-evaluation
-          path: /tmp/answerpatch-v3-evaluation.json
+          name: axiom-v3-evaluation
+          path: /tmp/axiom-v3-evaluation.json
           if-no-files-found: error
       - name: Verify PostgreSQL backup and restore
         env:
-          PGPASSWORD: answerpatch-ci
+          PGPASSWORD: axiom-ci
         run: |
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump -h 127.0.0.1 -U answerpatch -d answerpatch -Fc -f /backup/answerpatch-ci.dump
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h 127.0.0.1 -U answerpatch answerpatch_restore
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_restore -h 127.0.0.1 -U answerpatch -d answerpatch_restore --no-owner /backup/answerpatch-ci.dump
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql -h 127.0.0.1 -U answerpatch -d answerpatch_restore -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"
-          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 dropdb -h 127.0.0.1 -U answerpatch answerpatch_restore
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_dump -h 127.0.0.1 -U axiom -d axiom -Fc -f /backup/axiom-ci.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 createdb -h 127.0.0.1 -U axiom axiom_restore
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" -v "$RUNNER_TEMP:/backup" postgres:16 pg_restore -h 127.0.0.1 -U axiom -d axiom_restore --no-owner /backup/axiom-ci.dump
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 psql -h 127.0.0.1 -U axiom -d axiom_restore -v ON_ERROR_STOP=1 -c "SELECT version_num FROM alembic_version"
+          docker run --rm --network host -e PGPASSWORD="$PGPASSWORD" postgres:16 dropdb -h 127.0.0.1 -U axiom axiom_restore
       - name: Validate Docker Compose configuration
         env:
-          ANSWERPATCH_POSTGRES_PASSWORD: answerpatch-ci
-          ANSWERPATCH_BOOTSTRAP_TOKEN: answerpatch-ci-bootstrap-token-that-is-long-enough
+          AXIOM_POSTGRES_PASSWORD: axiom-ci
+          AXIOM_BOOTSTRAP_TOKEN: axiom-ci-bootstrap-token-that-is-long-enough
         run: docker compose config --quiet
       - name: Build Docker image
-        run: docker build -t answerpatch:v3 .
+        run: docker build -t axiom:v3 .

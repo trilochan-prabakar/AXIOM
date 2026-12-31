@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 ARG INSTALL_NLI=false
 ARG INSTALL_OCR=false
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ANSWERPATCH_DB=/data/answerpatch.db
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AXIOM_DB=/data/axiom.db
 WORKDIR /app
 COPY pyproject.toml README.md alembic.ini ./
 COPY migrations ./migrations
@@ -14,8 +14,8 @@ RUN if [ "$INSTALL_OCR" = "true" ]; then apt-get update && apt-get install -y --
        else python -m pip install --no-cache-dir .; fi \
     && chmod +x docker-entrypoint.sh \
     && mkdir -p /data /uploads \
-    && useradd --create-home --uid 10001 answerpatch \
-    && chown -R answerpatch:answerpatch /app /data /uploads
+    && useradd --create-home --uid 10001 axiom \
+    && chown -R axiom:axiom /app /data /uploads
 USER 10001:10001
 EXPOSE 8501 8000
 CMD ["./docker-entrypoint.sh"]

@@ -3,7 +3,7 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "answerpatch"
+name = "axiom"
 version = "3.0.0.dev0"
 description = "Source-aware RAG answer maintenance and selective claim revalidation"
 readme = "README.md"
@@ -27,9 +27,9 @@ nli = ["transformers>=4.44", "torch>=2.2"]
 ocr = ["pytesseract>=0.3.13", "Pillow>=10.0", "PyMuPDF>=1.24"]
 
 [project.scripts]
-answerpatch = "answerpatch.cli:main"
-answerpatch-v3-worker = "answerpatch.worker:main"
-answerpatch-v3-ui = "answerpatch.ui_v3:main"
+axiom = "axiom.cli:main"
+axiom-v3-worker = "axiom.worker:main"
+axiom-v3-ui = "axiom.ui_v3:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

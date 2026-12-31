@@ -1,10 +1,10 @@
-# AnswerPatch
+# AXIOM
 
 **Current release: V2.0.0**
 
 **Atomic-Claim-Level Selective Revalidation and Repair of Previously Generated RAG Answers Under Source Evolution**
 
-AnswerPatch maintains previously generated, source-grounded answers as their source documents evolve. It stores immutable source and answer versions, records claim-to-evidence provenance, detects source changes, and selectively revalidates claims whose evidence may have changed.
+AXIOM maintains previously generated, source-grounded answers as their source documents evolve. It stores immutable source and answer versions, records claim-to-evidence provenance, detects source changes, and selectively revalidates claims whose evidence may have changed.
 
 V1 is a local-first application with a Streamlit interface, FastAPI service, CLI, SQLite persistence, document ingestion, retrieval, grounded answer generation, source versioning and maintenance audit history.
 
@@ -32,8 +32,8 @@ V2 adds an advanced claim/evidence reasoning layer while retaining the complete 
 
 - Deterministic atomic-clause extraction and claim lineage candidates across immutable answer versions.
 - Explicit ALTERNATIVE (OR) and JOINT (AND) evidence groups, with SUPPORTS, CONTRADICTS and CONTEXTUALIZES relationships.
-- Optional Hugging Face NLI validation with entailment, contradiction and neutral scores. Install with `python -m pip install -e ".[nli]"` and set `ANSWERPATCH_NLI_MODEL` to a supported NLI model. No model is downloaded implicitly.
-- Optional provider-backed semantic claim decomposition. Set `ANSWERPATCH_CLAIM_EXTRACTION_MODE=semantic` to use the configured OpenAI-compatible LLM endpoint; the default is transparent deterministic decomposition.
+- Optional Hugging Face NLI validation with entailment, contradiction and neutral scores. Install with `python -m pip install -e ".[nli]"` and set `AXIOM_NLI_MODEL` to a supported NLI model. No model is downloaded implicitly.
+- Optional provider-backed semantic claim decomposition. Set `AXIOM_CLAIM_EXTRACTION_MODE=semantic` to use the configured OpenAI-compatible LLM endpoint; the default is transparent deterministic decomposition.
 - Human-approved V2 repair commits that recheck current source version and evidence validation before creating a new immutable answer version.
 - Temperature scaling and expected calibration error utilities. Fit temperature on a held-out calibration set; the default temperature is not calibrated.
 - Current-version alternative evidence retrieval when a linked evidence chunk has disappeared. Unchanged chunk hashes are preserved without revalidation.
@@ -46,15 +46,15 @@ Without an NLI model, validation explicitly uses the lexical baseline and does n
 ### V2 CLI
 
 ```bash
-answerpatch --db answerpatch.db v2-register-claims --answer-id 1
-answerpatch --db answerpatch.db v2-add-evidence-group --answer-id 1 --claim-ordinal 0 --group-type ALTERNATIVE --members-json '[{"evidence_chunk_id":1,"relationship":"SUPPORTS"}]'
-answerpatch --db answerpatch.db v2-validate-claim --answer-id 1 --claim-ordinal 0
-answerpatch --db answerpatch.db v2-revalidate --answer-id 1
-answerpatch --db answerpatch.db v2-repair-proposals --answer-id 1 --claim-ordinal 0
-answerpatch --db answerpatch.db v2-commit-repair --answer-id 1 --claim-ordinal 0 --evidence-chunk-id 12
-answerpatch --db answerpatch.db v2-audit-verify
-answerpatch --db answerpatch.db v2-evaluate --output v2-evaluation.json
-answerpatch --db answerpatch.db v2-fit-calibration --input calibration-data.json --output nli-calibration.json
+axiom --db axiom.db v2-register-claims --answer-id 1
+axiom --db axiom.db v2-add-evidence-group --answer-id 1 --claim-ordinal 0 --group-type ALTERNATIVE --members-json '[{"evidence_chunk_id":1,"relationship":"SUPPORTS"}]'
+axiom --db axiom.db v2-validate-claim --answer-id 1 --claim-ordinal 0
+axiom --db axiom.db v2-revalidate --answer-id 1
+axiom --db axiom.db v2-repair-proposals --answer-id 1 --claim-ordinal 0
+axiom --db axiom.db v2-commit-repair --answer-id 1 --claim-ordinal 0 --evidence-chunk-id 12
+axiom --db axiom.db v2-audit-verify
+axiom --db axiom.db v2-evaluate --output v2-evaluation.json
+axiom --db axiom.db v2-fit-calibration --input calibration-data.json --output nli-calibration.json
 ```
 
 ### V2 API
@@ -81,34 +81,34 @@ python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # Linux/macOS: source .venv/bin/activate
 python -m pip install -e ".[dev]"
-answerpatch --db answerpatch.db init
-answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
-answerpatch --db answerpatch.db ask --source handbook --question "When is support available?"
-answerpatch --db answerpatch.db sources
+axiom --db axiom.db init
+axiom --db axiom.db add-source --name handbook --file examples/handbook_v1.txt
+axiom --db axiom.db ask --source handbook --question "When is support available?"
+axiom --db axiom.db sources
 ```
 
 Launch the interface:
 
 ```bash
-streamlit run src/answerpatch/ui.py
+streamlit run src/axiom/ui.py
 ```
 
 Launch the API separately:
 
 ```bash
-uvicorn answerpatch.api:app --reload
+uvicorn axiom.api:app --reload
 ```
 
 API documentation is available at `/docs`.
 
 ## Optional LLM generation
 
-Without provider configuration, AnswerPatch uses clearly labelled extractive generation. To enable an OpenAI-compatible endpoint, set:
+Without provider configuration, AXIOM uses clearly labelled extractive generation. To enable an OpenAI-compatible endpoint, set:
 
 ```bash
-ANSWERPATCH_LLM_BASE_URL=https://your-provider.example/v1
-ANSWERPATCH_LLM_API_KEY=your-key
-ANSWERPATCH_LLM_MODEL=your-model
+AXIOM_LLM_BASE_URL=https://your-provider.example/v1
+AXIOM_LLM_API_KEY=your-key
+AXIOM_LLM_MODEL=your-model
 ```
 
 The adapter sends only retrieved evidence and asks the model to cite evidence IDs. Provider output is persisted with its retrieval evidence. Never commit API keys to Git.
@@ -128,15 +128,15 @@ A source change is an impact signal, not proof that a claim is false. V1's valid
 ## CLI
 
 ```bash
-answerpatch --db answerpatch.db add-source --name handbook --file examples/handbook_v1.txt
-answerpatch --db answerpatch.db ask --source handbook --question "When is support available?"
-answerpatch --db answerpatch.db revise-source --name handbook --file examples/handbook_v2.txt
-answerpatch --db answerpatch.db maintain --answer-id 1
-answerpatch --db answerpatch.db show-answer --answer-id 1
-answerpatch --db answerpatch.db answer-history --answer-id 1
-answerpatch --db answerpatch.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is available Monday to Saturday." --source handbook
-answerpatch --db answerpatch.db events --answer-id 1
-answerpatch --db answerpatch.db evaluate --output evaluation.json
+axiom --db axiom.db add-source --name handbook --file examples/handbook_v1.txt
+axiom --db axiom.db ask --source handbook --question "When is support available?"
+axiom --db axiom.db revise-source --name handbook --file examples/handbook_v2.txt
+axiom --db axiom.db maintain --answer-id 1
+axiom --db axiom.db show-answer --answer-id 1
+axiom --db axiom.db answer-history --answer-id 1
+axiom --db axiom.db repair --answer-id 1 --claim-ordinal 0 --replacement "Support is available Monday to Saturday." --source handbook
+axiom --db axiom.db events --answer-id 1
+axiom --db axiom.db evaluate --output evaluation.json
 ```
 
 ## Docker
@@ -145,7 +145,7 @@ The Compose deployment runs the authenticated V3 application surface with Postgr
 
 ```bash
 cp .env.example .env
-# Set strong ANSWERPATCH_POSTGRES_PASSWORD and ANSWERPATCH_BOOTSTRAP_TOKEN values in .env.
+# Set strong AXIOM_POSTGRES_PASSWORD and AXIOM_BOOTSTRAP_TOKEN values in .env.
 docker compose up --build -d
 docker compose ps
 ```
@@ -153,9 +153,9 @@ docker compose ps
 - V3 Streamlit UI: http://127.0.0.1:8501
 - V3 API health: http://127.0.0.1:8000/v3/health
 - The V3-only Compose profile disables legacy routes and the interactive API schema; use the V3 API reference in [V3 deployment](docs/V3_DEPLOYMENT.md).
-- Complete the one-time owner/workspace setup in the UI's **First-time setup** tab, then remove `ANSWERPATCH_BOOTSTRAP_TOKEN` from the runtime environment and restart the API.
+- Complete the one-time owner/workspace setup in the UI's **First-time setup** tab, then remove `AXIOM_BOOTSTRAP_TOKEN` from the runtime environment and restart the API.
 
-PostgreSQL data is stored in the persistent `answerpatch-postgres` volume. The legacy V1/V2 Streamlit interface remains available separately with `streamlit run src/answerpatch/ui.py` when running the local SQLite application.
+PostgreSQL data is stored in the persistent `axiom-postgres` volume. The legacy V1/V2 Streamlit interface remains available separately with `streamlit run src/axiom/ui.py` when running the local SQLite application.
 
 ## Tests
 
@@ -191,7 +191,7 @@ Read [docs/SECURITY.md](docs/SECURITY.md) before deployment. V1 is local-first a
 
 ## Repository structure
 
-- `src/answerpatch/` — domain engine, storage, ingestion, retrieval, API, UI and CLI.
+- `src/axiom/` — domain engine, storage, ingestion, retrieval, API, UI and CLI.
 - `tests/` — unit, integration and workflow tests.
 - `examples/` — versioned demonstration sources.
 - `docs/` — architecture and evaluation protocol.
