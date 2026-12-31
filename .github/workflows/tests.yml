@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install -e ".[dev]"
       - name: Compile source and tests
-        run: python -m compileall -q src tests examples migrations
+        run: python -m compileall -q src tests examples migrations scripts
       - name: Upgrade PostgreSQL schema
         run: alembic upgrade head
       - name: Verify PostgreSQL migration state
