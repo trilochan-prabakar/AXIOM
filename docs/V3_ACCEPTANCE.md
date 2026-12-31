@@ -78,7 +78,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] V3 architecture and migration design are documented.
 - [x] Deployment, configuration, secret management, operations, backup/restore and security guides are documented.
 - [x] V3 release notes distinguish implemented functionality from optional integrations and known limitations.
-- [ ] V3 acceptance checklist is fully evidenced before merge.
+- [x] All in-scope V3 acceptance criteria have CI evidence; explicit data-retention and V2 evidence-group scope decisions are recorded, and remaining deployment limitations are listed in the release notes.
 - [ ] V3 is merged into `main` only after required CI checks pass; V1/V2 release artifacts and compatibility are preserved.
 
 ## Implementation policy
