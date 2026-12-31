@@ -65,7 +65,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] V3 Streamlit surface is separate from V1/V2 and uses bearer-authenticated API calls for login, bootstrap, invitation acceptance, workspace selection/creation, document ingestion, Q&A, answer history, evidence inspection, revalidation jobs, approved repair and audit verification.
 - [x] V3 HTTP client tests cover bearer headers, JSON requests, multipart uploads, API errors, bootstrap-token headers and invitation session creation.
 - [x] Streamlit AppTest smoke covers the V3 login screen, successful authentication, workspace loading and isolated owner/viewer sessions with role-specific controls.
-- [ ] Real-browser end-to-end UI tests across distinct roles and sessions remain a pre-deployment verification item; API-level tenant/RBAC tests and AppTest session isolation are in CI.
+- [x] Real-browser Playwright end-to-end test starts the API and Streamlit UI, signs in as separate owner/viewer users, and verifies role-specific document-ingestion controls; API-level tenant/RBAC tests also run in CI.
 - [x] Request-correlation and liveness/readiness behavior have focused automated API tests.
 - [x] API tests cover multi-user workspace isolation and RBAC; PostgreSQL integration tests cover concurrent writes and idempotent jobs; worker tests cover retry/recovery; provider tests inject transient HTTP failures. Full browser-level UI tests remain a separate pending gate.
 - [x] Security regression tests pass, covering authentication bypass, workspace/tenant access denial, role restrictions, upload abuse, parser limits and provider prompt-injection boundaries.
