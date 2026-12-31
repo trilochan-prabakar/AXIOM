@@ -25,9 +25,9 @@ class FakeV3Client:
 
 
 def _login(app, email):
-    app.text_input[1].set_value(email)
-    app.text_input[2].set_value("long-enough-password")
-    app.button[0].click().run()
+    next(item for item in app.text_input if item.label == "Email address").set_value(email)
+    next(item for item in app.text_input if item.label == "Password").set_value("long-enough-password")
+    next(item for item in app.button if item.label == "Sign in").click().run()
 
 
 def test_v3_ui_renders_unauthenticated_entry_surface():
