@@ -44,6 +44,14 @@ jobs:
         run: answerpatch --db /tmp/answerpatch-ci.db evaluate --output /tmp/answerpatch-evaluation.json
       - name: Run V2 selective-maintenance benchmark
         run: answerpatch --db /tmp/answerpatch-v2-ci.db v2-evaluate --output /tmp/answerpatch-v2-evaluation.json
+      - name: Run V3 retrieval performance smoke benchmark
+        run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/answerpatch-v3-performance.json
+      - name: Publish V3 performance smoke results
+        uses: actions/upload-artifact@v4
+        with:
+          name: answerpatch-v3-performance
+          path: /tmp/answerpatch-v3-performance.json
+          if-no-files-found: error
       - name: Verify PostgreSQL backup and restore
         env:
           PGPASSWORD: answerpatch-ci
