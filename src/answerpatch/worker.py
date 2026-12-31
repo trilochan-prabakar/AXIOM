@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import time
+from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .jobs import claim_next_job, complete_job, fail_job, recover_stale_jobs
@@ -12,7 +13,7 @@ from .audit import append_v3_audit_event
 from .validation import validate_claim_against_any
 from .models import (
     Answer, AnswerVersion, BackgroundJob, ClaimOccurrence, Document,
-    DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent,
+    DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User,
 )
 
 
@@ -147,6 +148,57 @@ def _revalidate_answer(session: Session, job: BackgroundJob) -> dict:
     return {"answer_id": answer.id, "answer_version": next_version.version_number, "decisions": outcomes}
 
 
+def _ingest_document(session: Session, job: BackgroundJob) -> dict:
+    """Extract a persisted upload in an isolated process, then commit a source version."""
+    upload_root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
+    supplied_path = Path(str(job.payload.get("file_path", "")))
+    if not supplied_path.is_absolute():
+        raise ValueError("Upload job path must be absolute")
+    path = supplied_path.resolve(strict=True)
+    try:
+        path.relative_to(upload_root)
+    except ValueError as exc:
+        raise ValueError("Upload job path escaped the configured upload directory") from exc
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("Upload job file is unavailable or unsafe")
+    suffix = str(job.payload.get("suffix", "")).lower()
+    if suffix not in {".txt", ".md", ".pdf", ".docx"} or path.suffix.lower() != suffix:
+        raise ValueError("Upload job file type does not match its metadata")
+    from .parser import read_document_isolated
+    content = read_document_isolated(path)
+    if len(content) > 2_000_000:
+        raise ValueError("Extracted document text exceeds the 2,000,000 character limit")
+    user = session.get(User, job.actor_user_id)
+    if user is None or not user.is_active:
+        raise ValueError("Upload actor is missing or inactive")
+    from .api import V3DocumentCreateRequest, v3_create_document
+    name = str(job.payload.get("document_name", "")).strip()[:200]
+    if not name:
+        raise ValueError("Upload job document name is blank")
+    return v3_create_document(job.workspace_id, V3DocumentCreateRequest(name=name, content=content), user, session)
+
+
+def cleanup_terminal_ingest_files(session: Session) -> int:
+    """Delete persisted upload bytes only after their durable job is terminal."""
+    root = Path(os.getenv("ANSWERPATCH_UPLOAD_DIR", "/tmp/answerpatch-uploads")).resolve()
+    jobs = session.scalars(select(BackgroundJob).where(
+        BackgroundJob.job_type == "ingest_document", BackgroundJob.status.in_(("completed", "failed"))
+    )).all()
+    cleaned = 0
+    for job in jobs:
+        payload = dict(job.payload or {})
+        raw_path = payload.pop("file_path", None)
+        if raw_path:
+            candidate = Path(raw_path).resolve()
+            try:
+                candidate.relative_to(root)
+            except ValueError:
+                continue
+            candidate.unlink(missing_ok=True)
+            cleaned += 1
+            job.payload = payload
+    return cleaned
+
 def process_one(session: Session) -> dict | None:
     claimed = claim_next_job(session)
     if claimed is None:
@@ -157,6 +209,8 @@ def process_one(session: Session) -> dict | None:
         with session.begin_nested():
             if job.job_type == "revalidate_answer":
                 result = _revalidate_answer(session, job)
+            elif job.job_type == "ingest_document":
+                result = _ingest_document(session, job)
             else:
                 raise ValueError(f"Unsupported job type: {job.job_type}")
             complete_job(session, job_id, lease)
@@ -189,6 +243,11 @@ def main() -> None:
             with factory() as session:
                 outcome = process_one(session)
                 session.commit()
+            with factory() as session:
+                cleaned = cleanup_terminal_ingest_files(session)
+                session.commit()
+            if cleaned:
+                logger.info("Cleaned %s terminal upload files", cleaned)
             if outcome is None:
                 time.sleep(interval)
             else:
