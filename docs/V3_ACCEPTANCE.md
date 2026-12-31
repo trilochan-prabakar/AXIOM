@@ -8,9 +8,9 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - V1/V2 source and their existing SQLite audit implementation are preserved; V2 regression tests are still part of CI.
 - V3 has SQLAlchemy 2.x models, explicit transaction helpers, Alembic migrations, PostgreSQL 16 CI, and a tested SQLite V1/V2 migration path.
 - The V3-only deployment uses PostgreSQL, bearer sessions, password rotation, one-time bootstrap, invitation tokens, workspace RBAC, configurable host/CORS policy, and configurable per-process authentication rate limiting.
-- V3 supports bounded TXT/Markdown/PDF/DOCX ingestion, optional Tesseract OCR, source versioning, evidence chunking, atomic claim extraction, extractive answers, durable revalidation jobs, conservative source rechecks, explicit evidence-checked repair, immutable answer history, and per-workspace hash-chained audit events with optional HMAC-signed checkpoints.
+- V3 supports bounded TXT/Markdown/PDF/DOCX uploads staged for durable background extraction, optional Tesseract OCR, source versioning, evidence chunking, atomic claim extraction, extractive answers, durable ingestion and revalidation jobs, conservative source rechecks, explicit evidence-checked repair, immutable answer history, and per-workspace hash-chained audit events with optional HMAC-signed checkpoints.
 - PostgreSQL CI exercises end-to-end document/answer/revalidation/repair flows, concurrent document version allocation and job idempotency, plus a real `pg_dump`/`pg_restore` round trip.
-- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; complete parser sandboxing, comprehensive file-signature validation, provider fault-injection, shared/distributed rate limiting, performance testing, and external WORM checkpoint anchoring remain incomplete. V3 parsing now uses a disposable child process with a 30-second wall-clock deadline and POSIX CPU/address-space/file-descriptor limits.
+- Important gaps remain: the legacy V1/V2 domain engines and UI still use SQLite and are not exposed by the V3-only multi-user Compose profile; the separate V3 Streamlit UI uses the authenticated V3 API; V3 answers default to extractive mode with an optional citation-grounded OpenAI-compatible generator and conservative optional NLI validation/calibration; V3 does not yet expose V2 alternative/joint evidence-group management; OCR is optional; complete parser sandboxing, comprehensive file-signature validation, shared/distributed rate limiting, performance testing, full authenticated browser testing, and external WORM checkpoint anchoring remain incomplete. Provider request timeouts, bounded retries, response-size/context limits and prompt-injection boundary tests are implemented; Compose API/UI/worker services use read-only roots, dropped capabilities and resource limits. V3 parsing now uses a disposable child process with a 30-second wall-clock deadline and POSIX CPU/address-space/file-descriptor limits.
 - A green CI run validates only the exact commit shown on that run. The checklist below remains the release gate; V3 is not yet declared complete or merged.
 
 ## Release gates
@@ -32,8 +32,8 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] CORS and trusted hosts are explicit/configurable; V3 uses bearer headers rather than cookies and does not trust forwarded proxy headers by default.
 - [x] Uploads have byte and extracted-text limits; PDF page count is capped; DOCX package member paths, duplicate names, encryption, entry count, expanded size and compression ratio are checked before parsing.
 - [x] Parsing is isolated in a disposable child process with a hard wall-clock timeout and POSIX CPU, address-space and file-descriptor limits; complete container/network/filesystem sandboxing and comprehensive file-signature validation remain incomplete.
-- [ ] Prompt-injection boundaries treat document contents and retrieved evidence as untrusted data.
-- [ ] Security tests cover authentication bypass, privilege escalation, IDOR/tenant escape, upload abuse and injection cases.
+- [x] Provider prompts explicitly delimit retrieved evidence as untrusted data and instruct the model to ignore embedded commands; regression tests verify the boundary. This is defense-in-depth, not a complete prompt-injection solution.
+- [x] Security regression tests cover authentication bypass, workspace/tenant access denial, role restrictions, upload abuse, parser limits and provider prompt-injection boundaries.
 
 ### 3. Document and evidence pipeline
 - [ ] PDF/DOCX extraction is robust, bounded and deterministic; OCR is optional, explicit and observable.
@@ -43,7 +43,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] V3 evidence provenance points to immutable source-version snapshots.
 
 ### 4. Claim/evidence reasoning
-- [ ] Provider interfaces are explicit, configurable and timeout/retry bounded.
+- [x] OpenAI-compatible provider calls have configurable timeouts, bounded retries, request-context limits, response-size caps and sanitized errors.
 - [ ] NLI model and calibration metadata are recorded with decisions; lexical fallback never claims semantic entailment.
 - [ ] Evidence group semantics remain conservative for alternatives, joint support, contradiction and contextual evidence.
 - [x] V3 repairs require a current-source evidence recheck, editor authorization and an explicit repair request.
@@ -51,7 +51,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [ ] V1/V2 behavior and history remain readable and preserved.
 
 ### 5. Jobs, reliability and operations
-- [ ] Long-running ingestion, revalidation and repair-proposal work runs through durable background jobs.
+- [x] File ingestion and answer revalidation run through durable background jobs with database-backed leases, bounded retries and stale-lease recovery. V3 repair is an explicit synchronous editor-approved operation rather than an automated proposal-generation job.
 - [x] Durable revalidation jobs have explicit states, idempotency keys, bounded retries, failure records and stale-lease recovery.
 - [x] Structured request logs include a validated request ID, method, path, status, duration and peer IP without logging credentials, query strings or document contents; responses return `X-Request-ID`.
 - [x] Liveness (`/live`) is separate from database readiness (`/ready`); Compose gates API-dependent services on readiness.
@@ -66,7 +66,7 @@ V3 is the production-oriented engineering release built on the completed V1 and 
 - [x] V3 HTTP client tests cover bearer headers, JSON requests, multipart uploads, API errors, bootstrap-token headers and invitation session creation.
 - [ ] Full authenticated UI workflow smoke and multi-user browser tests remain pending.
 - [x] Request-correlation and liveness/readiness behavior have focused automated API tests.
-- [ ] Multi-user isolation, RBAC, concurrent writes, retry/restart and fault-injection tests pass.
+- [x] API tests cover multi-user workspace isolation and RBAC; PostgreSQL integration tests cover concurrent writes and idempotent jobs; worker tests cover retry/recovery; provider tests inject transient HTTP failures. Full browser-level UI tests remain a separate pending gate.
 - [ ] Security regression tests pass.
 - [ ] Performance tests publish reproducible workload, environment and measured results.
 - [ ] Evaluation includes labelled source-evolution cases, selective-vs-full baselines and transparent limitations.

@@ -63,7 +63,7 @@ The response contains an opaque bearer token. Store it securely; the database st
 - `PUT /v3/workspaces/{workspace_id}/members/{user_id}` — change a member role.
 - `DELETE /v3/workspaces/{workspace_id}/members/{user_id}` — remove a member; the last owner cannot be removed.
 - `POST /v3/workspaces/{workspace_id}/documents` — create a document version from text.
-- `POST /v3/workspaces/{workspace_id}/documents/upload` — upload bounded TXT, Markdown, PDF or DOCX files.
+- `POST /v3/workspaces/{workspace_id}/documents/upload` — accept a bounded TXT, Markdown, PDF or DOCX upload and return `202 Accepted` with a durable ingestion job ID; poll `GET /v3/workspaces/{workspace_id}/jobs/{job_id}` for status.
 - `GET /v3/workspaces/{workspace_id}/documents` — list documents.
 - `GET /v3/workspaces/{workspace_id}/documents/{document_id}/evidence` — inspect versioned evidence chunks.
 - `GET /v3/workspaces/{workspace_id}/answers/{answer_id}/claims/{ordinal}/evidence` — inspect claim evidence snapshots.
