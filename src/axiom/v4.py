@@ -344,7 +344,7 @@ def _split_merge_candidates(
         )
         # A structural split must explain materially more prior content than
         # the best individual target; shared subject words alone are insufficient.
-        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.15:
+        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
             transitions.append(V4Transition(
                 (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
                 ("multiple target propositions jointly cover prior proposition content",),
@@ -376,7 +376,7 @@ def _split_merge_candidates(
         )
         # A merge must add complementary source coverage beyond the strongest
         # individual predecessor, not merely share generic subject tokens.
-        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.15:
+        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
             transitions.append(V4Transition(
                 tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
                 ("target proposition combines content from multiple prior propositions",),
