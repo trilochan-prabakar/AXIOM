@@ -240,11 +240,13 @@ def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     precision = total_tp / (total_tp + total_fp) if total_tp + total_fp else 0.0
     recall = total_tp / (total_tp + total_fn) if total_tp + total_fn else 0.0
     gold_paraphrases = {
-        (edge[0][0], edge[1][0]) for example in examples for edge in map(_edge, example["gold"])
+        (example["id"], edge[0][0], edge[1][0])
+        for example in examples for edge in map(_edge, example["gold"])
         if edge[2] == "PARAPHRASE" and len(edge[0]) == 1 and len(edge[1]) == 1
     }
     predicted_paraphrases = {
-        (edge[0][0], edge[1][0]) for items in predictions for edge in map(_edge, items)
+        (example["id"], edge[0][0], edge[1][0])
+        for example, items in zip(examples, predictions) for edge in map(_edge, items)
         if edge[2] == "PARAPHRASE" and len(edge[0]) == 1 and len(edge[1]) == 1
     }
     false_paraphrase_rate = (
