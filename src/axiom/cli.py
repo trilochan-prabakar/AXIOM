@@ -40,7 +40,7 @@ def main() -> None:
     p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-nli-calibration.json")
     p = sub.add_parser("v4-reconcile"); p.add_argument("--input", required=True, help="JSON object with previous and current claim arrays"); p.add_argument("--threshold", type=float, default=0.48); p.add_argument("--ambiguity-margin", type=float, default=0.04)
     p = sub.add_parser("v4-benchmark-generate"); p.add_argument("--output", default="benchmarks/v4/synthetic_v1.jsonl")
-    p = sub.add_parser("v4-benchmark-evaluate"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-v4-evaluation.json"); p.add_argument("--threshold", type=float, default=0.48)
+    p = sub.add_parser("v4-benchmark-evaluate"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-v4-evaluation.json"); p.add_argument("--threshold", type=float, default=0.48); p.add_argument("--llm-judge", action="store_true", help="explicitly enable the configured LLM-as-judge baseline")
     args = parser.parse_args()
     app = AXIOM(args.db)
     v2 = AXIOMV2(args.db)
@@ -76,7 +76,7 @@ def main() -> None:
     elif args.command == "v4-benchmark-generate":
         result = write_synthetic_benchmark(args.output)
     elif args.command == "v4-benchmark-evaluate":
-        result = evaluate_file(args.input, threshold=args.threshold)
+        result = evaluate_file(args.input, threshold=args.threshold, include_llm_judge=args.llm_judge)
         Path(args.output).write_text(json.dumps(result, indent=2), encoding="utf-8")
         result["output"] = args.output
     else: result = app.events(args.answer_id)
