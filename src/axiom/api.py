@@ -249,6 +249,12 @@ class V4ReconciliationRequest(StrictRequest):
     ambiguity_margin: float = Field(default=0.04, ge=0.0, le=1.0)
 
 
+class V4SourceReconciliationRequest(StrictRequest):
+    previous_document_version_id: int = Field(gt=0)
+    current_document_version_id: int = Field(gt=0)
+    similarity_threshold: float = Field(default=0.30, ge=0.0, le=1.0)
+
+
 class V4EvidenceMemberRequest(StrictRequest):
     evidence_chunk_id: int = Field(gt=0)
     relationship: Literal["SUPPORTS", "CONTRADICTS", "CONTEXTUALIZES"] = "SUPPORTS"
@@ -1259,6 +1265,57 @@ def v3_v4_get_run(
         "result": run.result,
         "created_at": run.created_at,
     }
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}/reconcile-evidence")
+def v3_v4_reconcile_evidence(
+    workspace_id: int,
+    answer_id: int,
+    run_id: int,
+    request: V4SourceReconciliationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    run = db.scalar(select(V4ReconciliationRun).where(
+        V4ReconciliationRun.id == run_id,
+        V4ReconciliationRun.answer_id == answer_id,
+        V4ReconciliationRun.workspace_id == workspace_id,
+    ))
+    if run is None:
+        raise HTTPException(404, "V4 reconciliation run not found")
+    previous_version = db.get(DocumentVersion, request.previous_document_version_id)
+    current_version = db.get(DocumentVersion, request.current_document_version_id)
+    previous_document = db.get(Document, previous_version.document_id) if previous_version else None
+    current_document = db.get(Document, current_version.document_id) if current_version else None
+    if (
+        previous_document is None or current_document is None
+        or previous_document.workspace_id != workspace_id
+        or current_document.workspace_id != workspace_id
+    ):
+        raise HTTPException(404, "Source document version not found")
+    try:
+        result = AXIOMV4(make_session_factory(db.get_bind())).reconcile_source_evidence(
+            run_id,
+            request.previous_document_version_id,
+            request.current_document_version_id,
+            similarity_threshold=request.similarity_threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_SOURCE_EVIDENCE_RECONCILED",
+        entity_type="v4_reconciliation_run", entity_id=run_id,
+        payload={
+            "previous_document_version_id": request.previous_document_version_id,
+            "current_document_version_id": request.current_document_version_id,
+            "transition_count": len(result["transitions"]),
+            "idempotent_replay": result["idempotent_replay"],
+        },
+    )
+    db.flush()
+    return result
 
 
 @app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/evidence-groups")
