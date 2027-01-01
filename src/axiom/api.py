@@ -11,6 +11,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
 from pathlib import Path
+from typing import Literal
 from tempfile import TemporaryDirectory
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
@@ -44,7 +45,7 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation, V4ReconciliationRun)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation, V4ReconciliationRun, V4ClaimLineage, V4ClaimVersion, V4ClaimOccurrence, V4EvidenceGroup)
 
 DB_PATH = os.getenv("AXIOM_DB", "axiom.db")
 MAX_V3_DOCUMENT_CHUNKS = 2000
@@ -246,6 +247,23 @@ class V4ReconciliationRequest(StrictRequest):
     previous_answer_version_id: int | None = Field(default=None, gt=0)
     threshold: float = Field(default=0.48, ge=0.0, le=1.0)
     ambiguity_margin: float = Field(default=0.04, ge=0.0, le=1.0)
+
+
+class V4EvidenceMemberRequest(StrictRequest):
+    evidence_chunk_id: int = Field(gt=0)
+    relationship: Literal["SUPPORTS", "CONTRADICTS", "CONTEXTUALIZES"] = "SUPPORTS"
+
+
+class V4EvidenceGroupRequest(StrictRequest):
+    group_type: Literal["ALTERNATIVE", "JOINT"]
+    members: list[V4EvidenceMemberRequest] = Field(min_length=1)
+
+
+class V4EvidenceValidationRequest(StrictRequest):
+    evidence_chunk_id: int = Field(gt=0)
+    status: Literal["SUPPORTED", "UNSUPPORTED", "INCONCLUSIVE", "STALE", "CONTRADICTED"]
+    method: str = Field(min_length=1, max_length=80)
+    details: dict = Field(default_factory=dict)
 
 
 class V3DocumentCreateRequest(StrictRequest):
@@ -1241,6 +1259,93 @@ def v3_v4_get_run(
         "result": run.result,
         "created_at": run.created_at,
     }
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/evidence-groups")
+def v3_v4_add_evidence_group(
+    workspace_id: int,
+    answer_id: int,
+    occurrence_id: int,
+    request: V4EvidenceGroupRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    occurrence = db.get(V4ClaimOccurrence, occurrence_id)
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
+        raise HTTPException(404, "V4 claim occurrence not found")
+    try:
+        group_id = AXIOMV4(make_session_factory(db.get_bind())).add_evidence_group(
+            occurrence_id,
+            request.group_type,
+            [item.model_dump() for item in request.members],
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_EVIDENCE_GROUP_CREATED", entity_type="v4_evidence_group",
+        entity_id=group_id, payload={"answer_id": answer_id, "occurrence_id": occurrence_id,
+                                     "group_type": request.group_type},
+    )
+    db.flush()
+    return {"group_id": group_id, "group_type": request.group_type}
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/validations")
+def v3_v4_record_evidence_validation(
+    workspace_id: int,
+    answer_id: int,
+    group_id: int,
+    request: V4EvidenceValidationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    group = db.get(V4EvidenceGroup, group_id)
+    occurrence = db.get(V4ClaimOccurrence, group.claim_occurrence_id) if group else None
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
+        raise HTTPException(404, "V4 evidence group not found")
+    try:
+        validation_id = AXIOMV4(make_session_factory(db.get_bind())).record_evidence_validation(
+            group_id, request.evidence_chunk_id, request.status, request.method, request.details,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_EVIDENCE_VALIDATED", entity_type="v4_evidence_validation",
+        entity_id=validation_id, payload={"answer_id": answer_id, "group_id": group_id,
+                                           "evidence_chunk_id": request.evidence_chunk_id,
+                                           "status": request.status, "method": request.method},
+    )
+    db.flush()
+    return {"validation_id": validation_id, "status": request.status}
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/support")
+def v3_v4_evaluate_evidence_group(
+    workspace_id: int,
+    answer_id: int,
+    group_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    group = db.get(V4EvidenceGroup, group_id)
+    occurrence = db.get(V4ClaimOccurrence, group.claim_occurrence_id) if group else None
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
+        raise HTTPException(404, "V4 evidence group not found")
+    try:
+        return AXIOMV4(make_session_factory(db.get_bind())).evaluate_evidence_group(group_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/versions")
