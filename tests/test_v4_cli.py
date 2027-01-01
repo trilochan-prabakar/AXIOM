@@ -60,3 +60,26 @@ def test_v4_benchmark_cli_generates_and_evaluates_fixture(tmp_path, monkeypatch,
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert output["examples"] == 85
     assert report["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
+
+
+def test_v4_benchmark_cli_requires_explicit_llm_judge_configuration(tmp_path, monkeypatch, capsys):
+    benchmark_path = tmp_path / "synthetic.jsonl"
+    report_path = tmp_path / "report.json"
+    monkeypatch.delenv("AXIOM_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("AXIOM_LLM_MODEL", raising=False)
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "--db", str(tmp_path / "cli.db"),
+        "v4-benchmark-generate", "--output", str(benchmark_path),
+    ])
+    main()
+    capsys.readouterr()
+
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "--db", str(tmp_path / "cli.db"),
+        "v4-benchmark-evaluate", "--input", str(benchmark_path),
+        "--output", str(report_path), "--llm-judge",
+    ])
+    main()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["optional_baseline_status"]["llm_as_judge"].startswith("not_configured:")
+    assert "llm_as_judge" not in report["methods"]
