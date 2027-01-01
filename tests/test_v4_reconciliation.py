@@ -44,7 +44,7 @@ def test_polarity_change_is_explicit():
         ["The portal is available."],
         ["The portal is not available."],
     ))
-    assert item["relation"] == "POLARITY_OR_MODALITY_CHANGE"
+    assert item["relation"] == "CONTRADICTION"
 
 
 def test_temporal_change_is_qualification():
@@ -129,3 +129,20 @@ def test_duplicate_candidates_are_not_misclassified_as_split():
     )
     assert not any(item["relation"] == "SPLIT" for item in result["transitions"])
     assert any(item["relation"] == "INCONCLUSIVE" for item in result["transitions"])
+
+
+def test_modality_change_is_not_automatically_contradiction():
+    item = _single(reconcile_claims(
+        ["The portal can accept applications."],
+        ["The portal must accept applications."],
+    ))
+    assert item["relation"] == "POLARITY_OR_MODALITY_CHANGE"
+
+
+def test_explicit_replacement_is_recorded_as_supersession():
+    item = _single(reconcile_claims(
+        ["The policy allows 12 users."],
+        ["The new policy replaces the prior rule and allows 20 users."],
+        threshold=0.30,
+    ))
+    assert item["relation"] in {"SUPERSESSION", "FACTUAL_MODIFICATION"}
