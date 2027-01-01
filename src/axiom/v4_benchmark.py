@@ -432,6 +432,152 @@ def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     }
 
 
+def generate_maintenance_examples() -> list[dict]:
+    """Small controlled answer-maintenance fixture; not a natural-language test set."""
+    services = ["portal", "registry", "dashboard", "gateway", "catalog"]
+    cities = ["Chennai", "Pune", "Delhi", "Kochi", "Hyderabad"]
+    rows = []
+    for index, service in enumerate(services):
+        old_limit = 10 + index * 5
+        new_limit = old_limit + 8
+        old = [
+            f"The {service} supports {old_limit} users.",
+            f"The {service} is available in {cities[index]}.",
+            f"Support for the {service} operates 24 hours a day.",
+            f"The {service} uses TLS 1.2.",
+        ]
+        current = [
+            f"The {service} supports {new_limit} users.",
+            old[1],
+            old[2],
+            f"The {service} uses TLS 1.3.",
+        ]
+        rows.append({
+            "id": f"maintenance-{index + 1:02d}",
+            "previous_answer": old,
+            "current_source_claims": current,
+            "gold_answer": current,
+            "unaffected_indices": [1, 2],
+            "changed_targets": [current[0], current[3]],
+            "provenance": "synthetic_controlled_source_evolution",
+        })
+    return rows
+
+
+def _selective_fuzzy_maintenance(previous: list[str], current: list[str]) -> tuple[list[str], int]:
+    remaining = set(range(len(current)))
+    output = []
+    processed = 0
+    for old in previous:
+        exact = next((index for index in sorted(remaining)
+                      if normalize(old) == normalize(current[index])), None)
+        if exact is not None:
+            output.append(old)
+            remaining.remove(exact)
+            continue
+        candidates = []
+        for index in remaining:
+            lexical = len(tokens(old) & tokens(current[index])) / max(
+                1, len(tokens(old) | tokens(current[index]))
+            )
+            sequence = SequenceMatcher(None, normalize(old), normalize(current[index])).ratio()
+            candidates.append((0.65 * lexical + 0.35 * sequence, index))
+        if candidates:
+            score, best = max(candidates, key=lambda item: (item[0], -item[1]))
+            if score >= 0.45:
+                output.append(current[best])
+                remaining.remove(best)
+                processed += 1
+                continue
+        processed += 1
+    output.extend(current[index] for index in sorted(remaining))
+    processed += len(remaining)
+    return output, processed
+
+
+def _axiom_selective_maintenance(previous: list[str], current: list[str]) -> tuple[list[str], int]:
+    transitions = reconcile_claims(previous, current)["transitions"]
+    by_target: dict[int, str] = {}
+    processed = 0
+    for item in transitions:
+        sources = item["source_indices"]
+        targets = item["target_indices"]
+        relation = item["relation"]
+        if relation in {"UNCHANGED", "PARAPHRASE"} and len(sources) == 1 and len(targets) == 1:
+            by_target[targets[0]] = previous[sources[0]]
+        elif relation == "INCONCLUSIVE" and sources and targets:
+            by_target[targets[0]] = previous[sources[0]]
+            processed += 1
+            for target in targets[1:]:
+                by_target[target] = current[target]
+        else:
+            for target in targets:
+                by_target[target] = current[target]
+            if relation not in {"WITHDRAWAL"}:
+                processed += max(1, len(targets))
+            else:
+                processed += 1
+    output = [by_target.get(index, current[index]) for index in range(len(current))]
+    return output, processed
+
+
+def _maintenance_metrics(rows: list[dict]) -> dict:
+    methods = {
+        "full_regeneration_proxy": [],
+        "claim_level_selective_fuzzy": [],
+        "axiom_v4_selective": [],
+    }
+    for row in rows:
+        previous = row["previous_answer"]
+        current = row["current_source_claims"]
+        methods["full_regeneration_proxy"].append((list(current), len(current)))
+        methods["claim_level_selective_fuzzy"].append(
+            _selective_fuzzy_maintenance(previous, current)
+        )
+        methods["axiom_v4_selective"].append(
+            _axiom_selective_maintenance(previous, current)
+        )
+
+    results = {}
+    for name, predictions in methods.items():
+        exact = unaffected = changed = unsupported = predicted_total = processed = 0
+        unaffected_total = changed_total = 0
+        for row, (answer, work) in zip(rows, predictions):
+            normalize_list = lambda values: [normalize(value) for value in values]
+            predicted_norm = normalize_list(answer)
+            gold_norm = normalize_list(row["gold_answer"])
+            if predicted_norm == gold_norm:
+                exact += 1
+            for index in row["unaffected_indices"]:
+                unaffected_total += 1
+                if normalize(row["previous_answer"][index]) in predicted_norm:
+                    unaffected += 1
+            for target in row["changed_targets"]:
+                changed_total += 1
+                if normalize(target) in predicted_norm:
+                    changed += 1
+            unsupported += sum(1 for value in predicted_norm if value not in set(gold_norm))
+            predicted_total += len(predicted_norm)
+            processed += work
+        results[name] = {
+            "exact_answer_match": round(exact / len(rows), 4) if rows else 0.0,
+            "unaffected_content_preservation": round(unaffected / unaffected_total, 4) if unaffected_total else 0.0,
+            "changed_claim_repair_accuracy": round(changed / changed_total, 4) if changed_total else 0.0,
+            "unsupported_introduction_rate": round(unsupported / predicted_total, 4) if predicted_total else 0.0,
+            "claims_processed_proxy": processed,
+        }
+    return {
+        "status": "synthetic_source_evolution_proxy_not_full_rag_generation",
+        "examples": len(rows),
+        "methods": results,
+        "interpretation": (
+            "Full regeneration is represented by a source-only oracle proxy. "
+            "The selective baseline is greedy lexical matching without persistent lineage. "
+            "These results are development diagnostics, not a substitute for a live RAG benchmark."
+        ),
+    }
+
+
 def evaluate_examples(
     examples: Iterable[dict], *, threshold: float = 0.48, include_llm_judge: bool = False
 ) -> dict:
@@ -545,9 +691,10 @@ def evaluate_examples(
         "split_metrics": split_metrics,
         "optional_baseline_status": optional_baseline_status,
         "optional_baseline_details": optional_baseline_details,
+        "answer_maintenance_proxy": _maintenance_metrics(generate_maintenance_examples()),
         "not_evaluated_on_claim_pair_fixture": {
-            "full_answer_regeneration": "requires end-to-end source and answer-generation benchmark",
-            "claim_level_selective_repair": "requires end-to-end answer-maintenance benchmark",
+            "full_answer_regeneration": "source-only oracle proxy is included separately; actual LLM regeneration is not evaluated",
+            "claim_level_selective_repair": "synthetic selective baseline is included separately; production repair workflow requires independent end-to-end evaluation",
         },
     }
 
