@@ -117,7 +117,7 @@ The authenticated V3 API exposes V4 reconciliation and evidence operations under
 - `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/repair-proposals` (JSON body: `run_id`, optional `limit`)
 - `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit`
 
-Repair proposal generation and commit require the editor role. A configured NLI model is required for the current repair path; lexical overlap is not treated as semantic entailment.
+Repair proposal generation and commit require the editor role. A configured and calibrated NLI model is required for the current repair path; uncalibrated or inconclusive validation must abstain, and lexical overlap is only candidate ranking—not semantic entailment.
 
 ### V4 research status and limitations
 
