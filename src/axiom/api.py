@@ -1333,12 +1333,15 @@ def v3_v4_commit_repair(
         raise HTTPException(409, str(exc)) from exc
     if not result.get("idempotent_replay"):
         append_v3_audit_event(
-        db, workspace_id=workspace_id, actor_user_id=user.id,
-        event_type="V4_REPAIR_COMMITTED", entity_type="v4_repair_commit",
-        entity_id=result["commit_id"],
-        payload={"proposal_id": proposal_id, "new_answer_version_id": result["new_answer_version_id"],
-                 "reconciliation_run_id": result["reconciliation_run_id"]},
-    )
+            db, workspace_id=workspace_id, actor_user_id=user.id,
+            event_type="V4_REPAIR_COMMITTED", entity_type="v4_repair_commit",
+            entity_id=result["commit_id"],
+            payload={
+                "proposal_id": proposal_id,
+                "new_answer_version_id": result["new_answer_version_id"],
+                "reconciliation_run_id": result["reconciliation_run_id"],
+            },
+        )
         db.flush()
     return result
 
