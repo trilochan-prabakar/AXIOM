@@ -435,8 +435,11 @@ class V4EvidenceValidation(Base):
 class V4EvidenceTransition(Base):
     """Version-to-version evidence passage correspondence."""
     __tablename__ = "v4_evidence_transitions"
+    __table_args__ = (Index("ix_v4_evidence_transition_source_versions", "run_id", "previous_document_version_id", "current_document_version_id"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id"), nullable=False, index=True)
+    previous_document_version_id: Mapped[int | None] = mapped_column(ForeignKey("document_versions.id"))
+    current_document_version_id: Mapped[int | None] = mapped_column(ForeignKey("document_versions.id"))
     from_evidence_chunk_id: Mapped[int | None] = mapped_column(ForeignKey("evidence_chunks.id"))
     to_evidence_chunk_id: Mapped[int | None] = mapped_column(ForeignKey("evidence_chunks.id"))
     relation: Mapped[str] = mapped_column(String(30), nullable=False)
