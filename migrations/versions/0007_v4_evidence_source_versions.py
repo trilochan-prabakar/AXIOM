@@ -46,7 +46,15 @@ def upgrade() -> None:
         )
     if additions and bind.dialect.name == "sqlite":
         # SQLite cannot ALTER TABLE ADD CONSTRAINT; rebuild the table instead.
-        with op.batch_alter_table("v4_evidence_transitions", recreate="always") as batch:
+        with op.batch_alter_table(
+            "v4_evidence_transitions",
+            recreate="always",
+            naming_convention={
+                "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+                "pk": "pk_%(table_name)s",
+                "uq": "uq_%(table_name)s_%(column_0_name)s",
+            },
+        ) as batch:
             for column in additions:
                 batch.add_column(column)
         _restore_sqlite_immutability_triggers()
