@@ -566,10 +566,25 @@ def _maintenance_metrics(rows: list[dict]) -> dict:
             "unsupported_introduction_rate": round(unsupported / predicted_total, 4) if predicted_total else 0.0,
             "claims_processed_proxy": processed,
         }
+    debug_examples = []
+    for row in rows:
+        predicted, _ = _axiom_selective_maintenance(
+            row["previous_answer"], row["current_source_claims"]
+        )
+        transitions = reconcile_claims(
+            row["previous_answer"], row["current_source_claims"]
+        )["transitions"]
+        debug_examples.append({
+            "id": row["id"],
+            "transitions": transitions,
+            "axiom_v4_answer": predicted,
+            "gold_answer": row["gold_answer"],
+        })
     return {
         "status": "synthetic_source_evolution_proxy_not_full_rag_generation",
         "examples": len(rows),
         "methods": results,
+        "debug_examples": debug_examples,
         "interpretation": (
             "Full regeneration is represented by a source-only oracle proxy. "
             "The selective baseline is greedy lexical matching without persistent lineage. "
