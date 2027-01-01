@@ -297,6 +297,75 @@ def _split_merge_candidates(
     return transitions, used_old, used_new
 
 
+def _maximum_weight_matching(
+    scores: list[list[float]], threshold: float
+) -> list[tuple[int, int]]:
+    """Return a maximum-weight one-to-one assignment using the Hungarian method."""
+    row_count = len(scores)
+    column_count = len(scores[0]) if row_count else 0
+    if not row_count or not column_count:
+        return []
+    if any(len(row) != column_count for row in scores):
+        raise ValueError("score matrix must be rectangular")
+    size = max(row_count, column_count)
+    costs = [
+        [
+            1.0 - scores[i][j]
+            if i < row_count and j < column_count and scores[i][j] >= threshold
+            else 1.0
+            for j in range(size)
+        ]
+        for i in range(size)
+    ]
+    # Hungarian minimization with 1-based potentials and augmenting paths.
+    u = [0.0] * (size + 1)
+    v = [0.0] * (size + 1)
+    p = [0] * (size + 1)
+    way = [0] * (size + 1)
+    for i in range(1, size + 1):
+        p[0] = i
+        j0 = 0
+        minv = [float("inf")] * (size + 1)
+        used = [False] * (size + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta = float("inf")
+            j1 = 0
+            for j in range(1, size + 1):
+                if used[j]:
+                    continue
+                cur = costs[i0 - 1][j - 1] - u[i0] - v[j]
+                if cur < minv[j]:
+                    minv[j] = cur
+                    way[j] = j0
+                if minv[j] < delta:
+                    delta = minv[j]
+                    j1 = j
+            for j in range(size + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+    matches = []
+    for j in range(1, size + 1):
+        i = p[j]
+        if i and i <= row_count and j <= column_count:
+            if scores[i - 1][j - 1] >= threshold:
+                matches.append((i - 1, j - 1))
+    return sorted(matches)
+
+
 def reconcile_claims(
     previous_claims: Iterable[str],
     current_claims: Iterable[str],
@@ -317,45 +386,41 @@ def reconcile_claims(
     previous = [represent_claim(text) for text in previous_claims]
     current = [represent_claim(text) for text in current_claims]
     transitions, used_old, used_new = _split_merge_candidates(previous, current, threshold)
-    candidates = []
-    for old_index, old in enumerate(previous):
-        if old_index in used_old:
-            continue
-        for new_index, new in enumerate(current):
-            if new_index in used_new:
-                continue
-            score = _similarity(old, new)
-            if score >= threshold:
-                candidates.append((score, old_index, new_index))
-    # Deterministic maximum-score greedy assignment; close competing matches abstain.
-    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    old_indices = [index for index in range(len(previous)) if index not in used_old]
+    new_indices = [index for index in range(len(current)) if index not in used_new]
+    score_matrix = [
+        [_similarity(previous[old_index], current[new_index]) for new_index in new_indices]
+        for old_index in old_indices
+    ]
+    assignments = _maximum_weight_matching(score_matrix, threshold)
     assigned_old: set[int] = set()
     assigned_new: set[int] = set()
-    for score, old_index, new_index in candidates:
-        if old_index in assigned_old or new_index in assigned_new:
-            continue
-        old_alternatives = sorted(
-            (item[0] for item in candidates if item[1] == old_index and item[2] != new_index),
-            reverse=True,
-        )
-        new_alternatives = sorted(
-            (item[0] for item in candidates if item[2] == new_index and item[1] != old_index),
-            reverse=True,
-        )
-        if ((old_alternatives and score - old_alternatives[0] <= ambiguity_margin)
-                or (new_alternatives and score - new_alternatives[0] <= ambiguity_margin)):
+    for local_old, local_new in assignments:
+        old_index = old_indices[local_old]
+        new_index = new_indices[local_new]
+        score = score_matrix[local_old][local_new]
+        old_alternatives = [
+            score_matrix[local_old][column]
+            for column in range(len(new_indices))
+            if column != local_new and score_matrix[local_old][column] >= threshold
+        ]
+        new_alternatives = [
+            score_matrix[row][local_new]
+            for row in range(len(old_indices))
+            if row != local_old and score_matrix[row][local_new] >= threshold
+        ]
+        if ((old_alternatives and score - max(old_alternatives) <= ambiguity_margin)
+                or (new_alternatives and score - max(new_alternatives) <= ambiguity_margin)):
             transitions.append(V4Transition(
                 (old_index,), (new_index,), "INCONCLUSIVE", round(score, 4), "heuristic_score",
                 ("competing candidate assignments are within the ambiguity margin",),
                 _qualifier_delta(previous[old_index], current[new_index]),
             ))
-            assigned_old.add(old_index)
-            assigned_new.add(new_index)
-            continue
-        relation, rationale, delta = _classify_pair(previous[old_index], current[new_index], score)
-        transitions.append(V4Transition(
-            (old_index,), (new_index,), relation, round(score, 4), "heuristic_score", rationale, delta,
-        ))
+        else:
+            relation, rationale, delta = _classify_pair(previous[old_index], current[new_index], score)
+            transitions.append(V4Transition(
+                (old_index,), (new_index,), relation, round(score, 4), "heuristic_score", rationale, delta,
+            ))
         assigned_old.add(old_index)
         assigned_new.add(new_index)
 
