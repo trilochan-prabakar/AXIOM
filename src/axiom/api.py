@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .engine import AXIOM
 from .parser import read_document_isolated
 from .v2 import AXIOMV2
+from .v4_service import AXIOMV4
 from .claims import extract_atomic_claims
 from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
 from .validation import validate_claim_against_any
@@ -43,13 +44,14 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation, V4ReconciliationRun)
 
 DB_PATH = os.getenv("AXIOM_DB", "axiom.db")
 MAX_V3_DOCUMENT_CHUNKS = 2000
 app = FastAPI(title="AXIOM API", version="3.0.0", docs_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
+v4_engine = AXIOMV4(v3_session_factory)
 bearer_scheme = HTTPBearer(auto_error=False)
 _metrics_registry = CollectorRegistry()
 _http_requests = Counter(
@@ -238,6 +240,13 @@ class AcceptInvitationRequest(StrictRequest):
     email: str = Field(min_length=3, max_length=320)
     invitation_token: str = Field(min_length=20, max_length=256)
     password: str = Field(min_length=12, max_length=1024)
+
+
+class V4ReconciliationRequest(StrictRequest):
+    current_answer_version_id: int = Field(gt=0)
+    previous_answer_version_id: int | None = Field(default=None, gt=0)
+    threshold: float = Field(default=0.48, ge=0.0, le=1.0)
+    ambiguity_margin: float = Field(default=0.04, ge=0.0, le=1.0)
 
 
 class V3DocumentCreateRequest(StrictRequest):
@@ -1162,6 +1171,76 @@ def v3_get_answer(workspace_id: int, answer_id: int, user: User = Depends(get_cu
     version = db.get(AnswerVersion, answer.current_version_id)
     occurrences = db.scalars(select(ClaimOccurrence).where(ClaimOccurrence.answer_version_id == version.id).order_by(ClaimOccurrence.ordinal)).all()
     return {"id": answer.id, "question": answer.question, "version": version.version_number, "answer": version.answer_text, "claims": [{"text": occurrence.claim_text, "status": occurrence.status} for occurrence in occurrences]}
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile")
+def v3_v4_reconcile(
+    workspace_id: int,
+    answer_id: int,
+    request: V4ReconciliationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    answer = db.scalar(select(Answer).where(
+        Answer.id == answer_id, Answer.workspace_id == workspace_id
+    ))
+    if answer is None:
+        raise HTTPException(404, "Answer not found")
+    try:
+        result = v4_engine.reconcile_answer_versions(
+            answer_id,
+            request.current_answer_version_id,
+            request.previous_answer_version_id,
+            threshold=request.threshold,
+            ambiguity_margin=request.ambiguity_margin,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db,
+        workspace_id=workspace_id,
+        actor_user_id=user.id,
+        event_type="V4_RECONCILIATION_COMPLETED",
+        entity_type="v4_reconciliation_run",
+        entity_id=result["run_id"],
+        payload={
+            "input_hash": result["input_hash"],
+            "idempotent_replay": result["idempotent_replay"],
+            "algorithm": result["result"]["algorithm"],
+        },
+    )
+    db.flush()
+    return result
+
+
+@app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}")
+def v3_v4_get_run(
+    workspace_id: int,
+    answer_id: int,
+    run_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "viewer")
+    run = db.scalar(select(V4ReconciliationRun).where(
+        V4ReconciliationRun.id == run_id,
+        V4ReconciliationRun.answer_id == answer_id,
+        V4ReconciliationRun.workspace_id == workspace_id,
+    ))
+    if run is None:
+        raise HTTPException(404, "V4 reconciliation run not found")
+    return {
+        "run_id": run.id,
+        "answer_id": run.answer_id,
+        "previous_answer_version_id": run.previous_answer_version_id,
+        "current_answer_version_id": run.current_answer_version_id,
+        "algorithm_version": run.algorithm_version,
+        "input_hash": run.input_hash,
+        "configuration": run.configuration,
+        "result": run.result,
+        "created_at": run.created_at,
+    }
 
 
 @app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/versions")
