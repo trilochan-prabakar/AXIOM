@@ -479,7 +479,7 @@ def reconcile_claims(
         item.relation,
     ))
     return {
-        "algorithm": "axiom-v4-qualifier-sensitive-heuristic-0.1",
+        "algorithm": "axiom-v4-qualifier-sensitive-heuristic-0.2",
         "score_semantics": "heuristic_score_not_probability",
         "previous_count": len(previous),
         "current_count": len(current),
