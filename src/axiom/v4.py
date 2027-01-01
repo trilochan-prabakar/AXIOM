@@ -78,7 +78,8 @@ class V4Qualifier:
     surface: str
     start: int
     end: int
-    confidence: float = 1.0
+    extraction_method: str = "regex"
+    status: str = "OBSERVED"
 
 
 @dataclass(frozen=True)
@@ -87,10 +88,17 @@ class V4Proposition:
 
     text: str
     normalized_text: str
+    subject: str | None
+    predicate: str | None
+    object_value: str | None
+    entity_refs: tuple[str, ...]
     content_tokens: tuple[str, ...]
     qualifiers: tuple[V4Qualifier, ...]
+    qualifier_status: tuple[tuple[str, str], ...]
     polarity: str
+    polarity_basis: str
     modality: tuple[str, ...]
+    modality_basis: str
     extraction_warnings: tuple[str, ...] = ()
 
 
@@ -151,10 +159,29 @@ def _canonical_token(token: str) -> str:
     return token
 
 
-def represent_claim(text: str) -> V4Proposition:
-    """Extract conservative typed qualifier signals without inventing missing fields."""
+def represent_claim(
+    text: str,
+    *,
+    subject: str | None = None,
+    predicate: str | None = None,
+    object_value: str | None = None,
+    entity_refs: Iterable[str] = (),
+    qualifier_status: dict[str, str] | None = None,
+) -> V4Proposition:
+    """Extract typed qualifier cues and preserve optional structured arguments.
+
+    Subject, predicate and object are not guessed by this lexical baseline.
+    An upstream extractor may supply them explicitly. Missing qualifier fields
+    are marked UNASSESSED, not silently treated as semantically absent.
+    """
     if not isinstance(text, str) or not text.strip():
         raise ValueError("claim text must be a non-empty string")
+    for name, value in (("subject", subject), ("predicate", predicate), ("object_value", object_value)):
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"{name} must be a non-empty string when supplied")
+    entity_refs = tuple(entity_refs)
+    if any(not isinstance(item, str) or not item.strip() for item in entity_refs):
+        raise ValueError("entity_refs must contain non-empty strings")
     qualifiers = _unique_qualifiers(text)
     polarity_hits = tuple(match.group(0).lower() for match in _POLARITY.finditer(text))
     polarity = "NEGATIVE" if polarity_hits else "POSITIVE"
@@ -173,13 +200,36 @@ def represent_claim(text: str) -> V4Proposition:
         warnings.append("possible_unresolved_reference")
     if len(content) < 2:
         warnings.append("sparse_proposition_content")
+    if subject is None or predicate is None or object_value is None:
+        warnings.append("structured_arguments_not_extracted")
+    qualifier_kinds = ("numeric", "temporal", "geographic", "scope", "condition")
+    observed = {item.kind for item in qualifiers}
+    supplied_status = qualifier_status or {}
+    allowed_statuses = {"OBSERVED", "EXPLICITLY_ABSENT", "UNASSESSED"}
+    if set(supplied_status) - set(qualifier_kinds):
+        raise ValueError("qualifier_status contains an unsupported qualifier kind")
+    statuses = []
+    for kind in qualifier_kinds:
+        status = supplied_status.get(kind, "OBSERVED" if kind in observed else "UNASSESSED")
+        if status not in allowed_statuses:
+            raise ValueError(f"invalid qualifier status for {kind}")
+        if kind in observed and status != "OBSERVED":
+            raise ValueError(f"observed {kind} qualifier cannot be marked absent or unassessed")
+        statuses.append((kind, status))
     return V4Proposition(
         text=text,
         normalized_text=normalize(text),
+        subject=subject,
+        predicate=predicate,
+        object_value=object_value,
+        entity_refs=entity_refs,
         content_tokens=content,
         qualifiers=qualifiers,
+        qualifier_status=tuple(statuses),
         polarity=polarity,
+        polarity_basis="EXPLICIT_NEGATION_MARKER" if polarity_hits else "DEFAULT_POSITIVE_HEURISTIC",
         modality=modality,
+        modality_basis="EXPLICIT_MODALITY_MARKER" if modality else "NO_MODALITY_MARKER_MATCH",
         extraction_warnings=tuple(warnings),
     )
 
@@ -206,9 +256,17 @@ def _qualifier_map(prop: V4Proposition) -> dict[str, tuple[str, ...]]:
 
 def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, ...]:
     before, after = _qualifier_map(left), _qualifier_map(right)
+    before_status, after_status = dict(left.qualifier_status), dict(right.qualifier_status)
+    kinds = set(before) | set(after)
     return tuple(
-        {"kind": kind, "before": before.get(kind, ()), "after": after.get(kind, ())}
-        for kind in sorted(set(before) | set(after))
+        {
+            "kind": kind,
+            "before": before.get(kind, ()),
+            "after": after.get(kind, ()),
+            "before_status": before_status.get(kind, "UNASSESSED"),
+            "after_status": after_status.get(kind, "UNASSESSED"),
+        }
+        for kind in sorted(kinds)
         if before.get(kind, ()) != after.get(kind, ())
     )
 
