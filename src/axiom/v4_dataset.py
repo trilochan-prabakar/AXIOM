@@ -90,16 +90,17 @@ def validate_examples(
         seen_ids.add(episode_id)
 
         split = row["split"]
-        _require(split in SPLITS, f"{prefix}: unsupported split {split!r}")
+        _require(isinstance(split, str) and split in SPLITS,
+                 f"{prefix}: unsupported split {split!r}")
         split_counts[split] += 1
 
         provenance = row["provenance"]
-        _require(provenance in PROVENANCE_CLASSES,
+        _require(isinstance(provenance, str) and provenance in PROVENANCE_CLASSES,
                  f"{prefix}: unsupported provenance class {provenance!r}")
         provenance_counts[provenance] += 1
 
         annotation_status = row["annotation_status"]
-        _require(annotation_status in ANNOTATION_STATUSES,
+        _require(isinstance(annotation_status, str) and annotation_status in ANNOTATION_STATUSES,
                  f"{prefix}: unsupported annotation_status {annotation_status!r}")
         annotation_counts[annotation_status] += 1
 
@@ -139,7 +140,7 @@ def validate_examples(
                      f"{edge_prefix}: source index out of range")
             _require(all(0 <= index < len(row["current"]) for index in target),
                      f"{edge_prefix}: target index out of range")
-            _require(relation in CANONICAL_RELATIONS,
+            _require(isinstance(relation, str) and relation in CANONICAL_RELATIONS,
                      f"{edge_prefix}: unsupported relation {relation!r}")
             _require(isinstance(rationale, str) and rationale.strip(),
                      f"{edge_prefix}: rationale must be a non-empty string")
