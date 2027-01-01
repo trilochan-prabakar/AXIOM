@@ -14,7 +14,8 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     result = evaluate_examples(generate_synthetic_examples())
     assert result["examples"] == 85
     assert result["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
-    assert set(result["methods"]) == {"exact_normalized", "fuzzy_greedy", "axiom_v4"}
+    assert set(result["methods"]) == {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "axiom_v4"}
+    assert "nli_semantic" in result["not_evaluated_on_claim_pair_fixture"]
     for metrics in result["methods"].values():
         assert 0.0 <= metrics["micro_f1"] <= 1.0
         assert "per_relation" in metrics
