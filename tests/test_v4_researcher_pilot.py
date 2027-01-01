@@ -62,3 +62,22 @@ def test_v4_dataset_validate_cli_writes_manifest(tmp_path, monkeypatch, capsys):
     assert printed["episodes"] == 20
     assert printed["manifest_output"] == str(manifest_path)
     assert saved["sha256"] == printed["sha256"]
+
+
+
+def test_nist_public_source_seed_is_structurally_valid_and_traceable():
+    path = Path(__file__).parents[1] / "data" / "v4_public_source_seed.jsonl"
+    rows = load_jsonl(path)
+    summary = validate_examples(rows)
+
+    assert len(rows) == 4
+    assert summary["split_counts"] == {"development": 4}
+    assert summary["provenance_counts"] == {"public_source_derived": 4}
+    assert summary["annotation_status_counts"] == {"researcher_labelled": 4}
+    assert summary["relation_edge_counts"]["SPLIT"] == 1
+    assert summary["relation_edge_counts"]["NEW"] == 1
+    assert summary["relation_edge_counts"]["SUPERSESSION"] == 2
+    assert all(row["source"]["publisher"] == "National Institute of Standards and Technology" for row in rows)
+    assert all(row["source"]["url"] == "https://www.nist.gov/cyberframework/faqs" for row in rows)
+    assert summary["independent_annotation_verified"] is False
+    assert summary["semantic_correctness_verified"] is False
