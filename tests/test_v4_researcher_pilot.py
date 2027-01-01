@@ -29,3 +29,36 @@ def test_researcher_pilot_manifest_is_reproducible():
     assert first == second
     assert first["episodes"] == 20
     assert len(first["sha256"]) == 64
+
+
+
+def test_v4_dataset_validate_cli_writes_manifest(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+
+    from axiom import cli
+
+    source = Path(__file__).parents[1] / "data" / "v4_researcher_pilot.jsonl"
+    manifest_path = tmp_path / "pilot-manifest.json"
+    monkeypatch.setattr(cli, "AXIOM", lambda _db: object())
+    monkeypatch.setattr(cli, "AXIOMV2", lambda _db: object())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "axiom",
+            "v4-dataset-validate",
+            "--input",
+            str(source),
+            "--manifest-output",
+            str(manifest_path),
+        ],
+    )
+
+    cli.main()
+
+    printed = json.loads(capsys.readouterr().out)
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert printed["episodes"] == 20
+    assert printed["manifest_output"] == str(manifest_path)
+    assert saved["sha256"] == printed["sha256"]
