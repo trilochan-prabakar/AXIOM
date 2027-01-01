@@ -335,7 +335,16 @@ def _split_merge_candidates(
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         old_tokens = set(tokens(old.text))
         coverage = len(old_tokens & combined) / len(old_tokens) if old_tokens else 0.0
-        if distinct and coverage >= 0.72:
+        best_single_coverage = max(
+            (
+                len(old_tokens & set(tokens(current[index].text))) / len(old_tokens)
+                for index in candidates
+            ),
+            default=0.0,
+        )
+        # A structural split must explain materially more prior content than
+        # the best individual target; shared subject words alone are insufficient.
+        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.15:
             transitions.append(V4Transition(
                 (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
                 ("multiple target propositions jointly cover prior proposition content",),
@@ -358,7 +367,16 @@ def _split_merge_candidates(
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         new_tokens = set(tokens(new.text))
         coverage = len(new_tokens & combined) / len(new_tokens) if new_tokens else 0.0
-        if distinct and coverage >= 0.72:
+        best_single_coverage = max(
+            (
+                len(new_tokens & set(tokens(previous[index].text))) / len(new_tokens)
+                for index in candidates
+            ),
+            default=0.0,
+        )
+        # A merge must add complementary source coverage beyond the strongest
+        # individual predecessor, not merely share generic subject tokens.
+        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.15:
             transitions.append(V4Transition(
                 tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
                 ("target proposition combines content from multiple prior propositions",),
