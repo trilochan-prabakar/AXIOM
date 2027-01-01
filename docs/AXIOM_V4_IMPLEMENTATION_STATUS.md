@@ -18,7 +18,7 @@ This status separates implemented software from claims that still require resear
 | Revalidation | Affected support identification and support-state updates | Implemented prototype; broad evaluation outstanding |
 | Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
 | API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
-| Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |
+| Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |\n| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks and SHA-256 manifest utility | Tooling implemented; dataset collection and independent adjudication outstanding |
 
 ## Persistence and API
 
@@ -67,7 +67,7 @@ Latest successful workflow on v4-development: 169 tests passed; reproducible app
 |---|---|
 | 1 — Research specification | Locked; this specification is authoritative |
 | 2 — Architecture and formal model | Prototype implemented; formal review remains |
-| 3 — Benchmark and ground truth | Synthetic fixture only; independent annotation outstanding |
+| 3 — Benchmark and ground truth | Protocol and dataset-validation tooling implemented; natural-language collection and independent annotation outstanding |
 | 4 — Baselines | Exact/fuzzy/V2/hybrid implemented; NLI/embedding optional; LLM judge opt-in |
 | 5 — Proposed method | Prototype implemented; calibration/ablation outstanding |
 | 6 — Evidence and lineage | Prototype implemented |
