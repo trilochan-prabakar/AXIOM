@@ -46,6 +46,18 @@ jobs:
         run: axiom --db /tmp/axiom-ci.db evaluate --output /tmp/axiom-evaluation.json
       - name: Run V2 selective-maintenance benchmark
         run: axiom --db /tmp/axiom-v2-ci.db v2-evaluate --output /tmp/axiom-v2-evaluation.json
+      - name: Generate deterministic V4 development benchmark
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-generate --output /tmp/axiom-v4-benchmark.jsonl
+      - name: Evaluate V4 development benchmark
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input /tmp/axiom-v4-benchmark.jsonl --output /tmp/axiom-v4-evaluation.json
+      - name: Publish V4 development benchmark and evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-v4-development-benchmark
+          path: |
+            /tmp/axiom-v4-benchmark.jsonl
+            /tmp/axiom-v4-evaluation.json
+          if-no-files-found: error
       - name: Run V3 retrieval performance smoke benchmark
         run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/axiom-v3-performance.json
       - name: Publish V3 performance smoke results
