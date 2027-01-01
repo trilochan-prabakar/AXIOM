@@ -15,6 +15,7 @@ from .text import normalize, tokens
 from .claims import infer_lineage
 from .nli import NLIValidator
 from .v4 import _maximum_weight_matching
+from .llm import GenerationError, configured as llm_configured, judge_claim_transition
 from .v4 import reconcile_claims
 
 
@@ -288,6 +289,70 @@ def _embedding_baseline(previous: list[str], current: list[str], vectors: dict[s
     return result
 
 
+def _hybrid_baseline(previous: list[str], current: list[str]) -> list[dict]:
+    """Exact identity first, then the established V2 conservative matcher."""
+    remaining_old = list(range(len(previous)))
+    remaining_new = list(range(len(current)))
+    result = []
+    for old_index in list(remaining_old):
+        match = next(
+            (new_index for new_index in remaining_new
+             if normalize(previous[old_index]) == normalize(current[new_index])),
+            None,
+        )
+        if match is not None:
+            result.append({
+                "source_indices": [old_index],
+                "target_indices": [match],
+                "relation": "UNCHANGED",
+            })
+            remaining_old.remove(old_index)
+            remaining_new.remove(match)
+    reduced = _v2_lineage_baseline(
+        [previous[index] for index in remaining_old],
+        [current[index] for index in remaining_new],
+    )
+    for item in reduced:
+        result.append({
+            "source_indices": [remaining_old[index] for index in item["source_indices"]],
+            "target_indices": [remaining_new[index] for index in item["target_indices"]],
+            "relation": item["relation"],
+        })
+    return result
+
+
+def _llm_judge_baseline(previous: list[str], current: list[str], threshold: float = 0.50) -> list[dict]:
+    scores_matrix: list[list[float]] = []
+    relation_matrix: list[list[str]] = []
+    for old in previous:
+        scores, relations = [], []
+        for new in current:
+            judged = judge_claim_transition(old, new)
+            scores.append(judged["confidence"])
+            relations.append(judged["relation"])
+        scores_matrix.append(scores)
+        relation_matrix.append(relations)
+    assignments = _maximum_weight_matching(scores_matrix, threshold)
+    used_old, used_new, result = set(), set(), []
+    for old_index, new_index in assignments:
+        result.append({
+            "source_indices": [old_index],
+            "target_indices": [new_index],
+            "relation": relation_matrix[old_index][new_index],
+        })
+        used_old.add(old_index)
+        used_new.add(new_index)
+    result.extend(
+        {"source_indices": [index], "target_indices": [], "relation": "WITHDRAWAL"}
+        for index in range(len(previous)) if index not in used_old
+    )
+    result.extend(
+        {"source_indices": [], "target_indices": [index], "relation": "NEW"}
+        for index in range(len(current)) if index not in used_new
+    )
+    return result
+
+
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     labels = sorted({edge["relation"] for example in examples for edge in example["gold"]} |
                     {edge["relation"] for items in predictions for edge in items})
@@ -367,7 +432,9 @@ def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     }
 
 
-def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> dict:
+def evaluate_examples(
+    examples: Iterable[dict], *, threshold: float = 0.48, include_llm_judge: bool = False
+) -> dict:
     rows = list(examples)
     if not rows:
         raise ValueError("benchmark contains no examples")
@@ -376,6 +443,7 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         "exact_normalized": [_exact_baseline(row["previous"], row["current"]) for row in rows],
         "fuzzy_greedy": [_fuzzy_baseline(row["previous"], row["current"]) for row in rows],
         "existing_v2_lineage": [_v2_lineage_baseline(row["previous"], row["current"]) for row in rows],
+        "hybrid_exact_v2": [_hybrid_baseline(row["previous"], row["current"]) for row in rows],
         "axiom_v4": [
             reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
             for row in rows
@@ -402,6 +470,20 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
             optional_baseline_status["nli_semantic"] = f"unavailable: {exc}"
     else:
         optional_baseline_status["nli_semantic"] = "not_configured: set AXIOM_NLI_MODEL"
+
+    if include_llm_judge:
+        if llm_configured():
+            try:
+                predictions["llm_as_judge"] = [
+                    _llm_judge_baseline(row["previous"], row["current"]) for row in rows
+                ]
+                optional_baseline_status["llm_as_judge"] = "evaluated"
+            except GenerationError as exc:
+                optional_baseline_status["llm_as_judge"] = f"unavailable: {exc}"
+        else:
+            optional_baseline_status["llm_as_judge"] = "not_configured: set AXIOM_LLM_BASE_URL and AXIOM_LLM_MODEL"
+    else:
+        optional_baseline_status["llm_as_judge"] = "disabled: pass include_llm_judge=True to opt in"
 
     embedding_model_name = os.getenv("AXIOM_EMBEDDING_MODEL")
     if embedding_model_name:
@@ -465,13 +547,14 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         "optional_baseline_status": optional_baseline_status,
         "optional_baseline_details": optional_baseline_details,
         "not_evaluated_on_claim_pair_fixture": {
-            "llm_as_judge": "requires a separately configured and audited judge adapter",
             "full_answer_regeneration": "requires end-to-end source and answer-generation benchmark",
             "claim_level_selective_repair": "requires end-to-end answer-maintenance benchmark",
         },
     }
 
-def evaluate_file(path: str | Path, *, threshold: float = 0.48) -> dict:
+def evaluate_file(
+    path: str | Path, *, threshold: float = 0.48, include_llm_judge: bool = False
+) -> dict:
     source = Path(path)
     rows = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines() if line.strip()]
-    return evaluate_examples(rows, threshold=threshold)
+    return evaluate_examples(rows, threshold=threshold, include_llm_judge=include_llm_judge)
