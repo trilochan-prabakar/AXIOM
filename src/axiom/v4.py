@@ -59,6 +59,7 @@ _GEO = re.compile(
     r"\b(?:in|within|outside|across|throughout|near|from|to)\s+"
     r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})\b"
 )
+_SUPERSESSION = re.compile(r"\b(?:supersedes|superseded by|replaces|replaced by)\b", re.I)
 _STOP = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
     "of", "to", "for", "and", "or", "but", "in", "on", "at", "by", "with",
@@ -203,10 +204,16 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         return "UNCHANGED", ("normalized wording is identical",), ()
     if left.polarity != right.polarity:
         rationale.append("polarity marker changed")
+        if set(left.content_tokens) == set(right.content_tokens) and not delta and left.modality == right.modality:
+            rationale.append("same proposition and qualifiers with reversed polarity")
+            return "CONTRADICTION", tuple(rationale), delta
         return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
     if left.modality != right.modality:
         rationale.append("modality markers changed")
         return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
+    if _SUPERSESSION.search(right.text):
+        rationale.append("explicit supersession or replacement cue in target claim")
+        return "SUPERSESSION", tuple(rationale), delta
     changed = {item["kind"] for item in delta}
     if "numeric" in changed:
         rationale.append("numeric value, comparator or unit changed")
@@ -342,18 +349,53 @@ def reconcile_claims(
 
     used_old.update(assigned_old)
     used_new.update(assigned_new)
-    for index in range(len(previous)):
-        if index not in used_old:
+    low_candidate_threshold = max(0.20, threshold * 0.75)
+    for old_index in range(len(previous)):
+        if old_index in used_old:
+            continue
+        ranked = sorted(
+            ((_similarity(previous[old_index], item), new_index)
+             for new_index, item in enumerate(current)),
+            key=lambda item: (-item[0], item[1]),
+        )
+        if ranked and ranked[0][0] >= low_candidate_threshold:
+            score, new_index = ranked[0]
             transitions.append(V4Transition(
-                (index,), (), "WITHDRAWAL", 1.0, "rule",
-                ("no eligible successor claim was identified",),
+                (old_index,), (new_index,), "INCONCLUSIVE", round(score, 4), "heuristic_score",
+                ("best candidate is below the reconciliation threshold; abstaining rather than forcing withdrawal",),
+                _qualifier_delta(previous[old_index], current[new_index]),
             ))
-    for index in range(len(current)):
-        if index not in used_new:
+            used_old.add(old_index)
+            used_new.add(new_index)
+        else:
             transitions.append(V4Transition(
-                (), (index,), "NEW", 1.0, "rule",
-                ("no eligible predecessor claim was identified",),
+                (old_index,), (), "WITHDRAWAL", 1.0, "rule",
+                ("no plausible successor candidate was identified",),
             ))
+            used_old.add(old_index)
+    for new_index in range(len(current)):
+        if new_index in used_new:
+            continue
+        ranked = sorted(
+            ((_similarity(item, current[new_index]), old_index)
+             for old_index, item in enumerate(previous) if old_index not in used_old),
+            key=lambda item: (-item[0], item[1]),
+        )
+        if ranked and ranked[0][0] >= low_candidate_threshold:
+            score, old_index = ranked[0]
+            transitions.append(V4Transition(
+                (old_index,), (new_index,), "INCONCLUSIVE", round(score, 4), "heuristic_score",
+                ("best predecessor is below the reconciliation threshold; abstaining rather than forcing a new lineage",),
+                _qualifier_delta(previous[old_index], current[new_index]),
+            ))
+            used_new.add(new_index)
+            used_old.add(old_index)
+        else:
+            transitions.append(V4Transition(
+                (), (new_index,), "NEW", 1.0, "rule",
+                ("no plausible predecessor candidate was identified",),
+            ))
+            used_new.add(new_index)
     transitions.sort(key=lambda item: (
         item.source_indices[0] if item.source_indices else len(previous) + 1,
         item.target_indices[0] if item.target_indices else len(current) + 1,
