@@ -138,6 +138,10 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
 
 def _canonical_token(token: str) -> str:
     """Apply a deliberately small, deterministic inflection normalization."""
+    irregular = {"supported": "support", "operated": "operate", "changed": "change",
+                 "managed": "manage", "provided": "provide", "created": "create"}
+    if token in irregular:
+        return irregular[token]
     if token in {"news", "series", "species", "status", "analysis", "business"}:
         return token
     if token.endswith("ies") and len(token) > 4:
