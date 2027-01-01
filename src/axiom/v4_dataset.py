@@ -1,0 +1,220 @@
+"""Validation and provenance manifest utilities for the AXIOM V4 natural-language dataset.
+
+This module validates externally authored/adjudicated benchmark episodes. It does
+not generate labels or imply that a dataset has been independently annotated.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+CANONICAL_RELATIONS = {
+    "UNCHANGED",
+    "PARAPHRASE",
+    "REFINEMENT",
+    "QUALIFICATION",
+    "FACTUAL_MODIFICATION",
+    "POLARITY_OR_MODALITY_CHANGE",
+    "CONTRADICTION",
+    "SUPERSESSION",
+    "SPLIT",
+    "MERGE",
+    "WITHDRAWAL",
+    "NEW",
+    "INCONCLUSIVE",
+}
+SPLITS = {"development", "calibration", "test"}
+PROVENANCE_CLASSES = {
+    "public_source_derived",
+    "researcher_authored",
+    "controlled_synthetic",
+    "adapted_scenario",
+}
+ANNOTATION_STATUSES = {
+    "researcher_labelled",
+    "independently_annotated",
+    "adjudicated",
+}
+
+
+class V4DatasetValidationError(ValueError):
+    """Raised when a V4 benchmark dataset violates its declared contract."""
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise V4DatasetValidationError(message)
+
+
+def validate_examples(
+    examples: Iterable[dict[str, Any]],
+    *,
+    require_split_disjointness: bool = True,
+) -> dict[str, Any]:
+    """Validate episode structure, labels, endpoints, provenance and split groups.
+
+    Each episode requires: id, split, provenance, source_group, scenario_family,
+    annotation_status, previous, current and gold. The gold field is a list of
+    transition-edge dictionaries. This function validates structure only; it
+    cannot verify semantic correctness or annotator independence.
+    """
+    rows = list(examples)
+    _require(bool(rows), "dataset must contain at least one episode")
+    seen_ids: set[str] = set()
+    split_groups: dict[str, dict[str, set[str]]] = {
+        "source_group": defaultdict(set),
+        "scenario_family": defaultdict(set),
+    }
+    relation_counts: Counter[str] = Counter()
+    provenance_counts: Counter[str] = Counter()
+    annotation_counts: Counter[str] = Counter()
+    split_counts: Counter[str] = Counter()
+
+    for row_number, row in enumerate(rows, start=1):
+        prefix = f"episode row {row_number}"
+        _require(isinstance(row, dict), f"{prefix}: episode must be an object")
+        required = {
+            "id", "split", "provenance", "source_group", "scenario_family",
+            "annotation_status", "previous", "current", "gold",
+        }
+        missing = sorted(required - set(row))
+        _require(not missing, f"{prefix}: missing required fields: {', '.join(missing)}")
+
+        episode_id = row["id"]
+        _require(isinstance(episode_id, str) and episode_id.strip(),
+                 f"{prefix}: id must be a non-empty string")
+        _require(episode_id not in seen_ids, f"{prefix}: duplicate episode id {episode_id!r}")
+        seen_ids.add(episode_id)
+
+        split = row["split"]
+        _require(split in SPLITS, f"{prefix}: unsupported split {split!r}")
+        split_counts[split] += 1
+
+        provenance = row["provenance"]
+        _require(provenance in PROVENANCE_CLASSES,
+                 f"{prefix}: unsupported provenance class {provenance!r}")
+        provenance_counts[provenance] += 1
+
+        annotation_status = row["annotation_status"]
+        _require(annotation_status in ANNOTATION_STATUSES,
+                 f"{prefix}: unsupported annotation_status {annotation_status!r}")
+        annotation_counts[annotation_status] += 1
+
+        for field in ("source_group", "scenario_family"):
+            value = row[field]
+            _require(isinstance(value, str) and value.strip(),
+                     f"{prefix}: {field} must be a non-empty string")
+            split_groups[field][value].add(split)
+
+        for field in ("previous", "current"):
+            claims = row[field]
+            _require(isinstance(claims, list),
+                     f"{prefix}: {field} must be a list")
+            _require(all(isinstance(claim, str) and claim.strip() for claim in claims),
+                     f"{prefix}: {field} must contain only non-empty strings")
+
+        edges = row["gold"]
+        _require(isinstance(edges, list) and edges,
+                 f"{prefix}: gold must be a non-empty edge list")
+        seen_edges: set[tuple[tuple[int, ...], tuple[int, ...], str]] = set()
+        for edge_number, edge in enumerate(edges, start=1):
+            edge_prefix = f"{prefix}, edge {edge_number}"
+            _require(isinstance(edge, dict), f"{edge_prefix}: edge must be an object")
+            for field in ("source_indices", "target_indices", "relation", "rationale"):
+                _require(field in edge, f"{edge_prefix}: missing {field}")
+            source = edge["source_indices"]
+            target = edge["target_indices"]
+            relation = edge["relation"]
+            rationale = edge["rationale"]
+            _require(isinstance(source, list) and isinstance(target, list),
+                     f"{edge_prefix}: endpoints must be lists")
+            _require(all(type(index) is int for index in source + target),
+                     f"{edge_prefix}: endpoint indices must be integers")
+            _require(len(source) == len(set(source)) and len(target) == len(set(target)),
+                     f"{edge_prefix}: duplicate endpoint index")
+            _require(all(0 <= index < len(row["previous"]) for index in source),
+                     f"{edge_prefix}: source index out of range")
+            _require(all(0 <= index < len(row["current"]) for index in target),
+                     f"{edge_prefix}: target index out of range")
+            _require(relation in CANONICAL_RELATIONS,
+                     f"{edge_prefix}: unsupported relation {relation!r}")
+            _require(isinstance(rationale, str) and rationale.strip(),
+                     f"{edge_prefix}: rationale must be a non-empty string")
+
+            if relation == "NEW":
+                _require(not source and bool(target),
+                         f"{edge_prefix}: NEW requires no sources and at least one target")
+            elif relation == "WITHDRAWAL":
+                _require(bool(source) and not target,
+                         f"{edge_prefix}: WITHDRAWAL requires sources and no targets")
+            else:
+                _require(bool(source) and bool(target),
+                         f"{edge_prefix}: relation requires both source and target endpoints")
+
+            if relation == "SPLIT":
+                _require(len(source) == 1 and len(target) >= 2,
+                         f"{edge_prefix}: SPLIT requires one source and at least two targets")
+            if relation == "MERGE":
+                _require(len(source) >= 2 and len(target) == 1,
+                         f"{edge_prefix}: MERGE requires at least two sources and one target")
+            if relation not in {"SPLIT", "MERGE", "NEW", "WITHDRAWAL"}:
+                _require(len(source) == 1 and len(target) == 1,
+                         f"{edge_prefix}: one-to-one relation requires exactly one endpoint per side")
+
+            key = (tuple(source), tuple(target), relation)
+            _require(key not in seen_edges, f"{edge_prefix}: duplicate transition edge")
+            seen_edges.add(key)
+            relation_counts[relation] += 1
+
+    if require_split_disjointness:
+        for field, groups in split_groups.items():
+            overlaps = sorted(group for group, partitions in groups.items() if len(partitions) > 1)
+            _require(not overlaps,
+                     f"split leakage: {field} appears in multiple partitions: {', '.join(overlaps)}")
+
+    return {
+        "episodes": len(rows),
+        "split_counts": dict(sorted(split_counts.items())),
+        "relation_edge_counts": dict(sorted(relation_counts.items())),
+        "provenance_counts": dict(sorted(provenance_counts.items())),
+        "annotation_status_counts": dict(sorted(annotation_counts.items())),
+        "split_disjointness_checked": require_split_disjointness,
+        "semantic_correctness_verified": False,
+        "independent_annotation_verified": False,
+    }
+
+
+def load_jsonl(path: str | Path) -> list[dict[str, Any]]:
+    """Load JSONL and report malformed lines with their physical line number."""
+    source = Path(path)
+    rows: list[dict[str, Any]] = []
+    for line_number, raw in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
+        if not raw.strip():
+            continue
+        try:
+            value = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise V4DatasetValidationError(
+                f"line {line_number}: invalid JSON: {exc.msg}"
+            ) from exc
+        _require(isinstance(value, dict), f"line {line_number}: JSON value must be an object")
+        rows.append(value)
+    return rows
+
+
+def build_manifest(path: str | Path, *, require_split_disjointness: bool = True) -> dict[str, Any]:
+    """Validate a JSONL dataset and return a content-addressed structural manifest."""
+    source = Path(path)
+    payload = source.read_bytes()
+    rows = load_jsonl(source)
+    summary = validate_examples(rows, require_split_disjointness=require_split_disjointness)
+    return {
+        "manifest_version": "1.0",
+        "dataset_file": source.name,
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "bytes": len(payload),
+        **summary,
+    }
