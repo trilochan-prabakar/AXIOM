@@ -362,6 +362,8 @@ class AXIOMV4:
             lineage = session.get(V4ClaimLineage, claim_version.lineage_id) if claim_version else None
             if claim_version is None or answer_version is None or answer is None or lineage is None:
                 raise ValueError("repair claim lineage is incomplete")
+            if answer.current_version_id != answer_version.id:
+                raise ValueError("answer changed after reconciliation; revalidate before proposing repairs")
             group_ids = list(session.scalars(
                 select(V4EvidenceGroup.id).where(
                     V4EvidenceGroup.claim_occurrence_id == claim_occurrence_id
