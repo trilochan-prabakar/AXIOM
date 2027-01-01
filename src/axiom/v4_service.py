@@ -98,6 +98,7 @@ class AXIOMV4:
             claim_version_id=version.id,
             answer_version_id=answer_version.id,
             ordinal=ordinal,
+            surface_text=claim_text,
             start_offset=start_offset if start_offset >= 0 else None,
             end_offset=end_offset if end_offset >= 0 else None,
         )
@@ -123,7 +124,8 @@ class AXIOMV4:
                 raise ValueError("stored V4 occurrences do not match extracted prior claims")
             for occurrence, claim in zip(existing, claims):
                 version = session.get(V4ClaimVersion, occurrence.claim_version_id)
-                if version is None or version.claim_text != claim.text:
+                stored_text = occurrence.surface_text or (version.claim_text if version else "")
+                if version is None or stored_text != claim.text:
                     raise ValueError("stored V4 occurrence text differs from prior answer version")
             return existing
         occurrences = []
@@ -244,21 +246,34 @@ class AXIOMV4:
                     for target_index in target_indices:
                         if target_index in target_versions:
                             continue
-                        continuity = (
-                            relation in _CONTINUITY_RELATIONS
-                            and len(source_versions) == 1
+                        one_to_one = (
+                            len(source_versions) == 1
                             and len(target_indices) == 1
                             and len(source_indices) == 1
                         )
-                        lineage = (
-                            session.get(V4ClaimLineage, source_versions[0].lineage_id)
-                            if continuity else None
-                        )
+                        continuity = relation in _CONTINUITY_RELATIONS and one_to_one
                         claim = current_claims[target_index]
-                        version, _ = self._new_claim_version(
-                            session, answer, current_version, claim.text, claim.ordinal,
-                            claim.start_offset, claim.end_offset, lineage,
-                        )
+                        if relation in {"UNCHANGED", "PARAPHRASE"} and one_to_one:
+                            # Same proposition version, new answer occurrence wording.
+                            version = source_versions[0]
+                            session.add(V4ClaimOccurrence(
+                                claim_version_id=version.id,
+                                answer_version_id=current_version.id,
+                                ordinal=claim.ordinal,
+                                surface_text=claim.text,
+                                start_offset=claim.start_offset if claim.start_offset >= 0 else None,
+                                end_offset=claim.end_offset if claim.end_offset >= 0 else None,
+                            ))
+                            session.flush()
+                        else:
+                            lineage = (
+                                session.get(V4ClaimLineage, source_versions[0].lineage_id)
+                                if continuity else None
+                            )
+                            version, _ = self._new_claim_version(
+                                session, answer, current_version, claim.text, claim.ordinal,
+                                claim.start_offset, claim.end_offset, lineage,
+                            )
                         target_versions[target_index] = version
 
                     transition = V4ClaimTransition(
@@ -427,20 +442,26 @@ class AXIOMV4:
                 item for item in latest_statuses if item["relationship"] == "SUPPORTS"
             ]
             statuses = [item["status"] for item in supporting]
-            if not supporting or any(status == "UNVALIDATED" for status in statuses):
-                state = "UNVALIDATED"
+            if not supporting:
+                state = "UNSUPPORTED"
             elif group.group_type == "ALTERNATIVE":
                 if "SUPPORTED" in statuses:
                     state = "SUPPORTED"
-                elif "INCONCLUSIVE" in statuses:
+                elif all(status == "UNVALIDATED" for status in statuses):
+                    state = "UNVALIDATED"
+                elif "INCONCLUSIVE" in statuses or "UNVALIDATED" in statuses:
                     state = "INCONCLUSIVE"
                 elif "STALE" in statuses:
                     state = "STALE"
+                elif "CONTRADICTED" in statuses:
+                    state = "CONTRADICTED"
                 else:
                     state = "UNSUPPORTED"
             else:
                 if all(status == "SUPPORTED" for status in statuses):
                     state = "SUPPORTED"
+                elif "UNVALIDATED" in statuses:
+                    state = "UNVALIDATED"
                 elif "CONTRADICTED" in statuses:
                     state = "CONTRADICTED"
                 elif "STALE" in statuses:
