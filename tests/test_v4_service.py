@@ -325,11 +325,12 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
         def validate(self, claim, evidence):
             assert claim.strip()
             assert evidence.strip()
+            contradicted = "12 users" in claim and "20 users" in evidence
             return NLIResult(
-                entailment=0.97,
-                contradiction=0.01,
+                entailment=0.01 if contradicted else 0.97,
+                contradiction=0.97 if contradicted else 0.01,
                 neutral=0.02,
-                predicted="entailment",
+                predicted="contradiction" if contradicted else "entailment",
                 method="stub-nli",
                 calibrated=False,
             )
@@ -425,8 +426,11 @@ def test_repair_proposal_requires_nli_and_commit_creates_a_new_lineage_version(t
         available = True
 
         def validate(self, claim, evidence):
+            contradicted = "30 days" in claim and "45 days" in evidence
             return SimpleNamespace(
-                entailment=0.96, contradiction=0.01, neutral=0.03,
+                entailment=0.01 if contradicted else 0.96,
+                contradiction=0.96 if contradicted else 0.01,
+                neutral=0.03,
                 method="test-fake-nli", calibrated=True,
             )
 
