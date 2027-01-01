@@ -1361,7 +1361,7 @@ def v3_v4_reconcile_evidence(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_v3_session),
 ):
-    _require_workspace(db, user, workspace_id, "member")
+    _require_workspace(db, user, workspace_id, "editor")
     run = db.scalar(select(V4ReconciliationRun).where(
         V4ReconciliationRun.id == run_id,
         V4ReconciliationRun.answer_id == answer_id,
@@ -1412,7 +1412,7 @@ def v3_v4_add_evidence_group(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_v3_session),
 ):
-    _require_workspace(db, user, workspace_id, "member")
+    _require_workspace(db, user, workspace_id, "editor")
     occurrence = db.get(V4ClaimOccurrence, occurrence_id)
     version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
     lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
