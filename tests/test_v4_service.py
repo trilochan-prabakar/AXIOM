@@ -16,6 +16,7 @@ from axiom.models import (
     V4TransitionTarget,
     V4ReconciliationRun,
     V4EvidenceTransition,
+    V4RepairCommit,
 )
 from axiom.v4_service import AXIOMV4
 
@@ -376,8 +377,6 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
         occurrence_id = old_occurrence.id
         old_chunk_id = old_chunk.id
         current_chunk_id = current_chunk.id
-        old_document_version_id = old_version.id
-        current_document_version_id = current_version.id
         session.commit()
 
     run = service.reconcile_answer_versions(answer_id, second_id, first_id)
