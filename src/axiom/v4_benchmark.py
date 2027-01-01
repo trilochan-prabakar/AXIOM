@@ -6,12 +6,15 @@ generalization claim. Gold labels are generated from explicit transformations.
 from __future__ import annotations
 
 import json
+import os
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Iterable
 
 from .text import normalize, tokens
 from .claims import infer_lineage
+from .nli import NLIValidator
+from .v4 import _maximum_weight_matching
 from .v4 import reconcile_claims
 
 
@@ -209,6 +212,82 @@ def _v2_lineage_baseline(previous: list[str], current: list[str], threshold: flo
     return result
 
 
+def _nli_baseline(
+    previous: list[str], current: list[str], validator: NLIValidator,
+    threshold: float = 0.75,
+) -> list[dict]:
+    scores_matrix: list[list[float]] = []
+    relation_matrix: list[list[str]] = []
+    for old in previous:
+        scores, relations = [], []
+        for new in current:
+            forward = validator.validate(old, new)
+            reverse = validator.validate(new, old)
+            contradiction = max(forward.contradiction, reverse.contradiction)
+            entailment = max(forward.entailment, reverse.entailment)
+            scores.append(max(contradiction, entailment))
+            if contradiction >= threshold and contradiction >= entailment:
+                relations.append("CONTRADICTION")
+            elif forward.entailment >= threshold and reverse.entailment >= threshold:
+                relations.append("PARAPHRASE")
+            elif entailment >= threshold:
+                relations.append("QUALIFICATION")
+            else:
+                relations.append("INCONCLUSIVE")
+        scores_matrix.append(scores)
+        relation_matrix.append(relations)
+    assignments = _maximum_weight_matching(scores_matrix, threshold)
+    used_old, used_new, result = set(), set(), []
+    for old_index, new_index in assignments:
+        result.append({
+            "source_indices": [old_index],
+            "target_indices": [new_index],
+            "relation": relation_matrix[old_index][new_index],
+        })
+        used_old.add(old_index)
+        used_new.add(new_index)
+    result.extend(
+        {"source_indices": [index], "target_indices": [], "relation": "WITHDRAWAL"}
+        for index in range(len(previous)) if index not in used_old
+    )
+    result.extend(
+        {"source_indices": [], "target_indices": [index], "relation": "NEW"}
+        for index in range(len(current)) if index not in used_new
+    )
+    return result
+
+
+def _embedding_baseline(previous: list[str], current: list[str], vectors: dict[str, object]) -> list[dict]:
+    import numpy as np
+
+    scores = []
+    for old in previous:
+        row = []
+        for new in current:
+            left, right = vectors[old], vectors[new]
+            row.append(float(np.dot(left, right)))
+        scores.append(row)
+    assignments = _maximum_weight_matching(scores, 0.78)
+    used_old, used_new, result = set(), set(), []
+    for old_index, new_index in assignments:
+        result.append({
+            "source_indices": [old_index],
+            "target_indices": [new_index],
+            "relation": "PARAPHRASE",
+        })
+        used_old.add(old_index)
+        used_new.add(new_index)
+    result.extend(
+        {"source_indices": [index], "target_indices": [], "relation": "WITHDRAWAL"}
+        for index in range(len(previous)) if index not in used_old
+    )
+    result.extend(
+        {"source_indices": [], "target_indices": [index], "relation": "NEW"}
+        for index in range(len(current)) if index not in used_new
+    )
+    return result
+
+
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     labels = sorted({edge["relation"] for example in examples for edge in example["gold"]} |
                     {edge["relation"] for items in predictions for edge in items})
@@ -292,18 +371,56 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
     rows = list(examples)
     if not rows:
         raise ValueError("benchmark contains no examples")
-    def predictions_for(items: list[dict]) -> dict[str, list[list[dict]]]:
-        return {
-            "exact_normalized": [_exact_baseline(row["previous"], row["current"]) for row in items],
-            "fuzzy_greedy": [_fuzzy_baseline(row["previous"], row["current"]) for row in items],
-            "existing_v2_lineage": [_v2_lineage_baseline(row["previous"], row["current"]) for row in items],
-            "axiom_v4": [
-                reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
-                for row in items
-            ],
-        }
 
-    predictions = predictions_for(rows)
+    predictions: dict[str, list[list[dict]]] = {
+        "exact_normalized": [_exact_baseline(row["previous"], row["current"]) for row in rows],
+        "fuzzy_greedy": [_fuzzy_baseline(row["previous"], row["current"]) for row in rows],
+        "existing_v2_lineage": [_v2_lineage_baseline(row["previous"], row["current"]) for row in rows],
+        "axiom_v4": [
+            reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
+            for row in rows
+        ],
+    }
+    optional_baseline_status: dict[str, str] = {}
+
+    nli_validator = NLIValidator()
+    if nli_validator.available:
+        try:
+            predictions["nli_semantic"] = [
+                _nli_baseline(row["previous"], row["current"], nli_validator)
+                for row in rows
+            ]
+            optional_baseline_status["nli_semantic"] = "evaluated"
+        except (ImportError, RuntimeError) as exc:
+            optional_baseline_status["nli_semantic"] = f"unavailable: {exc}"
+    else:
+        optional_baseline_status["nli_semantic"] = "not_configured: set AXIOM_NLI_MODEL"
+
+    embedding_model_name = os.getenv("AXIOM_EMBEDDING_MODEL")
+    if embedding_model_name:
+        try:
+            import numpy as np
+            from sentence_transformers import SentenceTransformer
+
+            unique_texts = sorted({
+                text for row in rows for text in row["previous"] + row["current"]
+            })
+            model = SentenceTransformer(embedding_model_name)
+            encoded = model.encode(
+                unique_texts, convert_to_numpy=True, normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+            vectors = {text: encoded[index] for index, text in enumerate(unique_texts)}
+            predictions["embedding_similarity"] = [
+                _embedding_baseline(row["previous"], row["current"], vectors)
+                for row in rows
+            ]
+            optional_baseline_status["embedding_similarity"] = "evaluated"
+        except (ImportError, RuntimeError, OSError) as exc:
+            optional_baseline_status["embedding_similarity"] = f"unavailable: {exc}"
+    else:
+        optional_baseline_status["embedding_similarity"] = "not_configured: set AXIOM_EMBEDDING_MODEL"
+
     methods = {name: _scores(rows, values) for name, values in predictions.items()}
     split_metrics = {}
     for split_name in ("development", "calibration", "test"):
@@ -333,15 +450,13 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         "pooled_metrics_scope": "diagnostic_only_not_a_held_out_test_result",
         "methods": methods,
         "split_metrics": split_metrics,
+        "optional_baseline_status": optional_baseline_status,
         "not_evaluated_on_claim_pair_fixture": {
-            "embedding_similarity": "optional model adapter not configured in this fixture",
-            "nli_semantic": "requires AXIOM_NLI_MODEL and calibrated validation",
-            "llm_as_judge": "requires a separately configured judge adapter",
+            "llm_as_judge": "requires a separately configured and audited judge adapter",
             "full_answer_regeneration": "requires end-to-end source and answer-generation benchmark",
             "claim_level_selective_repair": "requires end-to-end answer-maintenance benchmark",
         },
     }
-
 
 def evaluate_file(path: str | Path, *, threshold: float = 0.48) -> dict:
     source = Path(path)
