@@ -69,9 +69,45 @@ def test_v4_downgrade_removes_only_v4_tables(tmp_path, monkeypatch):
         assert "v4_repair_proposals" not in tables
         assert "v4_repair_commits" not in tables
         assert "v3_audit_events" in tables
+    engine.dispose()
+
+
+def test_v4_source_version_downgrade_preserves_append_only_guards_and_reupgrades(tmp_path, monkeypatch):
+    path = tmp_path / "v4-source-downgrade.db"
+    database_url = f"sqlite:///{path}"
+    _upgrade(database_url, monkeypatch)
+    monkeypatch.setenv("AXIOM_DATABASE_URL", database_url)
+    config = Config("alembic.ini")
+    command.downgrade(config, "0006_v4_occurrence_surface_text")
+
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        tables = set(connection.execute(text(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )).scalars())
+        assert "v4_evidence_transitions" in tables
+        columns = set(connection.execute(text(
+            "PRAGMA table_info(v4_evidence_transitions)"
+        )).mappings().all()[i]["name"] for i in range(len(
+            connection.execute(text("PRAGMA table_info(v4_evidence_transitions)")).mappings().all()
+        )))
+        assert "previous_document_version_id" not in columns
+        assert "current_document_version_id" not in columns
         triggers = set(connection.execute(text(
             "SELECT name FROM sqlite_master WHERE type='trigger'"
         )).scalars())
         assert "immutable_v4_evidence_transitions_update" in triggers
         assert "immutable_v4_evidence_transitions_delete" in triggers
+    engine.dispose()
+
+    command.upgrade(config, "head")
+    engine = create_engine(database_url)
+    with engine.connect() as connection:
+        columns = set(connection.execute(text(
+            "PRAGMA table_info(v4_evidence_transitions)"
+        )).mappings().all()[i]["name"] for i in range(
+            len(connection.execute(text("PRAGMA table_info(v4_evidence_transitions)")).mappings().all())
+        ))
+        assert "previous_document_version_id" in columns
+        assert "current_document_version_id" in columns
     engine.dispose()
