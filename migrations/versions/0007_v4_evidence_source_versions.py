@@ -37,7 +37,16 @@ def downgrade() -> None:
     if "ix_v4_evidence_transition_source_versions" in indexes:
         op.drop_index("ix_v4_evidence_transition_source_versions", table_name="v4_evidence_transitions")
     columns = {column["name"] for column in inspect(bind).get_columns("v4_evidence_transitions")}
-    if "current_document_version_id" in columns:
-        op.drop_column("v4_evidence_transitions", "current_document_version_id")
-    if "previous_document_version_id" in columns:
-        op.drop_column("v4_evidence_transitions", "previous_document_version_id")
+    removable = [
+        name for name in ("current_document_version_id", "previous_document_version_id")
+        if name in columns
+    ]
+    if bind.dialect.name == "sqlite" and removable:
+        # SQLite cannot DROP a column while a reflected FK still references it.
+        # Batch recreation rebuilds the table and its remaining constraints safely.
+        with op.batch_alter_table("v4_evidence_transitions", recreate="always") as batch:
+            for name in removable:
+                batch.drop_column(name)
+    else:
+        for name in removable:
+            op.drop_column("v4_evidence_transitions", name)
