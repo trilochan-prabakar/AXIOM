@@ -500,7 +500,7 @@ class AXIOMV4:
                     }
                 occurrence = session.get(V4ClaimOccurrence, proposal.claim_occurrence_id)
                 previous_version = session.get(AnswerVersion, proposal.answer_version_id)
-                answer = session.get(Answer, answer_id_value) if previous_version else None
+                answer = session.get(Answer, previous_version.answer_id) if previous_version else None
                 evidence = session.get(EvidenceChunk, proposal.evidence_chunk_id)
                 source_version = session.get(DocumentVersion, evidence.document_version_id) if evidence else None
                 document = session.get(Document, source_version.document_id) if source_version else None
@@ -581,6 +581,7 @@ class AXIOMV4:
             )
             if occurrence is None:
                 raise ValueError("repaired claim occurrence was not persisted")
+            occurrence_id_value = occurrence.id
             group_id = session.scalar(
                 select(V4EvidenceGroup.id)
                 .join(V4EvidenceGroupMember, V4EvidenceGroupMember.group_id == V4EvidenceGroup.id)
@@ -614,7 +615,7 @@ class AXIOMV4:
 
         with self.session_factory() as session:
             with session.begin():
-                answer = session.get(Answer, previous_version.answer_id)
+                answer = session.get(Answer, answer_id_value)
                 committed = session.scalar(
                     select(V4RepairCommit).where(V4RepairCommit.proposal_id == proposal_id)
                 )
