@@ -292,13 +292,36 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
     rows = list(examples)
     if not rows:
         raise ValueError("benchmark contains no examples")
-    proposed = [
-        reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
-        for row in rows
-    ]
-    exact = [_exact_baseline(row["previous"], row["current"]) for row in rows]
-    fuzzy = [_fuzzy_baseline(row["previous"], row["current"]) for row in rows]
-    v2 = [_v2_lineage_baseline(row["previous"], row["current"]) for row in rows]
+    def predictions_for(items: list[dict]) -> dict[str, list[list[dict]]]:
+        return {
+            "exact_normalized": [_exact_baseline(row["previous"], row["current"]) for row in items],
+            "fuzzy_greedy": [_fuzzy_baseline(row["previous"], row["current"]) for row in items],
+            "existing_v2_lineage": [_v2_lineage_baseline(row["previous"], row["current"]) for row in items],
+            "axiom_v4": [
+                reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
+                for row in items
+            ],
+        }
+
+    predictions = predictions_for(rows)
+    methods = {name: _scores(rows, values) for name, values in predictions.items()}
+    split_metrics = {}
+    for split_name in ("development", "calibration", "test"):
+        selected = [
+            (row, index) for index, row in enumerate(rows)
+            if row.get("split") == split_name
+        ]
+        split_rows = [row for row, _ in selected]
+        if not split_rows:
+            split_metrics[split_name] = {"examples": 0, "methods": {}}
+            continue
+        split_metrics[split_name] = {
+            "examples": len(split_rows),
+            "methods": {
+                name: _scores(split_rows, [values[index] for _, index in selected])
+                for name, values in predictions.items()
+            },
+        }
     return {
         "benchmark": "AXIOM V4 controlled synthetic benchmark",
         "benchmark_status": "development_fixture_not_natural_language_generalization_evidence",
@@ -307,12 +330,9 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
             name: sum(1 for row in rows if row.get("split") == name)
             for name in ("development", "calibration", "test")
         },
-        "methods": {
-            "exact_normalized": _scores(rows, exact),
-            "fuzzy_greedy": _scores(rows, fuzzy),
-            "existing_v2_lineage": _scores(rows, v2),
-            "axiom_v4": _scores(rows, proposed),
-        },
+        "pooled_metrics_scope": "diagnostic_only_not_a_held_out_test_result",
+        "methods": methods,
+        "split_metrics": split_metrics,
         "not_evaluated_on_claim_pair_fixture": {
             "embedding_similarity": "optional model adapter not configured in this fixture",
             "nli_semantic": "requires AXIOM_NLI_MODEL and calibrated validation",
