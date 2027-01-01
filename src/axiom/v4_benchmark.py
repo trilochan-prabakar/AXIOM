@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .text import normalize, tokens
+from .claims import infer_lineage
 from .v4 import reconcile_claims
 
 
@@ -151,6 +152,63 @@ def _fuzzy_baseline(previous: list[str], current: list[str], threshold: float = 
     return result
 
 
+def _v2_lineage_baseline(previous: list[str], current: list[str], threshold: float = 0.55) -> list[dict]:
+    """Adapt the existing V2 conservative lineage matcher without hiding its limits."""
+    raw = infer_lineage(previous, current, threshold=threshold)
+    result: list[dict] = []
+    split_targets: dict[int, list[int]] = {}
+    merge_sources: dict[int, list[int]] = {}
+    consumed_sources: set[int] = set()
+    consumed_targets: set[int] = set()
+
+    for item in raw:
+        source = item["source_index"]
+        target = item["target_index"]
+        relation = item["relation"]
+        if relation == "SPLIT_FROM" and target is not None:
+            split_targets.setdefault(source, []).append(target)
+        elif relation == "MERGED_FROM" and target is not None:
+            merge_sources.setdefault(target, []).append(source)
+
+    for source, targets in sorted(split_targets.items()):
+        unique_targets = sorted(set(targets))
+        result.append({"source_indices": [source], "target_indices": unique_targets, "relation": "SPLIT"})
+        consumed_sources.add(source)
+        consumed_targets.update(unique_targets)
+    for target, sources in sorted(merge_sources.items()):
+        unique_sources = sorted(set(sources))
+        if target not in consumed_targets and not any(source in consumed_sources for source in unique_sources):
+            result.append({"source_indices": unique_sources, "target_indices": [target], "relation": "MERGE"})
+            consumed_sources.update(unique_sources)
+            consumed_targets.add(target)
+
+    for item in raw:
+        source, target, relation = item["source_index"], item["target_index"], item["relation"]
+        if source in consumed_sources or (target is not None and target in consumed_targets):
+            continue
+        if relation == "SAME_CLAIM":
+            result.append({"source_indices": [source], "target_indices": [target], "relation": "UNCHANGED"})
+            consumed_sources.add(source)
+            consumed_targets.add(target)
+        elif relation == "SAME_FACT_REPHRASED":
+            result.append({"source_indices": [source], "target_indices": [target], "relation": "PARAPHRASE"})
+            consumed_sources.add(source)
+            consumed_targets.add(target)
+        elif relation == "REPLACES_OR_RETIRED":
+            result.append({"source_indices": [source], "target_indices": [], "relation": "WITHDRAWAL"})
+            consumed_sources.add(source)
+
+    result.extend(
+        {"source_indices": [index], "target_indices": [], "relation": "WITHDRAWAL"}
+        for index in range(len(previous)) if index not in consumed_sources
+    )
+    result.extend(
+        {"source_indices": [], "target_indices": [index], "relation": "NEW"}
+        for index in range(len(current)) if index not in consumed_targets
+    )
+    return result
+
+
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     labels = sorted({edge["relation"] for example in examples for edge in example["gold"]} |
                     {edge["relation"] for items in predictions for edge in items})
@@ -181,12 +239,49 @@ def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     total_fn = sum(value["fn"] for value in counts.values())
     precision = total_tp / (total_tp + total_fp) if total_tp + total_fp else 0.0
     recall = total_tp / (total_tp + total_fn) if total_tp + total_fn else 0.0
+    gold_paraphrases = {
+        (edge[0][0], edge[1][0]) for example in examples for edge in map(_edge, example["gold"])
+        if edge[2] == "PARAPHRASE" and len(edge[0]) == 1 and len(edge[1]) == 1
+    }
+    predicted_paraphrases = {
+        (edge[0][0], edge[1][0]) for items in predictions for edge in map(_edge, items)
+        if edge[2] == "PARAPHRASE" and len(edge[0]) == 1 and len(edge[1]) == 1
+    }
+    false_paraphrase_rate = (
+        len(predicted_paraphrases - gold_paraphrases) / len(predicted_paraphrases)
+        if predicted_paraphrases else 0.0
+    )
+    qualifier_relations = {
+        "FACTUAL_MODIFICATION", "QUALIFICATION",
+        "POLARITY_OR_MODALITY_CHANGE", "CONTRADICTION", "SUPERSESSION",
+    }
+    qualifier_gold = sum(
+        1 for example in examples for edge in map(_edge, example["gold"])
+        if edge[2] in qualifier_relations
+    )
+    qualifier_correct = sum(
+        1 for example, items in zip(examples, predictions)
+        for edge in map(_edge, items)
+        if edge[2] in qualifier_relations and edge in {_edge(gold) for gold in example["gold"]}
+    )
+    split_gold = sum(1 for example in examples for edge in example["gold"] if edge["relation"] == "SPLIT")
+    split_correct = sum(1 for example, items in zip(examples, predictions)
+                        for edge in items if edge["relation"] == "SPLIT"
+                        and _edge(edge) in {_edge(gold) for gold in example["gold"]})
+    merge_gold = sum(1 for example in examples for edge in example["gold"] if edge["relation"] == "MERGE")
+    merge_correct = sum(1 for example, items in zip(examples, predictions)
+                        for edge in items if edge["relation"] == "MERGE"
+                        and _edge(edge) in {_edge(gold) for gold in example["gold"]})
     return {
         "example_exact_match": round(exact_examples / len(examples), 4) if examples else 0.0,
         "micro_precision": round(precision, 4),
         "micro_recall": round(recall, 4),
         "micro_f1": round(2 * precision * recall / (precision + recall), 4) if precision + recall else 0.0,
         "macro_f1": round(sum(f1s) / len(f1s), 4) if f1s else 0.0,
+        "false_paraphrase_rate": round(false_paraphrase_rate, 4),
+        "qualifier_sensitive_recall": round(qualifier_correct / qualifier_gold, 4) if qualifier_gold else 0.0,
+        "split_recall": round(split_correct / split_gold, 4) if split_gold else 0.0,
+        "merge_recall": round(merge_correct / merge_gold, 4) if merge_gold else 0.0,
         "per_relation": counts,
     }
 
@@ -201,6 +296,7 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
     ]
     exact = [_exact_baseline(row["previous"], row["current"]) for row in rows]
     fuzzy = [_fuzzy_baseline(row["previous"], row["current"]) for row in rows]
+    v2 = [_v2_lineage_baseline(row["previous"], row["current"]) for row in rows]
     return {
         "benchmark": "AXIOM V4 controlled synthetic benchmark",
         "benchmark_status": "development_fixture_not_natural_language_generalization_evidence",
@@ -212,7 +308,15 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         "methods": {
             "exact_normalized": _scores(rows, exact),
             "fuzzy_greedy": _scores(rows, fuzzy),
+            "existing_v2_lineage": _scores(rows, v2),
             "axiom_v4": _scores(rows, proposed),
+        },
+        "not_evaluated_on_claim_pair_fixture": {
+            "embedding_similarity": "optional model adapter not configured in this fixture",
+            "nli_semantic": "requires AXIOM_NLI_MODEL and calibrated validation",
+            "llm_as_judge": "requires a separately configured judge adapter",
+            "full_answer_regeneration": "requires end-to-end source and answer-generation benchmark",
+            "claim_level_selective_repair": "requires end-to-end answer-maintenance benchmark",
         },
     }
 
