@@ -51,7 +51,6 @@ MAX_V3_DOCUMENT_CHUNKS = 2000
 app = FastAPI(title="AXIOM API", version="3.0.0", docs_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
-v4_engine = AXIOMV4(v3_session_factory)
 bearer_scheme = HTTPBearer(auto_error=False)
 _metrics_registry = CollectorRegistry()
 _http_requests = Counter(
@@ -1188,7 +1187,8 @@ def v3_v4_reconcile(
     if answer is None:
         raise HTTPException(404, "Answer not found")
     try:
-        result = v4_engine.reconcile_answer_versions(
+        service = AXIOMV4(make_session_factory(db.get_bind()))
+        result = service.reconcile_answer_versions(
             answer_id,
             request.current_answer_version_id,
             request.previous_answer_version_id,
