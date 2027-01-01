@@ -357,6 +357,7 @@ class AXIOMV4:
                 raise ValueError("repair occurrence must belong to the run's current answer version")
             claim_version = session.get(V4ClaimVersion, occurrence.claim_version_id)
             answer_version = session.get(AnswerVersion, occurrence.answer_version_id)
+            answer_version_id = answer_version.id if answer_version else None
             answer = session.get(Answer, run.answer_id)
             lineage = session.get(V4ClaimLineage, claim_version.lineage_id) if claim_version else None
             if claim_version is None or answer_version is None or answer is None or lineage is None:
@@ -442,7 +443,7 @@ class AXIOMV4:
                     existing = V4RepairProposal(
                         run_id=run_id,
                         claim_occurrence_id=claim_occurrence_id,
-                        answer_version_id=answer_version.id,
+                        answer_version_id=answer_version_id,
                         evidence_chunk_id=candidate["chunk"].id,
                         proposed_text=candidate["sentence"],
                         entailment_score=float(validation.entailment),
@@ -499,13 +500,19 @@ class AXIOMV4:
                     }
                 occurrence = session.get(V4ClaimOccurrence, proposal.claim_occurrence_id)
                 previous_version = session.get(AnswerVersion, proposal.answer_version_id)
-                answer = session.get(Answer, previous_version.answer_id) if previous_version else None
+                answer = session.get(Answer, answer_id_value) if previous_version else None
                 evidence = session.get(EvidenceChunk, proposal.evidence_chunk_id)
                 source_version = session.get(DocumentVersion, evidence.document_version_id) if evidence else None
                 document = session.get(Document, source_version.document_id) if source_version else None
                 if occurrence is None or previous_version is None or answer is None or evidence is None or source_version is None or document is None:
                     raise ValueError("repair proposal references incomplete source or answer records")
-                if answer.current_version_id != previous_version.id:
+                answer_id_value = answer.id
+                previous_version_id = previous_version.id
+                previous_answer_text = previous_version.answer_text
+                workspace_id_value = answer.workspace_id
+                proposal_evidence_chunk_id = proposal.evidence_chunk_id
+                proposal_text = proposal.proposed_text
+                if answer.current_version_id != previous_version_id:
                     raise ValueError("answer changed after proposal; reconcile and propose again")
                 latest_version_number = session.scalar(
                     select(func.max(DocumentVersion.version_number)).where(
@@ -514,13 +521,13 @@ class AXIOMV4:
                 )
                 if source_version.version_number != latest_version_number:
                     raise ValueError("repair evidence is not from the current source version")
-                if document.workspace_id != answer.workspace_id:
+                if document.workspace_id != workspace_id_value:
                     raise ValueError("repair evidence and answer must belong to the same workspace")
-                old_text = previous_version.answer_text
+                old_text = previous_answer_text
                 start_offset, end_offset = occurrence.start_offset, occurrence.end_offset
                 if start_offset is None or end_offset is None or old_text[start_offset:end_offset] != occurrence.surface_text:
                     raise ValueError("claim occurrence span no longer matches answer text")
-                replacement = proposal.proposed_text
+                replacement = proposal_text
                 if len(split_sentences(replacement)) != 1:
                     raise ValueError("repair replacement must be exactly one sentence")
                 validation = self.validator.validate(replacement, evidence.content)
@@ -531,22 +538,22 @@ class AXIOMV4:
                     raise ValueError("repair does not produce a changed answer with extractable claims")
                 existing_version = session.scalar(
                     select(AnswerVersion).where(
-                        AnswerVersion.answer_id == answer.id,
-                        AnswerVersion.parent_version_id == previous_version.id,
+                        AnswerVersion.answer_id == answer_id_value,
+                        AnswerVersion.parent_version_id == previous_version_id,
                         AnswerVersion.answer_text == new_text,
                     )
                 )
                 if existing_version is None:
                     next_number = (session.scalar(
                         select(func.max(AnswerVersion.version_number)).where(
-                            AnswerVersion.answer_id == answer.id
+                            AnswerVersion.answer_id == answer_id_value
                         )
                     ) or 0) + 1
                     new_version = AnswerVersion(
-                        answer_id=answer.id,
+                        answer_id=answer_id_value,
                         version_number=next_number,
                         answer_text=new_text,
-                        parent_version_id=previous_version.id,
+                        parent_version_id=previous_version_id,
                     )
                     session.add(new_version)
                     session.flush()
@@ -555,7 +562,7 @@ class AXIOMV4:
                     new_version_id = existing_version.id
 
         reconciliation = self.reconcile_answer_versions(
-            answer.id, new_version_id, previous_version.id
+            answer_id_value, new_version_id, previous_version_id
         )
         new_claims = extract_atomic_claims(new_text)
         repaired_index = next(
@@ -578,29 +585,29 @@ class AXIOMV4:
                 select(V4EvidenceGroup.id)
                 .join(V4EvidenceGroupMember, V4EvidenceGroupMember.group_id == V4EvidenceGroup.id)
                 .where(
-                    V4EvidenceGroup.claim_occurrence_id == occurrence.id,
-                    V4EvidenceGroupMember.evidence_chunk_id == proposal.evidence_chunk_id,
+                    V4EvidenceGroup.claim_occurrence_id == occurrence_id_value,
+                    V4EvidenceGroupMember.evidence_chunk_id == proposal_evidence_chunk_id,
                 )
                 .limit(1)
             )
         if group_id is None:
             group_id = self.add_evidence_group(
-                occurrence.id, "ALTERNATIVE",
-                [{"evidence_chunk_id": proposal.evidence_chunk_id, "relationship": "SUPPORTS"}],
+                occurrence_id_value, "ALTERNATIVE",
+                [{"evidence_chunk_id": proposal_evidence_chunk_id, "relationship": "SUPPORTS"}],
             )
         existing_validation = None
         with self.session_factory() as session:
             existing_validation = session.scalar(
                 select(V4EvidenceValidation.id).where(
                     V4EvidenceValidation.group_id == group_id,
-                    V4EvidenceValidation.evidence_chunk_id == proposal.evidence_chunk_id,
+                    V4EvidenceValidation.evidence_chunk_id == proposal_evidence_chunk_id,
                     V4EvidenceValidation.status == "SUPPORTED",
                     V4EvidenceValidation.method == validation.method,
                 ).limit(1)
             )
         if existing_validation is None:
             self.record_evidence_validation(
-                group_id, proposal.evidence_chunk_id, "SUPPORTED", validation.method,
+                group_id, proposal_evidence_chunk_id, "SUPPORTED", validation.method,
                 {"entailment": validation.entailment, "contradiction": validation.contradiction,
                  "repair_proposal_id": proposal_id, "repair_commit_validation": True},
             )
@@ -618,16 +625,16 @@ class AXIOMV4:
                         "reconciliation_run_id": committed.reconciliation_run_id,
                         "idempotent_replay": True,
                     }
-                if answer.current_version_id not in {previous_version.id, new_version_id}:
+                if answer.current_version_id not in {previous_version_id, new_version_id}:
                     raise ValueError("answer changed during repair; current version was not modified")
                 answer.current_version_id = new_version_id
                 commit = V4RepairCommit(
                     proposal_id=proposal_id,
-                    previous_answer_version_id=previous_version.id,
+                    previous_answer_version_id=previous_version_id,
                     new_answer_version_id=new_version_id,
                     reconciliation_run_id=reconciliation["run_id"],
                     evidence_group_id=group_id,
-                    before_text_hash=_content_hash(previous_version.answer_text),
+                    before_text_hash=_content_hash(previous_answer_text),
                     after_text_hash=_content_hash(new_text),
                 )
                 session.add(commit)
