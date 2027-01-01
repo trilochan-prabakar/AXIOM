@@ -28,7 +28,7 @@ _TEMPORAL = re.compile(
     r"(?:the\s+)?(?:\d{1,4}(?:[-/]\d{1,2}(?:[-/]\d{1,4})?)?|"
     r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
     r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"dec(?:ember)?)(?:\s+\d{4})?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
     r"weekdays?|weekends?|today|tomorrow|yesterday|noon|midnight)"
     r"(?:\s+(?:to|through|and)\s+(?:\d{1,4}|[a-z]+))?",
     re.IGNORECASE,
@@ -45,7 +45,7 @@ _CONDITION = re.compile(
     re.IGNORECASE,
 )
 _POLARITY = re.compile(
-    r"\b(?:not|no|never|neither|nor|cannot|can't|doesn't|don't|isn't|"
+    r"\b(?:not|no(?!\s+(?:more|fewer|less)\s+than)|never|neither|nor|cannot|can't|doesn't|don't|isn't|"
     r"aren't|wasn't|weren't|without|fail(?:s|ed)\s+to)\b",
     re.IGNORECASE,
 )
@@ -106,6 +106,7 @@ class V4Transition:
 
 def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     found: list[V4Qualifier] = []
+    temporal_spans = [(m.start(), m.end()) for m in _TEMPORAL.finditer(text)]
     patterns = (
         ("numeric", _NUMBER),
         ("temporal", _TEMPORAL),
@@ -115,6 +116,9 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     )
     for kind, pattern in patterns:
         for match in pattern.finditer(text):
+            if kind == "numeric" and len(match.group("value").replace(",", "")) == 4 and 1000 <= float(match.group("value").replace(",", ".")) <= 2999:
+                if any(start <= match.start() and match.end() <= end for start, end in temporal_spans):
+                    continue
             value = " ".join(match.group(0).lower().split())
             if kind == "numeric":
                 value = " ".join(
@@ -238,8 +242,10 @@ def _split_merge_candidates(
         if len(candidates) < 2:
             continue
         combined = set(token for index in candidates for token in current[index].content_tokens)
+        distinct = all(_jaccard(current[a].content_tokens, current[b].content_tokens) < 0.82
+                       for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         coverage = _jaccard(old.content_tokens, combined)
-        if coverage >= 0.72:
+        if distinct and coverage >= 0.72:
             transitions.append(V4Transition(
                 (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
                 ("multiple target propositions jointly cover prior proposition content",),
@@ -258,8 +264,10 @@ def _split_merge_candidates(
         if len(candidates) < 2:
             continue
         combined = set(token for index in candidates for token in previous[index].content_tokens)
+        distinct = all(_jaccard(previous[a].content_tokens, previous[b].content_tokens) < 0.82
+                       for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         coverage = _jaccard(new.content_tokens, combined)
-        if coverage >= 0.72:
+        if distinct and coverage >= 0.72:
             transitions.append(V4Transition(
                 tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
                 ("target proposition combines content from multiple prior propositions",),
