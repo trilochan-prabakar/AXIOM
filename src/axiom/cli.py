@@ -84,7 +84,7 @@ def main() -> None:
     elif args.command == "v4-dataset-validate":
         result = build_manifest(args.input)
         if args.manifest_output:
-            Path(args.manifest_output).write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+            Path(args.manifest_output).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
             result["manifest_output"] = args.manifest_output
     else: result = app.events(args.answer_id)
     print(json.dumps(result, indent=2))
