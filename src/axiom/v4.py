@@ -333,13 +333,9 @@ def _split_merge_candidates(
         combined = set(token for index in candidates for token in tokens(current[index].text))
         distinct = all(_jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        old_tokens = set(tokens(old.text))
-        coverage = len(old_tokens & combined) / len(old_tokens) if old_tokens else 0.0
+        coverage = _jaccard(tokens(old.text), combined)
         best_single_coverage = max(
-            (
-                len(old_tokens & set(tokens(current[index].text))) / len(old_tokens)
-                for index in candidates
-            ),
+            (_jaccard(tokens(old.text), tokens(current[index].text)) for index in candidates),
             default=0.0,
         )
         # A structural split must explain materially more prior content than
@@ -365,13 +361,9 @@ def _split_merge_candidates(
         combined = set(token for index in candidates for token in tokens(previous[index].text))
         distinct = all(_jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        new_tokens = set(tokens(new.text))
-        coverage = len(new_tokens & combined) / len(new_tokens) if new_tokens else 0.0
+        coverage = _jaccard(tokens(new.text), combined)
         best_single_coverage = max(
-            (
-                len(new_tokens & set(tokens(previous[index].text))) / len(new_tokens)
-                for index in candidates
-            ),
+            (_jaccard(tokens(new.text), tokens(previous[index].text)) for index in candidates),
             default=0.0,
         )
         # A merge must add complementary source coverage beyond the strongest
