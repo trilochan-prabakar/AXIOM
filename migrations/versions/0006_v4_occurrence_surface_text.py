@@ -26,6 +26,20 @@ def upgrade() -> None:
             """
         )
 
+        # SQLite batch table rebuilds may discard table triggers; restore the
+        # append-only guards installed by revision 0005.
+        if bind.dialect.name == "sqlite":
+            op.execute(
+                "CREATE TRIGGER IF NOT EXISTS immutable_v4_claim_occurrences_update "
+                "BEFORE UPDATE ON v4_claim_occurrences BEGIN "
+                "SELECT RAISE(ABORT, 'v4_claim_occurrences is append-only'); END"
+            )
+            op.execute(
+                "CREATE TRIGGER IF NOT EXISTS immutable_v4_claim_occurrences_delete "
+                "BEFORE DELETE ON v4_claim_occurrences BEGIN "
+                "SELECT RAISE(ABORT, 'v4_claim_occurrences is append-only'); END"
+            )
+
 
 def downgrade() -> None:
     bind = op.get_bind()
