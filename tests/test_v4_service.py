@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from sqlalchemy import select
 
 from axiom.database import make_engine, make_session_factory
@@ -21,11 +23,11 @@ from axiom.models import (
 from axiom.v4_service import AXIOMV4
 
 
-def _service(tmp_path):
+def _service(tmp_path, validator=None):
     engine = make_engine(f"sqlite:///{tmp_path / 'service.db'}")
     Base.metadata.create_all(engine)
     factory = make_session_factory(engine)
-    return engine, factory, AXIOMV4(factory)
+    return engine, factory, AXIOMV4(factory, validator=validator)
 
 
 def _answer(factory, first_text, second_text):
@@ -36,8 +38,12 @@ def _answer(factory, first_text, second_text):
             session.flush()
             first = AnswerVersion(answer_id=answer.id, version_number=1, answer_text=first_text)
             second = AnswerVersion(answer_id=answer.id, version_number=2, answer_text=second_text)
-            session.add_all([first, second])
+            session.add(first)
             session.flush()
+            second.parent_version_id = first.id
+            session.add(second)
+            session.flush()
+            answer.current_version_id = second.id
             answer_id, first_id, second_id = answer.id, first.id, second.id
     return answer_id, first_id, second_id
 
@@ -411,4 +417,79 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
     assert replay["status"] == "REPAIR_COMMITTED"
     assert replay["idempotent_replay"] is True
     assert replay["commit_id"] == committed["commit_id"]
+    engine.dispose()
+
+
+def test_repair_proposal_requires_nli_and_commit_creates_a_new_lineage_version(tmp_path):
+    class FakeNLI:
+        available = True
+
+        def validate(self, claim, evidence):
+            return SimpleNamespace(
+                entailment=0.96, contradiction=0.01, neutral=0.03,
+                method="test-fake-nli", calibrated=True,
+            )
+
+    engine, factory, service = _service(tmp_path, validator=FakeNLI())
+    answer_id, first_answer_id, second_answer_id = _answer(
+        factory,
+        "The retention period is 30 days.",
+        "The retention period is 30 days.",
+    )
+    run = service.reconcile_answer_versions(answer_id, second_answer_id, first_answer_id)
+
+    with factory() as session:
+        occurrence = session.scalar(select(V4ClaimOccurrence).where(
+            V4ClaimOccurrence.answer_version_id == second_answer_id
+        ))
+        document = Document(name="retention.md", workspace_id=None)
+        session.add(document)
+        session.flush()
+        old_source = DocumentVersion(
+            document_id=document.id, version_number=1,
+            content_hash="a" * 64, content="The retention period is 30 days.",
+        )
+        current_source = DocumentVersion(
+            document_id=document.id, version_number=2,
+            content_hash="b" * 64, content="The retention period is 45 days.",
+        )
+        session.add_all([old_source, current_source])
+        session.flush()
+        old_chunk = EvidenceChunk(
+            document_version_id=old_source.id, chunk_index=0,
+            content="The retention period is 30 days.", content_hash="c" * 64,
+        )
+        current_chunk = EvidenceChunk(
+            document_version_id=current_source.id, chunk_index=0,
+            content="The retention period is 45 days.", content_hash="d" * 64,
+        )
+        session.add_all([old_chunk, current_chunk])
+        session.flush()
+        occurrence_id, old_chunk_id = occurrence.id, old_chunk.id
+        session.commit()
+
+    group_id = service.add_evidence_group(
+        occurrence_id, "ALTERNATIVE", [{"evidence_chunk_id": old_chunk_id}],
+    )
+    service.record_evidence_validation(group_id, old_chunk_id, "STALE", "source-update")
+    proposals = service.propose_repair_candidates(run["run_id"], occurrence_id)
+    assert proposals["status"] == "CANDIDATES_FOUND"
+    assert proposals["requires_human_approval"] is True
+    assert proposals["candidates"][0]["replacement"] == "The retention period is 45 days."
+
+    committed = service.commit_repair(proposals["candidates"][0]["proposal_id"])
+    assert committed["status"] == "REPAIR_COMMITTED"
+    with factory() as session:
+        answer = session.get(Answer, answer_id)
+        new_version = session.get(AnswerVersion, committed["new_answer_version_id"])
+        repair_commit = session.scalar(select(V4RepairCommit))
+        assert answer.current_version_id == new_version.id
+        assert new_version.answer_text == "The retention period is 45 days."
+        assert repair_commit.proposal_id == proposals["candidates"][0]["proposal_id"]
+        assert repair_commit.reconciliation_run_id == committed["reconciliation_run_id"]
+        assert len(list(session.scalars(select(V4ClaimLineage)))) == 1
+        assert len(list(session.scalars(select(V4ClaimVersion)))) == 2
+
+    replay = service.commit_repair(proposals["candidates"][0]["proposal_id"])
+    assert replay["idempotent_replay"] is True
     engine.dispose()
