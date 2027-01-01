@@ -24,6 +24,7 @@ from .engine import AXIOM
 from .parser import read_document_isolated
 from .v2 import AXIOMV2
 from .v4_service import AXIOMV4
+from .nli import NLIValidator
 from .claims import extract_atomic_claims
 from .llm import configured as llm_configured, generate_grounded_answer, GenerationError
 from .validation import validate_claim_against_any
@@ -52,6 +53,7 @@ MAX_V3_DOCUMENT_CHUNKS = 2000
 app = FastAPI(title="AXIOM API", version="3.0.0", docs_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/docs", redoc_url=None if os.getenv("AXIOM_V3_ONLY", "false").lower() == "true" else "/redoc")
 v3_database_engine = make_engine()
 v3_session_factory = make_session_factory(v3_database_engine)
+v4_validator = NLIValidator()
 bearer_scheme = HTTPBearer(auto_error=False)
 _metrics_registry = CollectorRegistry()
 _http_requests = Counter(
@@ -1216,7 +1218,7 @@ def v3_v4_reconcile(
     if answer is None:
         raise HTTPException(404, "Answer not found")
     try:
-        service = AXIOMV4(make_session_factory(db.get_bind()))
+        service = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator)
         result = service.reconcile_answer_versions(
             answer_id,
             request.current_answer_version_id,
@@ -1292,7 +1294,7 @@ def v3_v4_propose_repair(
     ):
         raise HTTPException(404, "V4 claim occurrence or reconciliation run not found")
     try:
-        result = AXIOMV4(make_session_factory(db.get_bind())).propose_repair_candidates(
+        result = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).propose_repair_candidates(
             request.run_id, occurrence_id, limit=request.limit,
         )
     except ValueError as exc:
@@ -1328,7 +1330,7 @@ def v3_v4_commit_repair(
     ):
         raise HTTPException(404, "V4 repair proposal not found")
     try:
-        result = AXIOMV4(make_session_factory(db.get_bind())).commit_repair(proposal_id)
+        result = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).commit_repair(proposal_id)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     if not result.get("idempotent_replay"):
@@ -1374,7 +1376,7 @@ def v3_v4_reconcile_evidence(
     ):
         raise HTTPException(404, "Source document version not found")
     try:
-        result = AXIOMV4(make_session_factory(db.get_bind())).reconcile_source_evidence(
+        result = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).reconcile_source_evidence(
             run_id,
             request.previous_document_version_id,
             request.current_document_version_id,
@@ -1413,7 +1415,7 @@ def v3_v4_add_evidence_group(
     if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
         raise HTTPException(404, "V4 claim occurrence not found")
     try:
-        group_id = AXIOMV4(make_session_factory(db.get_bind())).add_evidence_group(
+        group_id = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).add_evidence_group(
             occurrence_id,
             request.group_type,
             [item.model_dump() for item in request.members],
@@ -1447,7 +1449,7 @@ def v3_v4_record_evidence_validation(
     if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
         raise HTTPException(404, "V4 evidence group not found")
     try:
-        validation_id = AXIOMV4(make_session_factory(db.get_bind())).record_evidence_validation(
+        validation_id = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).record_evidence_validation(
             group_id, request.evidence_chunk_id, request.status, request.method, request.details,
         )
     except ValueError as exc:
@@ -1479,7 +1481,7 @@ def v3_v4_evaluate_evidence_group(
     if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
         raise HTTPException(404, "V4 evidence group not found")
     try:
-        return AXIOMV4(make_session_factory(db.get_bind())).evaluate_evidence_group(group_id)
+        return AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).evaluate_evidence_group(group_id)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
 
