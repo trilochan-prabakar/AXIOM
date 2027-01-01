@@ -1,0 +1,361 @@
+"""AXIOM V4 qualifier-sensitive claim-lineage reconciliation.
+
+This module is a deterministic, auditable first implementation of the V4
+reconciliation contract. Its heuristic confidence values are ranking scores,
+not calibrated probabilities. It intentionally abstains when assignment is
+ambiguous and does not use text similarity as proof of semantic identity.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass
+from difflib import SequenceMatcher
+from typing import Iterable
+
+from .text import normalize, tokens
+
+_TOKEN = re.compile(r"[a-z0-9]+")
+_NUMBER = re.compile(
+    r"(?P<cmp>at\s+least|no\s+fewer\s+than|more\s+than|greater\s+than|"
+    r"over|at\s+most|no\s+more\s+than|less\s+than|under|up\s+to|exactly)?\s*"
+    r"(?P<value>\d+(?:[.,]\d+)?)\s*(?P<unit>%|percent|percentage|"
+    r"milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
+    r"kb|mb|gb|tb|bytes?|users?|requests?|items?|units?)?",
+    re.IGNORECASE,
+)
+_TEMPORAL = re.compile(
+    r"\b(?:until|since|from|before|after|during|between|through|by)\s+"
+    r"(?:the\s+)?(?:\d{1,4}(?:[-/]\d{1,2}(?:[-/]\d{1,4})?)?|"
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
+    r"dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"weekdays?|weekends?|today|tomorrow|yesterday|noon|midnight)"
+    r"(?:\s+(?:to|through|and)\s+(?:\d{1,4}|[a-z]+))?",
+    re.IGNORECASE,
+)
+_SCOPE = re.compile(
+    r"\b(?:only|exclusively|all|every|each|any|some|most|few|at\s+least|"
+    r"at\s+most|no\s+more\s+than|no\s+fewer\s+than|except|excluding|"
+    r"including|within|outside)\b",
+    re.IGNORECASE,
+)
+_CONDITION = re.compile(
+    r"\b(?:if|unless|provided\s+that|only\s+if|when|whenever|"
+    r"subject\s+to|in\s+the\s+event\s+that)\b",
+    re.IGNORECASE,
+)
+_POLARITY = re.compile(
+    r"\b(?:not|no|never|neither|nor|cannot|can't|doesn't|don't|isn't|"
+    r"aren't|wasn't|weren't|without|fail(?:s|ed)\s+to)\b",
+    re.IGNORECASE,
+)
+_MODALITY = re.compile(
+    r"\b(?:must|shall|required|may|might|could|can|cannot|should|"
+    r"possibly|probably|necessarily|certainly|likely|unlikely)\b",
+    re.IGNORECASE,
+)
+_GEO = re.compile(
+    r"\b(?:in|within|outside|across|throughout|near|from|to)\s+"
+    r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})\b"
+)
+_STOP = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "of", "to", "for", "and", "or", "but", "in", "on", "at", "by", "with",
+    "as", "that", "this", "it", "its", "from", "into", "their", "there",
+    "has", "have", "had", "does", "do", "did", "will", "would",
+}
+
+
+@dataclass(frozen=True)
+class V4Qualifier:
+    """One extracted qualifier; unknown and absent are not interchangeable."""
+
+    kind: str
+    value: str
+    surface: str
+    start: int
+    end: int
+    confidence: float = 1.0
+
+
+@dataclass(frozen=True)
+class V4Proposition:
+    """Versioned, partially structured representation of one claim."""
+
+    text: str
+    normalized_text: str
+    content_tokens: tuple[str, ...]
+    qualifiers: tuple[V4Qualifier, ...]
+    polarity: str
+    modality: tuple[str, ...]
+    extraction_warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class V4Transition:
+    """A directed transition; endpoint indices refer to input sequence order."""
+
+    source_indices: tuple[int, ...]
+    target_indices: tuple[int, ...]
+    relation: str
+    score: float
+    score_kind: str
+    rationale: tuple[str, ...]
+    qualifier_delta: tuple[dict, ...] = ()
+
+
+def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
+    found: list[V4Qualifier] = []
+    patterns = (
+        ("numeric", _NUMBER),
+        ("temporal", _TEMPORAL),
+        ("scope", _SCOPE),
+        ("condition", _CONDITION),
+        ("geographic", _GEO),
+    )
+    for kind, pattern in patterns:
+        for match in pattern.finditer(text):
+            value = " ".join(match.group(0).lower().split())
+            if kind == "numeric":
+                value = " ".join(
+                    part for part in (
+                        (match.group("cmp") or "").lower(),
+                        match.group("value").replace(",", "."),
+                        (match.group("unit") or "").lower(),
+                    ) if part
+                )
+            found.append(V4Qualifier(kind, value, match.group(0), match.start(), match.end()))
+    # Keep distinct spans: overlapping typed qualifiers are useful (e.g. "only if").
+    return tuple(sorted(found, key=lambda item: (item.start, item.end, item.kind)))
+
+
+def represent_claim(text: str) -> V4Proposition:
+    """Extract conservative typed qualifier signals without inventing missing fields."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("claim text must be a non-empty string")
+    qualifiers = _unique_qualifiers(text)
+    polarity_hits = tuple(match.group(0).lower() for match in _POLARITY.finditer(text))
+    polarity = "NEGATIVE" if polarity_hits else "POSITIVE"
+    modality = tuple(sorted({match.group(0).lower() for match in _MODALITY.finditer(text)}))
+    qualifier_tokens = set()
+    for item in qualifiers:
+        qualifier_tokens.update(_TOKEN.findall(item.surface.lower()))
+    qualifier_tokens.update(_TOKEN.findall(" ".join(polarity_hits)))
+    qualifier_tokens.update(modality)
+    content = tuple(sorted(
+        token for token in _TOKEN.findall(text.lower())
+        if token not in _STOP and token not in qualifier_tokens
+    ))
+    warnings = []
+    if re.search(r"\b(?:it|they|this|that|he|she|they)\b", text, re.I):
+        warnings.append("possible_unresolved_reference")
+    if len(content) < 2:
+        warnings.append("sparse_proposition_content")
+    return V4Proposition(
+        text=text,
+        normalized_text=normalize(text),
+        content_tokens=content,
+        qualifiers=qualifiers,
+        polarity=polarity,
+        modality=modality,
+        extraction_warnings=tuple(warnings),
+    )
+
+
+def _jaccard(left: Iterable[str], right: Iterable[str]) -> float:
+    a, b = set(left), set(right)
+    return len(a & b) / len(a | b) if a or b else 0.0
+
+
+def _similarity(left: V4Proposition, right: V4Proposition) -> float:
+    if left.normalized_text == right.normalized_text:
+        return 1.0
+    lexical = _jaccard(left.content_tokens, right.content_tokens)
+    sequence = SequenceMatcher(None, left.normalized_text, right.normalized_text).ratio()
+    return round(0.65 * lexical + 0.35 * sequence, 6)
+
+
+def _qualifier_map(prop: V4Proposition) -> dict[str, tuple[str, ...]]:
+    result: dict[str, list[str]] = {}
+    for qualifier in prop.qualifiers:
+        result.setdefault(qualifier.kind, []).append(qualifier.value)
+    return {key: tuple(sorted(values)) for key, values in result.items()}
+
+
+def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, ...]:
+    before, after = _qualifier_map(left), _qualifier_map(right)
+    return tuple(
+        {"kind": kind, "before": before.get(kind, ()), "after": after.get(kind, ())}
+        for kind in sorted(set(before) | set(after))
+        if before.get(kind, ()) != after.get(kind, ())
+    )
+
+
+def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> tuple[str, tuple[str, ...], tuple[dict, ...]]:
+    delta = _qualifier_delta(left, right)
+    rationale: list[str] = [f"candidate_similarity={score:.4f}"]
+    if left.normalized_text == right.normalized_text:
+        return "UNCHANGED", ("normalized wording is identical",), ()
+    if left.polarity != right.polarity:
+        rationale.append("polarity marker changed")
+        return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
+    if left.modality != right.modality:
+        rationale.append("modality markers changed")
+        return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
+    changed = {item["kind"] for item in delta}
+    if "numeric" in changed:
+        rationale.append("numeric value, comparator or unit changed")
+        return "FACTUAL_MODIFICATION", tuple(rationale), delta
+    if changed:
+        rationale.append("truth-condition-bearing qualifier changed")
+        return "QUALIFICATION", tuple(rationale), delta
+    old_tokens, new_tokens = set(left.content_tokens), set(right.content_tokens)
+    if old_tokens and old_tokens < new_tokens and _jaccard(old_tokens, new_tokens) >= 0.65:
+        rationale.append("target adds compatible lexical content")
+        return "REFINEMENT", tuple(rationale), delta
+    if score >= 0.45:
+        rationale.append("no extracted truth-condition qualifier conflict")
+        return "PARAPHRASE", tuple(rationale), delta
+    return "INCONCLUSIVE", ("insufficient structured evidence for continuity",), delta
+
+
+def _split_merge_candidates(
+    previous: list[V4Proposition], current: list[V4Proposition], threshold: float
+) -> tuple[list[V4Transition], set[int], set[int]]:
+    transitions: list[V4Transition] = []
+    used_old: set[int] = set()
+    used_new: set[int] = set()
+    matrix = [[_similarity(old, new) for new in current] for old in previous]
+
+    # Split: one old proposition is covered by a set of two or more target propositions.
+    for old_index, old in enumerate(previous):
+        if old_index in used_old:
+            continue
+        candidates = [
+            index for index, score in enumerate(matrix[old_index])
+            if score >= max(0.25, threshold * 0.55) and index not in used_new
+        ]
+        if len(candidates) < 2:
+            continue
+        combined = set(token for index in candidates for token in current[index].content_tokens)
+        coverage = _jaccard(old.content_tokens, combined)
+        if coverage >= 0.72:
+            transitions.append(V4Transition(
+                (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
+                ("multiple target propositions jointly cover prior proposition content",),
+            ))
+            used_old.add(old_index)
+            used_new.update(candidates)
+
+    # Merge: two or more old propositions are jointly covered by one target proposition.
+    for new_index, new in enumerate(current):
+        if new_index in used_new:
+            continue
+        candidates = [
+            index for index, row in enumerate(matrix)
+            if row[new_index] >= max(0.25, threshold * 0.55) and index not in used_old
+        ]
+        if len(candidates) < 2:
+            continue
+        combined = set(token for index in candidates for token in previous[index].content_tokens)
+        coverage = _jaccard(new.content_tokens, combined)
+        if coverage >= 0.72:
+            transitions.append(V4Transition(
+                tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
+                ("target proposition combines content from multiple prior propositions",),
+            ))
+            used_old.update(candidates)
+            used_new.add(new_index)
+    return transitions, used_old, used_new
+
+
+def reconcile_claims(
+    previous_claims: Iterable[str],
+    current_claims: Iterable[str],
+    *,
+    threshold: float = 0.48,
+    ambiguity_margin: float = 0.04,
+) -> dict:
+    """Reconcile two ordered claim sets with explicit qualifier checks and abstention.
+
+    Returned scores are heuristic ranking scores, not calibrated probabilities.
+    Structural split/merge detection is conservative and remains a research
+    heuristic pending benchmark evaluation.
+    """
+    if not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be between 0 and 1")
+    if not 0.0 <= ambiguity_margin <= 1.0:
+        raise ValueError("ambiguity_margin must be between 0 and 1")
+    previous = [represent_claim(text) for text in previous_claims]
+    current = [represent_claim(text) for text in current_claims]
+    transitions, used_old, used_new = _split_merge_candidates(previous, current, threshold)
+    candidates = []
+    for old_index, old in enumerate(previous):
+        if old_index in used_old:
+            continue
+        for new_index, new in enumerate(current):
+            if new_index in used_new:
+                continue
+            score = _similarity(old, new)
+            if score >= threshold:
+                candidates.append((score, old_index, new_index))
+    # Deterministic maximum-score greedy assignment; close competing matches abstain.
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    assigned_old: set[int] = set()
+    assigned_new: set[int] = set()
+    for score, old_index, new_index in candidates:
+        if old_index in assigned_old or new_index in assigned_new:
+            continue
+        old_alternatives = sorted(
+            (item[0] for item in candidates if item[1] == old_index and item[2] != new_index),
+            reverse=True,
+        )
+        new_alternatives = sorted(
+            (item[0] for item in candidates if item[2] == new_index and item[1] != old_index),
+            reverse=True,
+        )
+        if ((old_alternatives and score - old_alternatives[0] <= ambiguity_margin)
+                or (new_alternatives and score - new_alternatives[0] <= ambiguity_margin)):
+            transitions.append(V4Transition(
+                (old_index,), (new_index,), "INCONCLUSIVE", round(score, 4), "heuristic_score",
+                ("competing candidate assignments are within the ambiguity margin",),
+                _qualifier_delta(previous[old_index], current[new_index]),
+            ))
+            assigned_old.add(old_index)
+            assigned_new.add(new_index)
+            continue
+        relation, rationale, delta = _classify_pair(previous[old_index], current[new_index], score)
+        transitions.append(V4Transition(
+            (old_index,), (new_index,), relation, round(score, 4), "heuristic_score", rationale, delta,
+        ))
+        assigned_old.add(old_index)
+        assigned_new.add(new_index)
+
+    used_old.update(assigned_old)
+    used_new.update(assigned_new)
+    for index in range(len(previous)):
+        if index not in used_old:
+            transitions.append(V4Transition(
+                (index,), (), "WITHDRAWAL", 1.0, "rule",
+                ("no eligible successor claim was identified",),
+            ))
+    for index in range(len(current)):
+        if index not in used_new:
+            transitions.append(V4Transition(
+                (), (index,), "NEW", 1.0, "rule",
+                ("no eligible predecessor claim was identified",),
+            ))
+    transitions.sort(key=lambda item: (
+        item.source_indices[0] if item.source_indices else len(previous) + 1,
+        item.target_indices[0] if item.target_indices else len(current) + 1,
+        item.relation,
+    ))
+    return {
+        "algorithm": "axiom-v4-qualifier-sensitive-heuristic-0.1",
+        "score_semantics": "heuristic_score_not_probability",
+        "previous_count": len(previous),
+        "current_count": len(current),
+        "transitions": [asdict(item) for item in transitions],
+        "previous_representations": [asdict(item) for item in previous],
+        "current_representations": [asdict(item) for item in current],
+    }
