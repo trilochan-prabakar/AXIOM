@@ -24,3 +24,25 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     for metrics in result["methods"].values():
         assert 0.0 <= metrics["micro_f1"] <= 1.0
         assert "per_relation" in metrics
+
+
+def test_llm_judge_baseline_is_explicitly_opt_in_and_reported(monkeypatch):
+    from axiom import v4_benchmark
+
+    monkeypatch.setenv("AXIOM_LLM_BASE_URL", "https://judge.example.test/v1")
+    monkeypatch.setenv("AXIOM_LLM_MODEL", "test-judge")
+    monkeypatch.setattr(
+        v4_benchmark,
+        "judge_claim_transition",
+        lambda previous, current: {
+            "relation": "PARAPHRASE",
+            "confidence": 0.99,
+            "rationale": "test stub",
+        },
+    )
+
+    result = v4_benchmark.evaluate_examples(
+        generate_synthetic_examples(), include_llm_judge=True
+    )
+    assert result["optional_baseline_status"]["llm_as_judge"] == "evaluated"
+    assert "llm_as_judge" in result["methods"]
