@@ -307,3 +307,109 @@ def test_empty_source_versions_still_record_idempotent_reconciliation(tmp_path):
     second = service.reconcile_source_evidence(run["run_id"], previous_id, current_id)
     assert second["idempotent_replay"] is True
     engine.dispose()
+
+
+def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_path):
+    from axiom.nli import NLIResult
+
+    class StubValidator:
+        available = True
+
+        def validate(self, claim, evidence):
+            assert claim.strip()
+            assert evidence.strip()
+            return NLIResult(
+                entailment=0.97,
+                contradiction=0.01,
+                neutral=0.02,
+                predicted="entailment",
+                method="stub-nli",
+                calibrated=False,
+            )
+
+    engine, factory, _ = _service(tmp_path)
+    service = AXIOMV4(factory, validator=StubValidator())
+    answer_id, first_id, second_id = _answer(
+        factory,
+        "The service supports 12 users.",
+        "The service supports 12 users.",
+    )
+    with factory() as session:
+        answer = session.get(Answer, answer_id)
+        answer.current_version_id = second_id
+        old_occurrence = session.scalar(
+            select(V4ClaimOccurrence).where(
+                V4ClaimOccurrence.answer_version_id == second_id
+            )
+        )
+        document = Document(name="capacity-policy.md", workspace_id=None)
+        session.add(document)
+        session.flush()
+        old_version = DocumentVersion(
+            document_id=document.id,
+            version_number=1,
+            content_hash="1" * 64,
+            content="The service supports 12 users.",
+        )
+        current_version = DocumentVersion(
+            document_id=document.id,
+            version_number=2,
+            content_hash="2" * 64,
+            content="The service now supports up to 20 users.",
+        )
+        session.add_all([old_version, current_version])
+        session.flush()
+        old_chunk = EvidenceChunk(
+            document_version_id=old_version.id,
+            chunk_index=0,
+            content=old_version.content,
+            content_hash="3" * 64,
+        )
+        current_chunk = EvidenceChunk(
+            document_version_id=current_version.id,
+            chunk_index=0,
+            content=current_version.content,
+            content_hash="4" * 64,
+        )
+        session.add_all([old_chunk, current_chunk])
+        session.flush()
+        occurrence_id = old_occurrence.id
+        old_chunk_id = old_chunk.id
+        current_chunk_id = current_chunk.id
+        old_document_version_id = old_version.id
+        current_document_version_id = current_version.id
+        session.commit()
+
+    run = service.reconcile_answer_versions(answer_id, second_id, first_id)
+    group_id = service.add_evidence_group(
+        occurrence_id,
+        "ALTERNATIVE",
+        [{"evidence_chunk_id": old_chunk_id}],
+    )
+    service.record_evidence_validation(
+        group_id, old_chunk_id, "STALE", "source-version-reconciliation"
+    )
+
+    proposals = service.propose_repair_candidates(run["run_id"], occurrence_id)
+    assert proposals["status"] == "CANDIDATES_FOUND"
+    assert proposals["requires_human_approval"] is True
+    assert proposals["candidates"][0]["evidence_chunk_id"] == current_chunk_id
+    proposal_id = proposals["candidates"][0]["proposal_id"]
+
+    committed = service.commit_repair(proposal_id)
+    assert committed["status"] == "REPAIR_COMMITTED"
+    assert committed["idempotent_replay"] is False
+
+    with factory() as session:
+        answer = session.get(Answer, answer_id)
+        repaired = session.get(AnswerVersion, answer.current_version_id)
+        assert repaired.id == committed["new_answer_version_id"]
+        assert "up to 20 users" in repaired.answer_text
+        assert "12 users" not in repaired.answer_text
+        assert session.scalar(select(V4RepairCommit.id)) == committed["commit_id"]
+
+    replay = service.commit_repair(proposal_id)
+    assert replay["status"] == "REPAIR_COMMITTED"
+    assert replay["idempotent_replay"] is True
+    assert replay["commit_id"] == committed["commit_id"]
+    engine.dispose()
