@@ -419,6 +419,10 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
     assert proposals["candidates"][0]["evidence_chunk_id"] == current_chunk_id
     proposal_id = proposals["candidates"][0]["proposal_id"]
 
+    import pytest
+    with pytest.raises(ValueError, match="NLI_CALIBRATION_REQUIRED"):
+        uncalibrated.commit_repair(proposal_id)
+
     committed = service.commit_repair(proposal_id)
     assert committed["status"] == "REPAIR_COMMITTED"
     assert committed["idempotent_replay"] is False
