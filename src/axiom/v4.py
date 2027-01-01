@@ -24,13 +24,14 @@ _NUMBER = re.compile(
     re.IGNORECASE,
 )
 _TEMPORAL = re.compile(
-    r"\b(?:until|since|from|before|after|during|between|through|by)\s+"
-    r"(?:the\s+)?(?:\d{1,4}(?:[-/]\d{1,2}(?:[-/]\d{1,4})?)?|"
-    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"\\b(?:until|since|from|before|after|during|between|through|by)\\s+"
+    r"(?:the\\s+)?(?:\\d{1,4}(?:[-/]\\d{1,2}(?:[-/]\\d{1,4})?)?|"
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
     r"jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|"
-    r"dec(?:ember)?)(?:\s+\d{4})?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"dec(?:ember)?)(?:\\s+\\d{4})?|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
     r"weekdays?|weekends?|today|tomorrow|yesterday|noon|midnight)"
-    r"(?:\s+(?:to|through|and)\s+(?:\d{1,4}|[a-z]+))?",
+    r"(?:\\s+(?:to|through|and)\\s+(?:\\d{1,4}|[a-z]+))?",
     re.IGNORECASE,
 )
 _SCOPE = re.compile(
