@@ -102,6 +102,8 @@ axiom --db axiom.db v4-benchmark-generate --output /tmp/axiom-v4-benchmark.jsonl
 axiom --db axiom.db v4-benchmark-evaluate --input /tmp/axiom-v4-benchmark.jsonl --output /tmp/axiom-v4-evaluation.json
 ```
 
+Optional baseline adapters can be enabled with `python -m pip install -e ".[nli,embeddings]"`, `AXIOM_NLI_MODEL` and `AXIOM_EMBEDDING_MODEL`. Model identifiers, calibration state and runtime versions must be recorded when reporting those results. The default CI run does not download models implicitly.
+
 ### V4 API
 
 The authenticated V3 API exposes V4 reconciliation and evidence operations under:
