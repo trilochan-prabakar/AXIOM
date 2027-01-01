@@ -47,6 +47,16 @@ def downgrade() -> None:
         with op.batch_alter_table("v4_evidence_transitions", recreate="always") as batch:
             for name in removable:
                 batch.drop_column(name)
+        op.execute(
+            "CREATE TRIGGER IF NOT EXISTS immutable_v4_evidence_transitions_update "
+            "BEFORE UPDATE ON v4_evidence_transitions BEGIN "
+            "SELECT RAISE(ABORT, 'v4_evidence_transitions is append-only'); END"
+        )
+        op.execute(
+            "CREATE TRIGGER IF NOT EXISTS immutable_v4_evidence_transitions_delete "
+            "BEFORE DELETE ON v4_evidence_transitions BEGIN "
+            "SELECT RAISE(ABORT, 'v4_evidence_transitions is append-only'); END"
+        )
     else:
         for name in removable:
             op.drop_column("v4_evidence_transitions", name)
