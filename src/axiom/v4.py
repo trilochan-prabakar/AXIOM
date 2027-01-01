@@ -56,13 +56,13 @@ _MODALITY = re.compile(
     re.IGNORECASE,
 )
 _GEO = re.compile(
-    r"\b(?:in|within|outside|across|throughout|near|from|to)\s+"
+    r"\b(?:in|within|outside|across|throughout|near)\s+"
     r"(?!the\b|a\b|an\b|this\b|that\b|these\b|those\b|our\b|their\b|"
     r"local\b|remote\b|global\b|online\b|cloud\b|internet\b|production\b|"
     r"staging\b|test\b|server\b|database\b|network\b|system\b|service\b|"
     r"platform\b|region\b|country\b|city\b|office\b|workspace\b|environment\b|"
     r"world\b|market\b|organization\b|company\b|department\b|site\b|area\b|"
-    r"location\b|zone\b)"
+    r"location\b|zone\b|user\b|users\b|customer\b|customers\b|employee\b|employees\b|team\b|teams\b)"
     r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3}"
     r"(?:\s+(?:and|or)\s+[A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})*)\b",
     re.IGNORECASE,
