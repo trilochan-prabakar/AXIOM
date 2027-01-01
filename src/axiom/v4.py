@@ -261,6 +261,18 @@ def _qualifier_map(prop: V4Proposition) -> dict[str, tuple[str, ...]]:
     return {key: tuple(sorted(values)) for key, values in result.items()}
 
 
+def _pair_score(
+    previous: V4Proposition, current: V4Proposition, threshold: float
+) -> float:
+    """Allow explicit supersession cues to survive low lexical similarity."""
+    score = _similarity(previous, current)
+    if _SUPERSESSION.search(current.text):
+        overlap = _jaccard(set(previous.content_tokens), set(current.content_tokens))
+        if overlap >= 0.35:
+            return max(score, min(1.0, threshold + 0.01))
+    return score
+
+
 def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, ...]:
     before, after = _qualifier_map(left), _qualifier_map(right)
     before_status, after_status = dict(left.qualifier_status), dict(right.qualifier_status)
@@ -470,7 +482,7 @@ def reconcile_claims(
     old_indices = [index for index in range(len(previous)) if index not in used_old]
     new_indices = [index for index in range(len(current)) if index not in used_new]
     score_matrix = [
-        [_similarity(previous[old_index], current[new_index]) for new_index in new_indices]
+        [_pair_score(previous[old_index], current[new_index], threshold) for new_index in new_indices]
         for old_index in old_indices
     ]
     assignments = _maximum_weight_matching(score_matrix, threshold)
@@ -512,7 +524,7 @@ def reconcile_claims(
         if old_index in used_old:
             continue
         ranked = sorted(
-            ((_similarity(previous[old_index], item), new_index)
+            ((_pair_score(previous[old_index], item, threshold), new_index)
              for new_index, item in enumerate(current)),
             key=lambda item: (-item[0], item[1]),
         )
@@ -535,7 +547,7 @@ def reconcile_claims(
         if new_index in used_new:
             continue
         ranked = sorted(
-            ((_similarity(item, current[new_index]), old_index)
+            ((_pair_score(item, current[new_index], threshold), old_index)
              for old_index, item in enumerate(previous) if old_index not in used_old),
             key=lambda item: (-item[0], item[1]),
         )
