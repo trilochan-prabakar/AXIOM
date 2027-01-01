@@ -382,6 +382,7 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         ],
     }
     optional_baseline_status: dict[str, str] = {}
+    optional_baseline_details: dict[str, dict] = {}
 
     nli_validator = NLIValidator()
     if nli_validator.available:
@@ -390,7 +391,13 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
                 _nli_baseline(row["previous"], row["current"], nli_validator)
                 for row in rows
             ]
-            optional_baseline_status["nli_semantic"] = "evaluated"
+            optional_baseline_status["nli_semantic"] = (
+                "evaluated_calibrated" if nli_validator.is_calibrated else "evaluated_uncalibrated"
+            )
+            optional_baseline_details["nli_semantic"] = {
+                "model": nli_validator.model_name,
+                "calibrated": bool(nli_validator.is_calibrated),
+            }
         except (ImportError, RuntimeError) as exc:
             optional_baseline_status["nli_semantic"] = f"unavailable: {exc}"
     else:
@@ -416,6 +423,11 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
                 for row in rows
             ]
             optional_baseline_status["embedding_similarity"] = "evaluated"
+            optional_baseline_details["embedding_similarity"] = {
+                "model": embedding_model_name,
+                "normalized_embeddings": True,
+                "cosine_threshold": 0.78,
+            }
         except (ImportError, RuntimeError, OSError) as exc:
             optional_baseline_status["embedding_similarity"] = f"unavailable: {exc}"
     else:
@@ -451,6 +463,7 @@ def evaluate_examples(examples: Iterable[dict], *, threshold: float = 0.48) -> d
         "methods": methods,
         "split_metrics": split_metrics,
         "optional_baseline_status": optional_baseline_status,
+        "optional_baseline_details": optional_baseline_details,
         "not_evaluated_on_claim_pair_fixture": {
             "llm_as_judge": "requires a separately configured and audited judge adapter",
             "full_answer_regeneration": "requires end-to-end source and answer-generation benchmark",
