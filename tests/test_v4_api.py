@@ -174,9 +174,13 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
             available = True
 
             def validate(self, claim, evidence):
+                contradicted = "20 users" in claim and "25 users" in evidence
                 return NLIResult(
-                    entailment=0.97, contradiction=0.01, neutral=0.02,
-                    predicted="entailment", method="api-test-nli", calibrated=False,
+                    entailment=0.01 if contradicted else 0.97,
+                    contradiction=0.97 if contradicted else 0.01,
+                    neutral=0.02,
+                    predicted="contradiction" if contradicted else "entailment",
+                    method="api-test-nli", calibrated=False,
                 )
 
         monkeypatch.setattr(api, "v4_validator", StubValidator())
