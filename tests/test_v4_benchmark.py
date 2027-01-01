@@ -27,6 +27,10 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     }
     assert maintenance["methods"]["full_regeneration_proxy"]["exact_answer_match"] == 1.0
     assert maintenance["methods"]["axiom_v4_selective"]["unaffected_content_preservation"] == 1.0
+    assert maintenance["methods"]["axiom_v4_selective"]["exact_answer_match"] == 1.0
+    assert maintenance["methods"]["axiom_v4_selective"]["changed_claim_repair_accuracy"] == 1.0
+    assert maintenance["methods"]["axiom_v4_selective"]["unsupported_introduction_rate"] == 0.0
+    assert maintenance["methods"]["axiom_v4_selective"]["claims_processed_proxy"] == 10
     assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "hybrid_exact_v2", "axiom_v4"} <= set(result["split_metrics"]["test"]["methods"])
     for metrics in result["methods"].values():
         assert 0.0 <= metrics["micro_f1"] <= 1.0
