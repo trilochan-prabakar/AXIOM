@@ -466,7 +466,7 @@ def evaluate_examples(
                 "model": nli_validator.model_name,
                 "calibrated": bool(nli_validator.is_calibrated),
             }
-        except (ImportError, RuntimeError) as exc:
+        except (ImportError, RuntimeError, OSError) as exc:
             optional_baseline_status["nli_semantic"] = f"unavailable: {exc}"
     else:
         optional_baseline_status["nli_semantic"] = "not_configured: set AXIOM_NLI_MODEL"
@@ -488,7 +488,6 @@ def evaluate_examples(
     embedding_model_name = os.getenv("AXIOM_EMBEDDING_MODEL")
     if embedding_model_name:
         try:
-            import numpy as np
             from sentence_transformers import SentenceTransformer
 
             unique_texts = sorted({
