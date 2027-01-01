@@ -252,3 +252,12 @@ Read [docs/SECURITY.md](docs/SECURITY.md) before deployment. V1 is local-first a
 ## License
 
 No open-source license has been selected. Until one is added, standard copyright applies.
+
+
+## AXIOM V4 research documents
+
+- [Authoritative research specification](docs/AXIOM_V4_RESEARCH_SPECIFICATION.md)
+- [Implementation status and reproducibility](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md)
+- [NLI calibration procedure](docs/NLI_CALIBRATION.md)
+
+The V4 development benchmark is synthetic and diagnostic; consult the implementation-status document before interpreting any metric.

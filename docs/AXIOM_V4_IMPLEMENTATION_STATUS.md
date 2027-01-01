@@ -1,0 +1,93 @@
+# AXIOM V4 — Implementation Status and Reproducibility
+
+**Research title:** Qualifier-Sensitive Claim-Lineage Reconciliation for Persistent RAG Answers under Source Evolution.
+
+This status separates implemented software from claims that still require research evidence.
+
+## Implemented
+
+| Area | Implementation | Status |
+|---|---|---|
+| Claim representation | Typed proposition, qualifier cues, explicit OBSERVED / EXPLICITLY_ABSENT / UNASSESSED states | Implemented; extraction remains heuristic |
+| Identity model | Separate lineage, proposition-version and answer-occurrence records | Implemented |
+| Reconciliation | Deterministic scoring, global matching, typed transitions, qualifier deltas and abstention | Prototype; not research-validated |
+| Structural lineage | Split and merge transitions with multi-endpoint records | Implemented |
+| Persistence | Append-only reconciliation, transition, evidence, proposal and repair-commit ledgers | Implemented |
+| Evidence | AND/OR support groups, versioned passage relationships, validation history | Implemented |
+| Source evolution | Passage correspondence, modified/replaced/added/withdrawn records and stale-support invalidation | Implemented |
+| Revalidation | Affected support identification and support-state updates | Implemented prototype; broad evaluation outstanding |
+| Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
+| API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
+| Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |
+
+## Persistence and API
+
+Additive V4 migrations:
+- 0005_v4_claim_lineage — lineage, proposition-version, occurrence, reconciliation and evidence tables.
+- 0006_v4_occurrence_surface_text — preserves answer-occurrence wording independently.
+- 0007_v4_evidence_source_versions — ties evidence transitions to exact source-version pairs.
+- 0008_v4_repair_ledger — append-only repair proposals and commits.
+
+Reconciliation/evidence operations require at least workspace member access. Repair proposal and commit endpoints require editor access. Workspace and answer ownership are checked.
+
+## Reconciliation semantics
+
+- UNCHANGED/PARAPHRASE preserve proposition-version identity while creating answer occurrences with their own surface wording.
+- Material one-to-one changes create a new proposition version within a continuing lineage when continuity is supported.
+- Split, merge, new and inconclusive targets receive new lineages where identity cannot safely be inherited; transition records preserve multi-endpoint relationships.
+- INCONCLUSIVE is explicit; missing qualifier extraction is UNASSESSED, not proof of absence.
+- Explicit supersession cues are admitted into candidate generation only when shared proposition content is sufficient.
+
+The lexical qualifier extractor does not reliably resolve every implicit entity, scope, time, geography, condition or modality construction.
+
+## Repair safety
+
+Repair proposals require an available and calibrated NLI validator (AXIOM_NLI_MODEL plus AXIOM_NLI_CALIBRATION). Candidate evidence is checked against the latest source version. A proposal is not committed until an editor explicitly approves it. Commit creates a new answer version, reconciles it against the previous version, records current supporting evidence and advances the current-version pointer. If the model or calibration is unavailable, the system abstains.
+
+## Development benchmark results — do not overinterpret
+
+Latest successful CI benchmark artifact:
+- 85 deterministic template-generated claim-pair examples.
+- AXIOM V4: 1.00 micro-F1 and macro-F1 on this fixture; 1.00 on its diagnostic test split.
+- Exact normalized baseline: 0.1961 micro-F1.
+- Fuzzy baseline: 0.2000 micro-F1.
+- Existing V2 lineage baseline: 0.3684 micro-F1.
+- Hybrid exact-plus-V2 baseline: 0.3684 micro-F1.
+- Five synthetic answer-maintenance cases: all methods achieved exact answer match; full-regeneration proxy processed 20 claims, while fuzzy selective repair and AXIOM selective repair each processed 10.
+
+**Critical qualification:** the claim-pair fixture reuses template families across service-entity splits. These numbers are regression diagnostics, not leakage-resistant held-out generalization evidence, natural-language performance or proof of research superiority. The maintenance fixture is a source-only proxy, not a live RAG generation experiment. NLI, embeddings and LLM judge were not configured in this run.
+
+## CI and engineering verification
+
+Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. Nine warnings remained: one Starlette/httpx deprecation warning and Alembic path-separator deprecations.
+
+## Research phases
+
+| Phase | Status |
+|---|---|
+| 1 — Research specification | Locked; this specification is authoritative |
+| 2 — Architecture and formal model | Prototype implemented; formal review remains |
+| 3 — Benchmark and ground truth | Synthetic fixture only; independent annotation outstanding |
+| 4 — Baselines | Exact/fuzzy/V2/hybrid implemented; NLI/embedding optional; LLM judge opt-in |
+| 5 — Proposed method | Prototype implemented; calibration/ablation outstanding |
+| 6 — Evidence and lineage | Prototype implemented |
+| 7 — Selective revalidation | Core path implemented; end-to-end evaluation outstanding |
+| 8 — Answer repair | Calibrated-NLI/editor-gated prototype implemented; independent evaluation outstanding |
+| 9 — Integration and regression | CI green |
+| 10 — Experimental evaluation | Not complete |
+| 11 — Independent reproduction | Not complete |
+| 12 — Research closeout | Not complete |
+
+## Required before research completion
+
+1. Expand the benchmark with multiple independently written templates per transition category.
+2. Create annotation guidelines and obtain independent labels/adjudication.
+3. Freeze thresholds using calibration data only; keep a truly template/source-disjoint test set.
+4. Configure and calibrate NLI; run embedding and LLM-judge baselines with model/version/cost records.
+5. Add ablations for qualifier features, global assignment, abstention and split/merge.
+6. Evaluate end-to-end source/answer/evidence maintenance, including full regeneration and selective repair.
+7. Report confidence intervals, statistical tests, failure cases and limitations.
+8. Reproduce the final results in a clean environment with exact commit and configuration.
+9. Verify all related-work references against primary sources and complete the paper.
+
+No global novelty or comparative superiority claim is made by this status report.
