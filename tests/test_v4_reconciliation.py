@@ -101,3 +101,31 @@ def test_invalid_parameters_rejected():
 def test_empty_claims_are_handled():
     assert reconcile_claims([], [])["transitions"] == []
     assert _single(reconcile_claims([], ["A new claim."]))["relation"] == "NEW"
+
+
+def test_comparator_no_more_than_is_not_misread_as_negation():
+    claim = represent_claim("The service supports no more than 12 users.")
+    assert claim.polarity == "POSITIVE"
+    item = _single(reconcile_claims(
+        ["The service supports no more than 12 users."],
+        ["The service supports no more than 20 users."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
+
+
+def test_year_change_is_temporal_not_numeric():
+    item = _single(reconcile_claims(
+        ["The policy remains active until June 2027."],
+        ["The policy remains active until June 2028."],
+    ))
+    assert item["relation"] == "QUALIFICATION"
+    assert {delta["kind"] for delta in item["qualifier_delta"]} == {"temporal"}
+
+
+def test_duplicate_candidates_are_not_misclassified_as_split():
+    result = reconcile_claims(
+        ["The service is available in Chennai."],
+        ["The service is available in Chennai.", "The service is available in Chennai."],
+    )
+    assert not any(item["relation"] == "SPLIT" for item in result["transitions"])
+    assert any(item["relation"] == "INCONCLUSIVE" for item in result["transitions"])
