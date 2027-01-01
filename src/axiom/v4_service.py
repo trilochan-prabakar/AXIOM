@@ -366,7 +366,11 @@ class AXIOMV4:
                     raise ValueError("previous source version must precede current source version")
 
                 existing = list(session.scalars(
-                    select(V4EvidenceTransition).where(V4EvidenceTransition.run_id == run_id)
+                    select(V4EvidenceTransition).where(
+                        V4EvidenceTransition.run_id == run_id,
+                        V4EvidenceTransition.previous_document_version_id == previous_document_version_id,
+                        V4EvidenceTransition.current_document_version_id == current_document_version_id,
+                    )
                 ))
                 if existing:
                     return {
@@ -454,10 +458,17 @@ class AXIOMV4:
                             "score": 1.0, "rationale": "no prior passage predecessor",
                         })
 
+                if not transitions:
+                    transitions.append({
+                        "from": None, "to": None, "relation": "NO_PASSAGES",
+                        "score": 1.0, "rationale": "neither source version contains evidence passages",
+                    })
                 persisted = []
                 for item in transitions:
                     record = V4EvidenceTransition(
                         run_id=run_id,
+                        previous_document_version_id=previous_document_version_id,
+                        current_document_version_id=current_document_version_id,
                         from_evidence_chunk_id=item["from"],
                         to_evidence_chunk_id=item["to"],
                         relation=item["relation"],
