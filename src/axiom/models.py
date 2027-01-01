@@ -309,8 +309,8 @@ class V4ClaimLineage(Base):
     __tablename__ = "v4_claim_lineages"
     __table_args__ = (Index("ix_v4_lineage_answer_created", "answer_id", "created_at"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"), nullable=False)
-    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id"), nullable=False)
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id"), index=True)
     lineage_key: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -320,7 +320,7 @@ class V4ClaimVersion(Base):
     __tablename__ = "v4_claim_versions"
     __table_args__ = (UniqueConstraint("lineage_id", "version_number", name="uq_v4_claim_version"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    lineage_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_lineages.id", ondelete="CASCADE"), nullable=False, index=True)
+    lineage_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_lineages.id"), nullable=False, index=True)
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     claim_text: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -333,8 +333,8 @@ class V4ClaimOccurrence(Base):
     __tablename__ = "v4_claim_occurrences"
     __table_args__ = (UniqueConstraint("answer_version_id", "ordinal", name="uq_v4_occurrence_ordinal"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    claim_version_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_versions.id", ondelete="CASCADE"), nullable=False, index=True)
-    answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    claim_version_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_versions.id"), nullable=False, index=True)
+    answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False, index=True)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     start_offset: Mapped[int | None] = mapped_column(Integer)
     end_offset: Mapped[int | None] = mapped_column(Integer)
@@ -353,8 +353,8 @@ class V4ReconciliationRun(Base):
         Index("ix_v4_run_workspace_created", "workspace_id", "created_at"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"), nullable=False, index=True)
-    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id"), nullable=False, index=True)
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id"), index=True)
     previous_answer_version_id: Mapped[int | None] = mapped_column(ForeignKey("answer_versions.id"))
     current_answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False)
     algorithm_version: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -368,7 +368,7 @@ class V4ClaimTransition(Base):
     """A typed transition that can have multiple source and target versions."""
     __tablename__ = "v4_claim_transitions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id"), nullable=False, index=True)
     relation: Mapped[str] = mapped_column(String(50), nullable=False)
     score: Mapped[float] = mapped_column(nullable=False)
     score_kind: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -384,7 +384,7 @@ class V4TransitionSource(Base):
         UniqueConstraint("transition_id", "claim_version_id", name="uq_v4_transition_source_version"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    transition_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_transitions.id", ondelete="CASCADE"), nullable=False, index=True)
+    transition_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_transitions.id"), nullable=False, index=True)
     claim_version_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_versions.id"), nullable=False)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
 
@@ -396,7 +396,7 @@ class V4TransitionTarget(Base):
         UniqueConstraint("transition_id", "claim_version_id", name="uq_v4_transition_target_version"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    transition_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_transitions.id", ondelete="CASCADE"), nullable=False, index=True)
+    transition_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_transitions.id"), nullable=False, index=True)
     claim_version_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_versions.id"), nullable=False)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
 
@@ -405,7 +405,7 @@ class V4EvidenceGroup(Base):
     """Explicit AND/OR support group for a V4 claim occurrence."""
     __tablename__ = "v4_evidence_groups"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    claim_occurrence_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_occurrences.id", ondelete="CASCADE"), nullable=False, index=True)
+    claim_occurrence_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_occurrences.id"), nullable=False, index=True)
     group_type: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -414,7 +414,7 @@ class V4EvidenceGroupMember(Base):
     __tablename__ = "v4_evidence_group_members"
     __table_args__ = (UniqueConstraint("group_id", "evidence_chunk_id", name="uq_v4_group_chunk"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    group_id: Mapped[int] = mapped_column(ForeignKey("v4_evidence_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("v4_evidence_groups.id"), nullable=False, index=True)
     evidence_chunk_id: Mapped[int] = mapped_column(ForeignKey("evidence_chunks.id"), nullable=False, index=True)
     relationship: Mapped[str] = mapped_column(String(20), nullable=False)
 
@@ -423,7 +423,7 @@ class V4EvidenceValidation(Base):
     __tablename__ = "v4_evidence_validations"
     __table_args__ = (Index("ix_v4_validation_group_created", "group_id", "created_at"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    group_id: Mapped[int] = mapped_column(ForeignKey("v4_evidence_groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("v4_evidence_groups.id"), nullable=False, index=True)
     evidence_chunk_id: Mapped[int] = mapped_column(ForeignKey("evidence_chunks.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False)
     method: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -435,7 +435,7 @@ class V4EvidenceTransition(Base):
     """Version-to-version evidence passage correspondence."""
     __tablename__ = "v4_evidence_transitions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id"), nullable=False, index=True)
     from_evidence_chunk_id: Mapped[int | None] = mapped_column(ForeignKey("evidence_chunks.id"))
     to_evidence_chunk_id: Mapped[int | None] = mapped_column(ForeignKey("evidence_chunks.id"))
     relation: Mapped[str] = mapped_column(String(30), nullable=False)
