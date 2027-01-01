@@ -64,7 +64,7 @@ Latest successful workflow on v4-development: 169 tests passed; reproducible app
 
 ## Researcher-authored pilot — scope and limitations
 
-`data/v4_researcher_pilot.jsonl` contains 20 deliberately authored development episodes spanning all 13 canonical transition labels. Every row is marked `researcher_authored` and `researcher_labelled`; each episode uses a unique source group and scenario family. The pilot exists to exercise the annotation schema, label coverage and dataset-loading path. It is not public-source-derived, independently annotated, adjudicated, calibrated or held out. Its inclusion is not evidence of model accuracy or research generalization.
+`data/v4_researcher_pilot.jsonl` contains 20 deliberately authored development episodes spanning all 13 canonical transition labels. `data/v4_public_source_seed.jsonl` adds four development episodes derived from NIST's official CSF 1.1-to-2.0 transition FAQ, covering a split, new function and two identifier transitions. Every row is marked `researcher_authored` and `researcher_labelled`; each episode uses a unique source group and scenario family. The researcher-authored pilot exists to exercise the annotation schema, label coverage and dataset-loading path. The NIST-derived seed adds traceable public-source examples and exercises source metadata and selected transition structures. It is not public-source-derived, independently annotated, adjudicated, calibrated or held out. Its inclusion is not evidence of model accuracy or research generalization.
 
 The regression test checks structural validity, label coverage, split assignment and deterministic manifest generation. It does not verify that the human-authored gold labels are semantically correct.
 
