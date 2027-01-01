@@ -193,8 +193,6 @@ def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_p
         old_occurrence = session.scalar(select(V4ClaimOccurrence).where(
             V4ClaimOccurrence.answer_version_id == first_answer_id
         ))
-        assert old_occurrence is not None
-        occurrence_id = old_occurrence.id
         document = Document(name="retention.md", workspace_id=None)
         session.add(document)
         session.flush()
@@ -218,6 +216,7 @@ def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_p
         )
         session.add_all([old_chunk, new_chunk])
         session.flush()
+        occurrence_id = old_occurrence.id
         old_doc_version_id, new_doc_version_id = old_document_version.id, new_document_version.id
         old_chunk_id = old_chunk.id
         session.commit()
