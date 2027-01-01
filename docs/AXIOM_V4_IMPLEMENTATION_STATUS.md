@@ -18,7 +18,7 @@ This status separates implemented software from claims that still require resear
 | Revalidation | Affected support identification and support-state updates | Implemented prototype; broad evaluation outstanding |
 | Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
 | API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
-| Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |\n| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks and SHA-256 manifest utility | Tooling implemented; dataset collection and independent adjudication outstanding |
+| Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |\n| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks and SHA-256 manifest utility; 20-episode researcher-authored development pilot | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
 
 ## Persistence and API
 
@@ -61,7 +61,7 @@ Latest successful CI benchmark artifact:
 
 Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. One third-party Starlette/httpx deprecation warning remains; the Alembic path-separator warnings were removed.
 
-## Research phases
+## Researcher-authored pilot — scope and limitations\n\n`data/v4_researcher_pilot.jsonl` contains 20 deliberately authored development episodes spanning all 13 canonical transition labels. Every row is marked `researcher_authored` and `researcher_labelled`; each episode uses a unique source group and scenario family. The pilot exists to exercise the annotation schema, label coverage and dataset-loading path. It is not public-source-derived, independently annotated, adjudicated, calibrated or held out. Its inclusion is not evidence of model accuracy or research generalization.\n\nThe regression test checks structural validity, label coverage, split assignment and deterministic manifest generation. It does not verify that the human-authored gold labels are semantically correct.\n\n## Research phases
 
 | Phase | Status |
 |---|---|
