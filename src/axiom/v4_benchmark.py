@@ -696,6 +696,10 @@ def evaluate_examples(
     return {
         "benchmark": "AXIOM V4 controlled synthetic benchmark",
         "benchmark_status": "development_fixture_not_natural_language_generalization_evidence",
+        "split_design": (
+            "service-entity-stratified; template families are shared across splits, "
+            "so split metrics are diagnostic and are not a leakage-resistant held-out test"
+        ),
         "examples": len(rows),
         "split_counts": {
             name: sum(1 for row in rows if row.get("split") == name)
