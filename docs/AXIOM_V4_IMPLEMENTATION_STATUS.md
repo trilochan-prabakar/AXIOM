@@ -59,7 +59,7 @@ Latest successful CI benchmark artifact:
 
 ## CI and engineering verification
 
-Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. Nine warnings remained: one Starlette/httpx deprecation warning and Alembic path-separator deprecations.
+Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. One third-party Starlette/httpx deprecation warning remains; the Alembic path-separator warnings were removed.
 
 ## Research phases
 
