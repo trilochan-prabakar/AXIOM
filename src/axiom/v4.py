@@ -243,7 +243,7 @@ def _split_merge_candidates(
         if len(candidates) < 2:
             continue
         combined = set(token for index in candidates for token in current[index].content_tokens)
-        distinct = all(_jaccard(current[a].content_tokens, current[b].content_tokens) < 0.82
+        distinct = all(_jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         coverage = _jaccard(old.content_tokens, combined)
         if distinct and coverage >= 0.72:
@@ -265,7 +265,7 @@ def _split_merge_candidates(
         if len(candidates) < 2:
             continue
         combined = set(token for index in candidates for token in previous[index].content_tokens)
-        distinct = all(_jaccard(previous[a].content_tokens, previous[b].content_tokens) < 0.82
+        distinct = all(_jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
         coverage = _jaccard(new.content_tokens, combined)
         if distinct and coverage >= 0.72:
