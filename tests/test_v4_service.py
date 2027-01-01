@@ -375,7 +375,6 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
         )
         session.add_all([old_chunk, current_chunk])
         session.flush()
-        occurrence_id = old_occurrence.id
         old_chunk_id = old_chunk.id
         current_chunk_id = current_chunk.id
         session.commit()
