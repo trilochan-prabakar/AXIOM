@@ -218,7 +218,6 @@ def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_p
         session.flush()
         old_doc_version_id, new_doc_version_id = old_document_version.id, new_document_version.id
         old_chunk_id = old_chunk.id
-        occurrence_id = old_occurrence.id
         session.commit()
 
     group_id = service.add_evidence_group(
@@ -345,11 +344,6 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
     with factory() as session:
         answer = session.get(Answer, answer_id)
         answer.current_version_id = second_id
-        old_occurrence = session.scalar(
-            select(V4ClaimOccurrence).where(
-                V4ClaimOccurrence.answer_version_id == second_id
-            )
-        )
         document = Document(name="capacity-policy.md", workspace_id=None)
         session.add(document)
         session.flush()
@@ -387,6 +381,14 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
         session.commit()
 
     run = service.reconcile_answer_versions(answer_id, second_id, first_id)
+    with factory() as session:
+        old_occurrence = session.scalar(
+            select(V4ClaimOccurrence).where(
+                V4ClaimOccurrence.answer_version_id == second_id
+            )
+        )
+        assert old_occurrence is not None
+        occurrence_id = old_occurrence.id
     group_id = service.add_evidence_group(
         occurrence_id,
         "ALTERNATIVE",
