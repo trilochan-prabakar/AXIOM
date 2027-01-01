@@ -86,11 +86,11 @@ def test_v4_source_version_downgrade_preserves_append_only_guards_and_reupgrades
             "SELECT name FROM sqlite_master WHERE type='table'"
         )).scalars())
         assert "v4_evidence_transitions" in tables
-        columns = set(connection.execute(text(
-            "PRAGMA table_info(v4_evidence_transitions)"
-        )).mappings().all()[i]["name"] for i in range(len(
-            connection.execute(text("PRAGMA table_info(v4_evidence_transitions)")).mappings().all()
-        )))
+        columns = {
+            row["name"] for row in connection.execute(
+                text("PRAGMA table_info(v4_evidence_transitions)")
+            ).mappings()
+        }
         assert "previous_document_version_id" not in columns
         assert "current_document_version_id" not in columns
         triggers = set(connection.execute(text(
@@ -103,11 +103,11 @@ def test_v4_source_version_downgrade_preserves_append_only_guards_and_reupgrades
     command.upgrade(config, "head")
     engine = create_engine(database_url)
     with engine.connect() as connection:
-        columns = set(connection.execute(text(
-            "PRAGMA table_info(v4_evidence_transitions)"
-        )).mappings().all()[i]["name"] for i in range(
-            len(connection.execute(text("PRAGMA table_info(v4_evidence_transitions)")).mappings().all())
-        ))
+        columns = {
+            row["name"] for row in connection.execute(
+                text("PRAGMA table_info(v4_evidence_transitions)")
+            ).mappings()
+        }
         assert "previous_document_version_id" in columns
         assert "current_document_version_id" in columns
     engine.dispose()
