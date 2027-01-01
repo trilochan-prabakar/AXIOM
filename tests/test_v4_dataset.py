@@ -146,3 +146,27 @@ def test_dataset_loader_reports_malformed_json_line(tmp_path):
 
     with pytest.raises(V4DatasetValidationError, match="line 2: invalid JSON"):
         load_jsonl(path)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("split", []),
+        ("provenance", {}),
+        ("annotation_status", []),
+    ],
+)
+def test_dataset_validator_rejects_non_string_enum_values(field, value):
+    row = _episode()
+    row[field] = value
+
+    with pytest.raises(V4DatasetValidationError, match="unsupported"):
+        validate_examples([row])
+
+
+def test_dataset_validator_rejects_non_string_relation_without_type_error():
+    row = _episode()
+    row["gold"][0]["relation"] = []
+
+    with pytest.raises(V4DatasetValidationError, match="unsupported relation"):
+        validate_examples([row])
