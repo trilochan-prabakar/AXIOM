@@ -45,7 +45,7 @@ from .auth import (
 )
 from .database import make_engine, make_session_factory
 from .jobs import enqueue_job, JobStateError
-from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation, V4ReconciliationRun, V4ClaimLineage, V4ClaimVersion, V4ClaimOccurrence, V4EvidenceGroup)
+from .models import (UserSession, Answer, AnswerVersion, Base, Claim, ClaimOccurrence, Document, DocumentVersion, EvidenceChunk, EvidenceSnapshot, MaintenanceEvent, User, Workspace, WorkspaceMembership, BackgroundJob, WorkspaceInvitation, V2Claim, V2ClaimVersion, V2ClaimOccurrence, V2ClaimLineage, V2EvidenceGroup, V2EvidenceGroupMember, V2ClaimValidation, V4ReconciliationRun, V4ClaimLineage, V4ClaimVersion, V4ClaimOccurrence, V4EvidenceGroup, V4RepairProposal)
 
 DB_PATH = os.getenv("AXIOM_DB", "axiom.db")
 MAX_V3_DOCUMENT_CHUNKS = 2000
@@ -1403,6 +1403,94 @@ def v3_v4_evaluate_evidence_group(
         return AXIOMV4(make_session_factory(db.get_bind())).evaluate_evidence_group(group_id)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}/occurrences/{occurrence_id}/repair-proposals")
+def v3_v4_propose_repairs(
+    workspace_id: int,
+    answer_id: int,
+    run_id: int,
+    occurrence_id: int,
+    limit: int = 5,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    """Create evidence-grounded V4 repair candidates; no answer is changed."""
+    _require_workspace(db, user, workspace_id, "editor")
+    if not 1 <= limit <= 20:
+        raise HTTPException(422, "limit must be between 1 and 20")
+    run = db.scalar(select(V4ReconciliationRun).where(
+        V4ReconciliationRun.id == run_id,
+        V4ReconciliationRun.answer_id == answer_id,
+        V4ReconciliationRun.workspace_id == workspace_id,
+    ))
+    occurrence = db.get(V4ClaimOccurrence, occurrence_id)
+    if run is None or occurrence is None or occurrence.answer_version_id != run.current_answer_version_id:
+        raise HTTPException(404, "V4 reconciliation run or current claim occurrence not found")
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id)
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
+        raise HTTPException(404, "V4 claim occurrence not found")
+    try:
+        result = AXIOMV4(make_session_factory(db.get_bind())).propose_repair_candidates(
+            run_id, occurrence_id, limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_REPAIR_PROPOSALS_GENERATED",
+        entity_type="v4_claim_occurrence", entity_id=occurrence_id,
+        payload={
+            "answer_id": answer_id,
+            "run_id": run_id,
+            "status": result["status"],
+            "proposal_ids": [item["proposal_id"] for item in result.get("candidates", [])],
+        },
+    )
+    db.flush()
+    return result
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit")
+def v3_v4_commit_repair(
+    workspace_id: int,
+    answer_id: int,
+    proposal_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    """Commit a selected V4 repair after explicit editor action and fresh validation."""
+    _require_workspace(db, user, workspace_id, "editor")
+    proposal = db.scalar(
+        select(V4RepairProposal)
+        .join(V4ReconciliationRun, V4ReconciliationRun.id == V4RepairProposal.run_id)
+        .where(
+            V4RepairProposal.id == proposal_id,
+            V4ReconciliationRun.answer_id == answer_id,
+            V4ReconciliationRun.workspace_id == workspace_id,
+        )
+    )
+    if proposal is None:
+        raise HTTPException(404, "V4 repair proposal not found")
+    try:
+        result = AXIOMV4(make_session_factory(db.get_bind())).commit_repair(proposal_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if not result.get("idempotent_replay"):
+        append_v3_audit_event(
+            db, workspace_id=workspace_id, actor_user_id=user.id,
+            event_type="V4_REPAIR_COMMITTED",
+            entity_type="answer", entity_id=answer_id,
+            payload={
+                "proposal_id": proposal_id,
+                "repair_commit_id": result["commit_id"],
+                "new_answer_version_id": result["new_answer_version_id"],
+                "reconciliation_run_id": result["reconciliation_run_id"],
+            },
+        )
+        db.flush()
+    return result
 
 
 @app.get("/v3/workspaces/{workspace_id}/answers/{answer_id}/versions")
