@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from difflib import SequenceMatcher
 from dataclasses import asdict
 from typing import Any
 
@@ -28,8 +29,8 @@ from .models import (
     V4EvidenceGroupMember,
     V4EvidenceValidation,
 )
-from .text import normalize
-from .v4 import reconcile_claims, represent_claim
+from .text import normalize, tokens
+from .v4 import _maximum_weight_matching, reconcile_claims, represent_claim
 
 _CONTINUITY_RELATIONS = {
     "UNCHANGED",
@@ -330,6 +331,166 @@ class AXIOMV4:
                     "current_claim_version_ids": {
                         str(index): version.id for index, version in sorted(target_versions.items())
                     },
+                }
+
+    def reconcile_source_evidence(
+        self,
+        run_id: int,
+        previous_document_version_id: int,
+        current_document_version_id: int,
+        *,
+        similarity_threshold: float = 0.30,
+    ) -> dict:
+        """Reconcile evidence passages across source versions and stale old support.
+
+        Exact passage hashes preserve their evidence identity. Matched but
+        changed passages are recorded as MODIFIED or REPLACED; withdrawn
+        passages invalidate their prior validation records. New passages are
+        recorded but are never automatically assumed to support a claim.
+        """
+        if not 0.0 <= similarity_threshold <= 1.0:
+            raise ValueError("similarity_threshold must be between 0 and 1")
+        with self.session_factory() as session:
+            with session.begin():
+                run = session.get(V4ReconciliationRun, run_id)
+                if run is None:
+                    raise ValueError("unknown V4 reconciliation run")
+                previous_version = session.get(DocumentVersion, previous_document_version_id)
+                current_version = session.get(DocumentVersion, current_document_version_id)
+                if previous_version is None or current_version is None:
+                    raise ValueError("source document version not found")
+                if previous_version.document_id != current_version.document_id:
+                    raise ValueError("source versions must belong to the same document")
+                if previous_version.version_number >= current_version.version_number:
+                    raise ValueError("previous source version must precede current source version")
+
+                existing = list(session.scalars(
+                    select(V4EvidenceTransition).where(V4EvidenceTransition.run_id == run_id)
+                ))
+                if existing:
+                    return {
+                        "run_id": run_id,
+                        "idempotent_replay": True,
+                        "transitions": [
+                            {"id": item.id, "from": item.from_evidence_chunk_id,
+                             "to": item.to_evidence_chunk_id, "relation": item.relation,
+                             "score": item.score}
+                            for item in existing
+                        ],
+                    }
+
+                previous_chunks = list(session.scalars(
+                    select(EvidenceChunk)
+                    .where(EvidenceChunk.document_version_id == previous_document_version_id)
+                    .order_by(EvidenceChunk.chunk_index)
+                ))
+                current_chunks = list(session.scalars(
+                    select(EvidenceChunk)
+                    .where(EvidenceChunk.document_version_id == current_document_version_id)
+                    .order_by(EvidenceChunk.chunk_index)
+                ))
+                used_previous: set[int] = set()
+                used_current: set[int] = set()
+                transitions: list[dict] = []
+
+                current_by_hash: dict[str, list[int]] = {}
+                for index, chunk in enumerate(current_chunks):
+                    current_by_hash.setdefault(chunk.content_hash, []).append(index)
+                for old_index, old in enumerate(previous_chunks):
+                    matches = current_by_hash.get(old.content_hash, [])
+                    new_index = next((index for index in matches if index not in used_current), None)
+                    if new_index is not None:
+                        used_previous.add(old_index)
+                        used_current.add(new_index)
+                        transitions.append({
+                            "from": old.id, "to": current_chunks[new_index].id,
+                            "relation": "UNCHANGED", "score": 1.0,
+                            "rationale": "exact evidence content hash match",
+                        })
+
+                old_remaining = [i for i in range(len(previous_chunks)) if i not in used_previous]
+                new_remaining = [i for i in range(len(current_chunks)) if i not in used_current]
+                score_matrix = []
+                for old_index in old_remaining:
+                    row = []
+                    old_tokens = tokens(previous_chunks[old_index].content)
+                    for new_index in new_remaining:
+                        new_tokens = tokens(current_chunks[new_index].content)
+                        union = old_tokens | new_tokens
+                        lexical = len(old_tokens & new_tokens) / len(union) if union else 0.0
+                        sequence = SequenceMatcher(
+                            None,
+                            normalize(previous_chunks[old_index].content),
+                            normalize(current_chunks[new_index].content),
+                        ).ratio()
+                        row.append(round(0.65 * lexical + 0.35 * sequence, 6))
+                    score_matrix.append(row)
+                assignments = _maximum_weight_matching(score_matrix, similarity_threshold)
+                for local_old, local_new in assignments:
+                    old_index, new_index = old_remaining[local_old], new_remaining[local_new]
+                    score = score_matrix[local_old][local_new]
+                    relation = "MODIFIED" if score >= 0.65 else "REPLACED"
+                    used_previous.add(old_index)
+                    used_current.add(new_index)
+                    transitions.append({
+                        "from": previous_chunks[old_index].id,
+                        "to": current_chunks[new_index].id,
+                        "relation": relation,
+                        "score": score,
+                        "rationale": "best one-to-one passage correspondence above threshold",
+                    })
+
+                for old_index, old in enumerate(previous_chunks):
+                    if old_index not in used_previous:
+                        transitions.append({
+                            "from": old.id, "to": None, "relation": "WITHDRAWN",
+                            "score": 1.0, "rationale": "no current passage successor",
+                        })
+                for new_index, new in enumerate(current_chunks):
+                    if new_index not in used_current:
+                        transitions.append({
+                            "from": None, "to": new.id, "relation": "ADDED",
+                            "score": 1.0, "rationale": "no prior passage predecessor",
+                        })
+
+                persisted = []
+                for item in transitions:
+                    record = V4EvidenceTransition(
+                        run_id=run_id,
+                        from_evidence_chunk_id=item["from"],
+                        to_evidence_chunk_id=item["to"],
+                        relation=item["relation"],
+                        score=float(item["score"]),
+                        rationale={"description": item["rationale"]},
+                    )
+                    session.add(record)
+                    session.flush()
+                    item["id"] = record.id
+                    persisted.append(item)
+                    if item["relation"] in {"MODIFIED", "REPLACED", "WITHDRAWN"}:
+                        affected_members = list(session.scalars(
+                            select(V4EvidenceGroupMember).where(
+                                V4EvidenceGroupMember.evidence_chunk_id == item["from"]
+                            )
+                        ))
+                        for member in affected_members:
+                            session.add(V4EvidenceValidation(
+                                group_id=member.group_id,
+                                evidence_chunk_id=member.evidence_chunk_id,
+                                status="STALE",
+                                method="source-version-reconciliation",
+                                details={
+                                    "run_id": run_id,
+                                    "transition_id": record.id,
+                                    "source_relation": item["relation"],
+                                    "current_document_version_id": current_document_version_id,
+                                },
+                            ))
+                session.flush()
+                return {
+                    "run_id": run_id,
+                    "idempotent_replay": False,
+                    "transitions": persisted,
                 }
 
     def add_evidence_group(
