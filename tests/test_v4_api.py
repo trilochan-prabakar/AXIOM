@@ -155,6 +155,15 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
         assert stale_support.status_code == 200
         assert stale_support.json()["support_state"] == "STALE"
 
+        repair_proposals = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/repair-proposals",
+            headers=headers,
+            json={"run_id": body["run_id"], "limit": 3},
+        )
+        assert repair_proposals.status_code == 200, repair_proposals.text
+        assert repair_proposals.json()["status"] == "NLI_REQUIRED"
+        assert repair_proposals.json()["candidates"] == []
+
         invalid = client.post(
             f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile",
             headers=headers,
