@@ -1299,6 +1299,8 @@ def v3_v4_propose_repair(
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     append_v3_audit_event(
         db, workspace_id=workspace_id, actor_user_id=user.id,
         event_type="V4_REPAIR_PROPOSALS_GENERATED",
@@ -1333,6 +1335,8 @@ def v3_v4_commit_repair(
         result = AXIOMV4(make_session_factory(db.get_bind()), validator=v4_validator).commit_repair(proposal_id)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
     if not result.get("idempotent_replay"):
         append_v3_audit_event(
             db, workspace_id=workspace_id, actor_user_id=user.id,
