@@ -1,0 +1,103 @@
+from axiom.v4 import reconcile_claims, represent_claim
+
+
+def _single(result):
+    assert len(result["transitions"]) == 1
+    return result["transitions"][0]
+
+
+def test_representation_extracts_numeric_temporal_scope_and_polarity():
+    claim = represent_claim("Only registered users may access 12 GB until June 2027.")
+    kinds = {item.kind for item in claim.qualifiers}
+    assert {"numeric", "temporal", "scope"} <= kinds
+    assert claim.polarity == "POSITIVE"
+    assert "may" in claim.modality
+
+
+def test_identical_claim_is_unchanged():
+    item = _single(reconcile_claims(
+        ["The service supports 12 users."],
+        ["The service supports 12 users."],
+    ))
+    assert item["relation"] == "UNCHANGED"
+
+
+def test_numeric_change_is_not_paraphrase():
+    item = _single(reconcile_claims(
+        ["The service supports 12 users."],
+        ["The service supports 20 users."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
+    assert item["qualifier_delta"][0]["kind"] == "numeric"
+
+
+def test_scope_change_is_qualification_not_paraphrase():
+    item = _single(reconcile_claims(
+        ["Users can access the portal."],
+        ["Only users can access the portal."],
+    ))
+    assert item["relation"] == "QUALIFICATION"
+
+
+def test_polarity_change_is_explicit():
+    item = _single(reconcile_claims(
+        ["The portal is available."],
+        ["The portal is not available."],
+    ))
+    assert item["relation"] == "POLARITY_OR_MODALITY_CHANGE"
+
+
+def test_temporal_change_is_qualification():
+    item = _single(reconcile_claims(
+        ["Support is available until June."],
+        ["Support is available until July."],
+    ))
+    assert item["relation"] == "QUALIFICATION"
+
+
+def test_paraphrase_without_qualifier_change_retains_lineage():
+    item = _single(reconcile_claims(
+        ["The portal is available on weekdays."],
+        ["Weekday portal access is available."],
+    ))
+    assert item["relation"] in {"PARAPHRASE", "REFINEMENT"}
+
+
+def test_split_is_structural_not_forced_to_one_to_one():
+    result = reconcile_claims(
+        ["The portal is available in Chennai and Bengaluru."],
+        ["The portal is available in Chennai.", "The portal is available in Bengaluru."],
+    )
+    assert any(item["relation"] == "SPLIT" for item in result["transitions"])
+
+
+def test_merge_is_structural_not_forced_to_one_to_one():
+    result = reconcile_claims(
+        ["The portal is available in Chennai.", "The portal is available in Bengaluru."],
+        ["The portal is available in Chennai and Bengaluru."],
+    )
+    assert any(item["relation"] == "MERGE" for item in result["transitions"])
+
+
+def test_unmatched_claims_are_withdrawal_and_new():
+    result = reconcile_claims(
+        ["The server runs Linux."],
+        ["The policy applies to contractors."],
+    )
+    relations = {item["relation"] for item in result["transitions"]}
+    assert "WITHDRAWAL" in relations
+    assert "NEW" in relations
+
+
+def test_invalid_parameters_rejected():
+    import pytest
+
+    with pytest.raises(ValueError):
+        reconcile_claims(["A claim."], ["Another claim."], threshold=1.1)
+    with pytest.raises(ValueError):
+        reconcile_claims(["A claim."], ["Another claim."], ambiguity_margin=-0.1)
+
+
+def test_empty_claims_are_handled():
+    assert reconcile_claims([], [])["transitions"] == []
+    assert _single(reconcile_claims([], ["A new claim."]))["relation"] == "NEW"
