@@ -331,7 +331,7 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
                 neutral=0.02,
                 predicted="contradiction" if contradicted else "entailment",
                 method="stub-nli",
-                calibrated=False,
+                calibrated=True,
             )
 
     engine, factory, _ = _service(tmp_path)
