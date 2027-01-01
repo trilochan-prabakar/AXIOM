@@ -446,3 +446,40 @@ class V4EvidenceTransition(Base):
     score: Mapped[float] = mapped_column(nullable=False)
     rationale: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V4RepairProposal(Base):
+    """Evidence-grounded repair candidate requiring explicit human approval."""
+    __tablename__ = "v4_repair_proposals"
+    __table_args__ = (
+        UniqueConstraint(
+            "run_id", "claim_occurrence_id", "evidence_chunk_id", "proposed_text",
+            name="uq_v4_repair_proposal_candidate",
+        ),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id"), nullable=False, index=True)
+    claim_occurrence_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_occurrences.id"), nullable=False, index=True)
+    answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False, index=True)
+    evidence_chunk_id: Mapped[int] = mapped_column(ForeignKey("evidence_chunks.id"), nullable=False, index=True)
+    proposed_text: Mapped[str] = mapped_column(Text, nullable=False)
+    entailment_score: Mapped[float] = mapped_column(nullable=False)
+    contradiction_score: Mapped[float] = mapped_column(nullable=False)
+    method: Mapped[str] = mapped_column(String(100), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class V4RepairCommit(Base):
+    """Append-only record linking an approved repair to its new answer version."""
+    __tablename__ = "v4_repair_commits"
+    __table_args__ = (UniqueConstraint("proposal_id", name="uq_v4_repair_commit_proposal"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("v4_repair_proposals.id"), nullable=False, index=True)
+    previous_answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False)
+    new_answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False)
+    reconciliation_run_id: Mapped[int] = mapped_column(ForeignKey("v4_reconciliation_runs.id"), nullable=False)
+    evidence_group_id: Mapped[int] = mapped_column(ForeignKey("v4_evidence_groups.id"), nullable=False)
+    before_text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    after_text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
