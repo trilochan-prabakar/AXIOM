@@ -35,3 +35,28 @@ def test_v4_reconcile_cli_rejects_invalid_input_shape(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="previous and current arrays"):
         main()
+
+
+def test_v4_benchmark_cli_generates_and_evaluates_fixture(tmp_path, monkeypatch, capsys):
+    benchmark_path = tmp_path / "synthetic.jsonl"
+    report_path = tmp_path / "report.json"
+    database_path = tmp_path / "cli.db"
+
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "--db", str(database_path),
+        "v4-benchmark-generate", "--output", str(benchmark_path),
+    ])
+    main()
+    generated = json.loads(capsys.readouterr().out)
+    assert generated["examples"] == 85
+
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "--db", str(database_path),
+        "v4-benchmark-evaluate", "--input", str(benchmark_path),
+        "--output", str(report_path),
+    ])
+    main()
+    output = json.loads(capsys.readouterr().out)
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert output["examples"] == 85
+    assert report["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
