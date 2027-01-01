@@ -211,3 +211,9 @@ def test_generic_environment_terms_are_not_geographic_qualifiers():
     ):
         claim = represent_claim(text)
         assert not any(item.kind == "geographic" for item in claim.qualifiers)
+    for text in (
+        "The service is available in the US.",
+        "The service is available in the Hague.",
+    ):
+        claim = represent_claim(text)
+        assert any(item.kind == "geographic" for item in claim.qualifiers)
