@@ -136,6 +136,17 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     return tuple(sorted(found, key=lambda item: (item.start, item.end, item.kind)))
 
 
+def _canonical_token(token: str) -> str:
+    """Apply a deliberately small, deterministic inflection normalization."""
+    if token in {"news", "series", "species", "status", "analysis", "business"}:
+        return token
+    if token.endswith("ies") and len(token) > 4:
+        return token[:-3] + "y"
+    if token.endswith("s") and len(token) > 3 and not token.endswith(("ss", "us", "is", "ws")):
+        return token[:-1]
+    return token
+
+
 def represent_claim(text: str) -> V4Proposition:
     """Extract conservative typed qualifier signals without inventing missing fields."""
     if not isinstance(text, str) or not text.strip():
@@ -150,7 +161,7 @@ def represent_claim(text: str) -> V4Proposition:
     qualifier_tokens.update(_TOKEN.findall(" ".join(polarity_hits)))
     qualifier_tokens.update(modality)
     content = tuple(sorted(
-        token for token in _TOKEN.findall(text.lower())
+        _canonical_token(token) for token in _TOKEN.findall(text.lower())
         if token not in _STOP and token not in qualifier_tokens
     ))
     warnings = []
