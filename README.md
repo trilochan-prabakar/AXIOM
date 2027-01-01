@@ -104,6 +104,14 @@ axiom --db axiom.db v4-benchmark-evaluate --input /tmp/axiom-v4-benchmark.jsonl 
 
 Optional baseline adapters can be enabled with `python -m pip install -e ".[nli,embeddings]"`, `AXIOM_NLI_MODEL` and `AXIOM_EMBEDDING_MODEL`. Model identifiers, calibration state and runtime versions must be recorded when reporting those results. The default CI run does not download models implicitly.
 
+Validate the natural-language pilot dataset and write a content-addressed manifest:
+
+```bash
+axiom --db axiom.db v4-dataset-validate --input data/v4_researcher_pilot.jsonl --manifest-output /tmp/axiom-v4-pilot-manifest.json
+```
+
+The 20-episode pilot is researcher-authored and researcher-labelled, and is for schema/regression development only. It is not an independently annotated or held-out evaluation set. See the [V4 benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md) and [implementation status](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md).
+
 ### V4 API
 
 The authenticated V3 API exposes V4 reconciliation and evidence operations under:
@@ -259,5 +267,6 @@ No open-source license has been selected. Until one is added, standard copyright
 - [Authoritative research specification](docs/AXIOM_V4_RESEARCH_SPECIFICATION.md)
 - [Implementation status and reproducibility](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md)
 - [NLI calibration procedure](docs/NLI_CALIBRATION.md)
+- [Natural-language benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md)
 
 The V4 development benchmark is synthetic and diagnostic; consult the implementation-status document before interpreting any metric.
