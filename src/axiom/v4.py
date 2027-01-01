@@ -57,7 +57,8 @@ _MODALITY = re.compile(
 )
 _GEO = re.compile(
     r"\b(?:in|within|outside|across|throughout|near|from|to)\s+"
-    r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})\b"
+    r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3}"
+    r"(?:\s+(?:and|or)\s+[A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})*)\b"
 )
 _SUPERSESSION = re.compile(r"\b(?:supersedes|superseded by|replaces|replaced by)\b", re.I)
 _STOP = {
@@ -249,10 +250,10 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        combined = set(token for index in candidates for token in current[index].content_tokens)
+        combined = set(token for index in candidates for token in tokens(current[index].text))
         distinct = all(_jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        coverage = _jaccard(old.content_tokens, combined)
+        coverage = _jaccard(tokens(old.text), combined)
         if distinct and coverage >= 0.72:
             transitions.append(V4Transition(
                 (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
@@ -271,10 +272,10 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        combined = set(token for index in candidates for token in previous[index].content_tokens)
+        combined = set(token for index in candidates for token in tokens(previous[index].text))
         distinct = all(_jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
                        for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        coverage = _jaccard(new.content_tokens, combined)
+        coverage = _jaccard(tokens(new.text), combined)
         if distinct and coverage >= 0.72:
             transitions.append(V4Transition(
                 tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
