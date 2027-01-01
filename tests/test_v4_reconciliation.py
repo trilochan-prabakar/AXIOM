@@ -206,6 +206,8 @@ def test_generic_environment_terms_are_not_geographic_qualifiers():
         "The service is available in the cloud.",
         "The service runs in production.",
         "The service is deployed in the region.",
+        "The service is available to users.",
+        "The service is available to customers.",
     ):
         claim = represent_claim(text)
         assert not any(item.kind == "geographic" for item in claim.qualifiers)
