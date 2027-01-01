@@ -31,7 +31,7 @@ def upgrade() -> None:
             sa.Column(
                 "previous_document_version_id",
                 sa.Integer(),
-                sa.ForeignKey("document_versions.id"),
+                sa.ForeignKey("document_versions.id", name="fk_v4_evidence_transitions_previous_document_version"),
                 nullable=True,
             )
         )
@@ -40,7 +40,7 @@ def upgrade() -> None:
             sa.Column(
                 "current_document_version_id",
                 sa.Integer(),
-                sa.ForeignKey("document_versions.id"),
+                sa.ForeignKey("document_versions.id", name="fk_v4_evidence_transitions_current_document_version"),
                 nullable=True,
             )
         )
@@ -82,7 +82,17 @@ def downgrade() -> None:
         if name in columns
     ]
     if bind.dialect.name == "sqlite" and removable:
-        with op.batch_alter_table("v4_evidence_transitions", recreate="always") as batch:
+        naming_convention = {
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+        }
+        with op.batch_alter_table(
+            "v4_evidence_transitions",
+            recreate="always",
+            naming_convention=naming_convention,
+        ) as batch:
             for name in removable:
                 batch.drop_column(name)
         _restore_sqlite_immutability_triggers()
