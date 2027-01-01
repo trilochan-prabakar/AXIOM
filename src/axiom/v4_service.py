@@ -440,6 +440,14 @@ class AXIOMV4:
                 validation = self.validator.validate(
                     candidate["sentence"], candidate["chunk"].content
                 )
+                if not validation.calibrated:
+                    return {
+                        "status": "NLI_CALIBRATION_REQUIRED",
+                        "claim": claim_text,
+                        "support_states": states,
+                        "candidates": [],
+                        "reason": "Repair proposals require a calibrated NLI validator.",
+                    }
                 if validation.entailment < 0.80 or validation.contradiction >= 0.20:
                     continue
                 existing = session.scalar(
@@ -544,6 +552,8 @@ class AXIOMV4:
                 if len(split_sentences(replacement)) != 1:
                     raise ValueError("repair replacement must be exactly one sentence")
                 validation = self.validator.validate(replacement, evidence.content)
+                if not validation.calibrated:
+                    raise ValueError("NLI_CALIBRATION_REQUIRED: calibrated NLI is required to commit repairs")
                 if validation.entailment < 0.80 or validation.contradiction >= 0.20:
                     raise ValueError("repair rejected: current NLI validation is insufficient")
                 new_text = old_text[:start_offset] + replacement + old_text[end_offset:]
