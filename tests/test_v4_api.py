@@ -129,7 +129,7 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
             db.flush()
             next_evidence = EvidenceChunk(
                 document_version_id=next_version.id, chunk_index=0,
-                content="The service supports 25 users.", content_hash="d" * 64,
+                content="Supports 25 users.", content_hash="d" * 64,
             )
             db.add(next_evidence)
             db.commit()
