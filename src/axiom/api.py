@@ -249,6 +249,11 @@ class V4ReconciliationRequest(StrictRequest):
     ambiguity_margin: float = Field(default=0.04, ge=0.0, le=1.0)
 
 
+class V4RepairProposalRequest(StrictRequest):
+    run_id: int = Field(gt=0)
+    limit: int = Field(default=5, ge=1, le=20)
+
+
 class V4SourceReconciliationRequest(StrictRequest):
     previous_document_version_id: int = Field(gt=0)
     current_document_version_id: int = Field(gt=0)
@@ -1265,6 +1270,72 @@ def v3_v4_get_run(
         "result": run.result,
         "created_at": run.created_at,
     }
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/repair-proposals")
+def v3_v4_propose_repair(
+    workspace_id: int,
+    answer_id: int,
+    occurrence_id: int,
+    request: V4RepairProposalRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    occurrence = db.get(V4ClaimOccurrence, occurrence_id)
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    run = db.get(V4ReconciliationRun, request.run_id)
+    if (
+        lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id
+        or run is None or run.answer_id != answer_id or run.workspace_id != workspace_id
+    ):
+        raise HTTPException(404, "V4 claim occurrence or reconciliation run not found")
+    try:
+        result = AXIOMV4(make_session_factory(db.get_bind())).propose_repair_candidates(
+            request.run_id, occurrence_id, limit=request.limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_REPAIR_PROPOSALS_GENERATED",
+        entity_type="v4_claim_occurrence", entity_id=occurrence_id,
+        payload={"run_id": request.run_id, "status": result["status"],
+                 "proposal_ids": [item["proposal_id"] for item in result.get("candidates", [])]},
+    )
+    db.flush()
+    return result
+
+
+@app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit")
+def v3_v4_commit_repair(
+    workspace_id: int,
+    answer_id: int,
+    proposal_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_v3_session),
+):
+    _require_workspace(db, user, workspace_id, "member")
+    proposal = db.get(V4RepairProposal, proposal_id)
+    occurrence = db.get(V4ClaimOccurrence, proposal.claim_occurrence_id) if proposal else None
+    version = db.get(V4ClaimVersion, occurrence.claim_version_id) if occurrence else None
+    lineage = db.get(V4ClaimLineage, version.lineage_id) if version else None
+    if lineage is None or lineage.answer_id != answer_id or lineage.workspace_id != workspace_id:
+        raise HTTPException(404, "V4 repair proposal not found")
+    try:
+        result = AXIOMV4(make_session_factory(db.get_bind())).commit_repair(proposal_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    append_v3_audit_event(
+        db, workspace_id=workspace_id, actor_user_id=user.id,
+        event_type="V4_REPAIR_COMMITTED", entity_type="v4_repair_commit",
+        entity_id=result["commit_id"],
+        payload={"proposal_id": proposal_id, "new_answer_version_id": result["new_answer_version_id"],
+                 "reconciliation_run_id": result["reconciliation_run_id"]},
+    )
+    db.flush()
+    return result
 
 
 @app.post("/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}/reconcile-evidence")
