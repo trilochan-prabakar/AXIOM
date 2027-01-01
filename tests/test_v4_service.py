@@ -334,6 +334,18 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
                 calibrated=True,
             )
 
+    class UncalibratedValidator(StubValidator):
+        def validate(self, claim, evidence):
+            result = super().validate(claim, evidence)
+            return NLIResult(
+                entailment=result.entailment,
+                contradiction=result.contradiction,
+                neutral=result.neutral,
+                predicted=result.predicted,
+                method=result.method,
+                calibrated=False,
+            )
+
     engine, factory, _ = _service(tmp_path)
     service = AXIOMV4(factory, validator=StubValidator())
     answer_id, first_id, second_id = _answer(
@@ -396,6 +408,10 @@ def test_repair_proposal_requires_fresh_evidence_and_commit_is_idempotent(tmp_pa
     service.record_evidence_validation(
         group_id, old_chunk_id, "STALE", "source-version-reconciliation"
     )
+
+    uncalibrated = AXIOMV4(factory, validator=UncalibratedValidator())
+    rejected = uncalibrated.propose_repair_candidates(run["run_id"], occurrence_id)
+    assert rejected["status"] == "NLI_CALIBRATION_REQUIRED"
 
     proposals = service.propose_repair_candidates(run["run_id"], occurrence_id)
     assert proposals["status"] == "CANDIDATES_FOUND"
