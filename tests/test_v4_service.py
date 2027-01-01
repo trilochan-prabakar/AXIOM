@@ -152,6 +152,7 @@ def test_evidence_groups_preserve_alternative_and_joint_support_semantics(tmp_pa
         session.add_all([first, second])
         session.flush()
         first_evidence_id, second_evidence_id = first.id, second.id
+        session.commit()
 
     alternative = service.add_evidence_group(
         occurrence_id, "ALTERNATIVE",
