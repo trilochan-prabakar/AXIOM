@@ -1,5 +1,4 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from axiom.database import make_engine, make_session_factory
 from axiom.models import (
@@ -128,8 +127,6 @@ def test_evidence_groups_preserve_alternative_and_joint_support_semantics(tmp_pa
         "The service supports 12 users.",
     )
     result = service.reconcile_answer_versions(answer_id, second_id, first_id)
-    occurrence_id = result["persisted_transitions"][0]["target_claim_version_ids"][0]
-
     with factory() as session:
         occurrence = session.scalar(select(V4ClaimOccurrence).where(
             V4ClaimOccurrence.answer_version_id == second_id
