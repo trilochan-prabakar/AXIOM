@@ -146,3 +146,10 @@ def test_explicit_replacement_is_recorded_as_supersession():
         threshold=0.30,
     ))
     assert item["relation"] in {"SUPERSESSION", "FACTUAL_MODIFICATION"}
+
+
+def test_geographic_qualifier_captures_conjoined_locations():
+    claim = represent_claim("The service is available in Chennai and Bengaluru.")
+    locations = [item for item in claim.qualifiers if item.kind == "geographic"]
+    assert len(locations) == 1
+    assert "chennai and bengaluru" in locations[0].value
