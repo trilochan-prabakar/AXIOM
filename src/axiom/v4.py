@@ -267,7 +267,10 @@ def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, .
             "after_status": after_status.get(kind, "UNASSESSED"),
         }
         for kind in sorted(kinds)
-        if before.get(kind, ()) != after.get(kind, ())
+        if (
+            before.get(kind, ()) != after.get(kind, ())
+            or before_status.get(kind, "UNASSESSED") != after_status.get(kind, "UNASSESSED")
+        )
     )
 
 
