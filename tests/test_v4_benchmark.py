@@ -1,0 +1,20 @@
+from axiom.v4_benchmark import evaluate_examples, generate_synthetic_examples
+
+
+def test_synthetic_benchmark_has_reproducible_splits_and_gold_edges():
+    examples = generate_synthetic_examples()
+    assert len(examples) == 85
+    assert sum(row["split"] == "development" for row in examples) == 51
+    assert sum(row["split"] == "calibration" for row in examples) == 17
+    assert sum(row["split"] == "test" for row in examples) == 17
+    assert all(row["provenance"] == "synthetic_controlled_transformation" for row in examples)
+
+
+def test_benchmark_evaluator_reports_fair_baseline_metrics():
+    result = evaluate_examples(generate_synthetic_examples())
+    assert result["examples"] == 85
+    assert result["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
+    assert set(result["methods"]) == {"exact_normalized", "fuzzy_greedy", "axiom_v4"}
+    for metrics in result["methods"].values():
+        assert 0.0 <= metrics["micro_f1"] <= 1.0
+        assert "per_relation" in metrics
