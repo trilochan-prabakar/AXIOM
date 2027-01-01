@@ -336,6 +336,7 @@ class V4ClaimOccurrence(Base):
     claim_version_id: Mapped[int] = mapped_column(ForeignKey("v4_claim_versions.id"), nullable=False, index=True)
     answer_version_id: Mapped[int] = mapped_column(ForeignKey("answer_versions.id"), nullable=False, index=True)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    surface_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     start_offset: Mapped[int | None] = mapped_column(Integer)
     end_offset: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING")
