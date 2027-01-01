@@ -217,3 +217,20 @@ def test_generic_environment_terms_are_not_geographic_qualifiers():
     ):
         claim = represent_claim(text)
         assert any(item.kind == "geographic" for item in claim.qualifiers)
+
+
+def test_explicit_supersession_survives_low_lexical_similarity():
+    result = reconcile_claims(
+        ["The catalog supports 24 users."],
+        ["The catalog replaces the previous limit and supports 31 users."],
+    )
+    assert len(result["transitions"]) == 1
+    assert result["transitions"][0]["relation"] == "SUPERSESSION"
+
+
+def test_supersession_cue_does_not_match_an_unrelated_claim():
+    result = reconcile_claims(
+        ["The database stores 24 users."],
+        ["The catalog replaces the previous limit and supports 31 users."],
+    )
+    assert {item["relation"] for item in result["transitions"]} == {"WITHDRAWAL", "NEW"}
