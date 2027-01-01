@@ -68,9 +68,60 @@ axiom --db axiom.db v2-fit-calibration --input calibration-data.json --output nl
 - GET /v2/audit/verify
 - GET /v2/audit/events
 
-## V3 development status
+## V3 platform
 
-V3 development is active on the `v3-development` branch. The branch adds a SQLAlchemy/Alembic persistence foundation, PostgreSQL CI coverage, authenticated workspaces, a separate authenticated multi-workspace Streamlit UI, document versioning, extractive answers and durable revalidation jobs. The V3 UI supports first-time bootstrap, sign-in, invitation acceptance, workspace switching/creation, queued document ingestion with job-status refresh, Q&A, answer history, evidence inspection, revalidation jobs, evidence-checked repair and audit verification. It talks only to the authenticated V3 API and does not replace or modify the V1/V2 local UI. V3 is not yet a released production-ready replacement for V1/V2. The current V3-only deployment boundary and known gaps are documented in [V3 deployment](docs/V3_DEPLOYMENT.md), with the release gates in [V3 acceptance](docs/V3_ACCEPTANCE.md), [V3 release notes](docs/V3_RELEASE_NOTES.md) and [V3 evaluation](docs/V3_EVALUATION.md).
+V3 adds the authenticated multi-workspace platform, PostgreSQL persistence, durable ingestion and revalidation jobs, source-version history, evidence inspection, workspace roles, audit events, and a separate authenticated Streamlit interface. V3 is integrated on the V4 development branch while the stable V2.0.0 release remains available on `main`. Deployment boundaries and known operational limitations are documented in [V3 deployment](docs/V3_DEPLOYMENT.md), [V3 acceptance](docs/V3_ACCEPTANCE.md), [V3 release notes](docs/V3_RELEASE_NOTES.md), and [V3 evaluation](docs/V3_EVALUATION.md).
+
+## V4 research prototype
+
+**Research title:** *Qualifier-Sensitive Claim-Lineage Reconciliation for Persistent RAG Answers under Source Evolution.*
+
+V4 is an additive research layer on the existing AXIOM platform. Its current implementation includes:
+
+- Typed heuristic proposition representations with numeric, temporal, geographic, scope and conditional qualifier cues.
+- Separate persistent claim-lineage, proposition-version and answer-occurrence records.
+- Deterministic candidate scoring, global one-to-one assignment, transition classification and explicit inconclusive outcomes.
+- Heuristic split/merge transitions with multi-endpoint persistence.
+- Append-only reconciliation, source-evidence transition and repair ledgers.
+- Version-specific evidence correspondence and stale-support marking.
+- Explicit ALTERNATIVE (OR) and JOINT (AND) evidence-support groups.
+- Optional NLI-gated repair proposals and editor-triggered repair commits, with current-source checks and audit records.
+
+### V4 commands
+
+Reconcile two claim arrays from a JSON input:
+
+```bash
+axiom --db axiom.db v4-reconcile --input claim-versions.json
+```
+
+Generate and evaluate the deterministic controlled development fixture:
+
+```bash
+axiom --db axiom.db v4-benchmark-generate --output /tmp/axiom-v4-benchmark.jsonl
+axiom --db axiom.db v4-benchmark-evaluate --input /tmp/axiom-v4-benchmark.jsonl --output /tmp/axiom-v4-evaluation.json
+```
+
+### V4 API
+
+The authenticated V3 API exposes V4 reconciliation and evidence operations under:
+
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile`
+- `GET /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}`
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}/reconcile-evidence`
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/evidence-groups`
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/validations`
+- `GET /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/support`
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{run_id}/occurrences/{occurrence_id}/repair-proposals`
+- `POST /v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit`
+
+Repair proposal generation and commit require the editor role. A configured NLI model is required for the current repair path; lexical overlap is not treated as semantic entailment.
+
+### V4 research status and limitations
+
+The current benchmark is a deterministic, template-generated development fixture. It is useful for regression testing controlled transformations, but it is **not** a natural-language generalization benchmark or independent research validation. The current evaluator includes exact-normalized and fuzzy-greedy baselines alongside AXIOM's heuristic reconciler. Embedding, NLI, LLM-judge and hybrid baselines, a separately annotated natural-language test set, independent adjudication, calibration, ablations and independent reproduction remain research work. The heuristic qualifier extractor does not resolve every implicit scope, entity, temporal or modality construction. Do not interpret development-fixture scores as proof of superiority or as final paper results.
+
+The authoritative research scope, formal model, transition taxonomy, related-work ledger, experimental requirements and success criteria are in [AXIOM V4 Research Specification](docs/AXIOM_V4_RESEARCH_SPECIFICATION.md). The research direction is fixed, but the contribution remains subject to fair evaluation and verification against the full overlapping prior art.
 
 ## Quick start
 
