@@ -15,6 +15,7 @@ from axiom.models import (
     V4TransitionSource,
     V4TransitionTarget,
     V4ReconciliationRun,
+    V4EvidenceTransition,
 )
 from axiom.v4_service import AXIOMV4
 
@@ -168,4 +169,69 @@ def test_evidence_groups_preserve_alternative_and_joint_support_semantics(tmp_pa
     assert service.evaluate_evidence_group(joint)["support_state"] == "UNVALIDATED"
     service.record_evidence_validation(joint, second_evidence_id, "SUPPORTED", "test-oracle")
     assert service.evaluate_evidence_group(joint)["support_state"] == "SUPPORTED"
+    engine.dispose()
+
+
+def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_path):
+    engine, factory, service = _service(tmp_path)
+    answer_id, first_answer_id, second_answer_id = _answer(
+        factory,
+        "Retention is 30 days.",
+        "Retention is 45 days.",
+    )
+    run = service.reconcile_answer_versions(answer_id, second_answer_id, first_answer_id)
+
+    with factory() as session:
+        answer = session.get(Answer, answer_id)
+        old_occurrence = session.scalar(select(V4ClaimOccurrence).where(
+            V4ClaimOccurrence.answer_version_id == first_answer_id
+        ))
+        document = Document(name="retention.md", workspace_id=None)
+        session.add(document)
+        session.flush()
+        old_document_version = DocumentVersion(
+            document_id=document.id, version_number=1,
+            content_hash="d" * 64, content="Retention is 30 days.",
+        )
+        new_document_version = DocumentVersion(
+            document_id=document.id, version_number=2,
+            content_hash="e" * 64, content="Retention is 45 days.",
+        )
+        session.add_all([old_document_version, new_document_version])
+        session.flush()
+        old_chunk = EvidenceChunk(
+            document_version_id=old_document_version.id, chunk_index=0,
+            content="Retention is 30 days.", content_hash="f" * 64,
+        )
+        new_chunk = EvidenceChunk(
+            document_version_id=new_document_version.id, chunk_index=0,
+            content="Retention is 45 days.", content_hash="g" * 64,
+        )
+        session.add_all([old_chunk, new_chunk])
+        session.flush()
+        old_doc_version_id, new_doc_version_id = old_document_version.id, new_document_version.id
+        old_chunk_id = old_chunk.id
+        occurrence_id = old_occurrence.id
+        session.commit()
+
+    group_id = service.add_evidence_group(
+        occurrence_id, "ALTERNATIVE", [{"evidence_chunk_id": old_chunk_id}],
+    )
+    service.record_evidence_validation(group_id, old_chunk_id, "SUPPORTED", "test-oracle")
+    assert service.evaluate_evidence_group(group_id)["support_state"] == "SUPPORTED"
+
+    result = service.reconcile_source_evidence(
+        run["run_id"], old_doc_version_id, new_doc_version_id,
+    )
+    assert any(item["relation"] == "MODIFIED" for item in result["transitions"])
+    assert service.evaluate_evidence_group(group_id)["support_state"] == "STALE"
+
+    with factory() as session:
+        records = list(session.scalars(select(V4EvidenceTransition)))
+        assert len(records) == 1
+        assert records[0].from_evidence_chunk_id == old_chunk_id
+    replay = service.reconcile_source_evidence(
+        run["run_id"], old_doc_version_id, new_doc_version_id,
+    )
+    assert replay["idempotent_replay"] is True
     engine.dispose()
