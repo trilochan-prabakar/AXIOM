@@ -28,6 +28,7 @@ from .models import (
     V4EvidenceGroup,
     V4EvidenceGroupMember,
     V4EvidenceValidation,
+    V4EvidenceTransition,
 )
 from .text import normalize, tokens
 from .v4 import _maximum_weight_matching, reconcile_claims, represent_claim
