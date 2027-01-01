@@ -180,7 +180,7 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
                     contradiction=0.97 if contradicted else 0.01,
                     neutral=0.02,
                     predicted="contradiction" if contradicted else "entailment",
-                    method="api-test-nli", calibrated=False,
+                    method="api-test-nli", calibrated=True,
                 )
 
         monkeypatch.setattr(api, "v4_validator", StubValidator())
