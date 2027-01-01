@@ -13,6 +13,7 @@ def test_synthetic_benchmark_has_reproducible_splits_and_gold_edges():
 def test_benchmark_evaluator_reports_fair_baseline_metrics():
     result = evaluate_examples(generate_synthetic_examples())
     assert result["examples"] == 85
+    assert "not a leakage-resistant held-out test" in result["split_design"]
     assert result["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
     assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "hybrid_exact_v2", "axiom_v4"} <= set(result["methods"])
     assert "nli_semantic" in result["optional_baseline_status"]
