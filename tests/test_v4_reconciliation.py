@@ -199,3 +199,13 @@ def test_geographic_qualifier_is_case_insensitive():
     locations = [item for item in claim.qualifiers if item.kind == "geographic"]
     assert len(locations) == 1
     assert locations[0].value == "in chennai and bengaluru"
+
+
+def test_generic_environment_terms_are_not_geographic_qualifiers():
+    for text in (
+        "The service is available in the cloud.",
+        "The service runs in production.",
+        "The service is deployed in the region.",
+    ):
+        claim = represent_claim(text)
+        assert not any(item.kind == "geographic" for item in claim.qualifiers)
