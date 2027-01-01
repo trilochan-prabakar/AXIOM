@@ -98,6 +98,7 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
             db.add(evidence)
             db.commit()
             occurrence_id, evidence_id = occurrence.id, evidence.id
+            document_id, document_version_id = document.id, document_version.id
 
         group = client.post(
             f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/evidence-groups",
@@ -118,6 +119,41 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
         )
         assert support.status_code == 200
         assert support.json()["support_state"] == "SUPPORTED"
+
+        with factory() as db:
+            next_version = DocumentVersion(
+                document_id=document_id, version_number=2,
+                content_hash="c" * 64, content="The service supports 25 users.",
+            )
+            db.add(next_version)
+            db.flush()
+            next_evidence = EvidenceChunk(
+                document_version_id=next_version.id, chunk_index=0,
+                content="The service supports 25 users.", content_hash="d" * 64,
+            )
+            db.add(next_evidence)
+            db.commit()
+            next_document_version_id = next_version.id
+
+        evidence_reconciliation = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/runs/{body['run_id']}/reconcile-evidence",
+            headers=headers,
+            json={
+                "previous_document_version_id": document_version_id,
+                "current_document_version_id": next_document_version_id,
+            },
+        )
+        assert evidence_reconciliation.status_code == 200, evidence_reconciliation.text
+        assert any(
+            item["relation"] == "MODIFIED"
+            for item in evidence_reconciliation.json()["transitions"]
+        )
+        stale_support = client.get(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/support",
+            headers=headers,
+        )
+        assert stale_support.status_code == 200
+        assert stale_support.json()["support_state"] == "STALE"
 
         invalid = client.post(
             f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile",
