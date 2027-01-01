@@ -1,0 +1,148 @@
+import json
+
+import pytest
+
+from axiom.v4_dataset import (
+    V4DatasetValidationError,
+    build_manifest,
+    load_jsonl,
+    validate_examples,
+)
+
+
+def _episode(
+    episode_id="e-001",
+    *,
+    split="development",
+    source_group="source-a",
+    scenario_family="family-a",
+    relation="PARAPHRASE",
+    source_indices=None,
+    target_indices=None,
+):
+    if source_indices is None:
+        source_indices = [0]
+    if target_indices is None:
+        target_indices = [0]
+    return {
+        "id": episode_id,
+        "split": split,
+        "provenance": "researcher_authored",
+        "source_group": source_group,
+        "scenario_family": scenario_family,
+        "annotation_status": "researcher_labelled",
+        "previous": ["The service retains records for 30 days."],
+        "current": ["Records are retained by the service for 30 days."],
+        "gold": [{
+            "source_indices": source_indices,
+            "target_indices": target_indices,
+            "relation": relation,
+            "rationale": "The asserted retention period and scope are unchanged.",
+        }],
+    }
+
+
+def test_dataset_validator_accepts_valid_disjoint_episodes():
+    rows = [
+        _episode("dev-1", source_group="source-dev", scenario_family="family-dev"),
+        _episode(
+            "cal-1",
+            split="calibration",
+            source_group="source-cal",
+            scenario_family="family-cal",
+        ),
+        _episode(
+            "test-1",
+            split="test",
+            source_group="source-test",
+            scenario_family="family-test",
+            relation="FACTUAL_MODIFICATION",
+        ),
+    ]
+
+    result = validate_examples(rows)
+
+    assert result["episodes"] == 3
+    assert result["split_counts"] == {"calibration": 1, "development": 1, "test": 1}
+    assert result["semantic_correctness_verified"] is False
+    assert result["independent_annotation_verified"] is False
+
+
+@pytest.mark.parametrize(
+    ("relation", "source", "target"),
+    [
+        ("NEW", [], [0]),
+        ("WITHDRAWAL", [0], []),
+        ("SPLIT", [0], [0, 1]),
+        ("MERGE", [0, 1], [0]),
+    ],
+)
+def test_dataset_validator_accepts_structural_endpoint_shapes(relation, source, target):
+    row = _episode(relation, relation=relation, source_indices=source, target_indices=target)
+    if relation == "SPLIT":
+        row["current"].append("The service also retains audit records.")
+    if relation == "MERGE":
+        row["previous"].append("The service retains audit records.")
+
+    assert validate_examples([row])["relation_edge_counts"] == {relation: 1}
+
+
+def test_dataset_validator_rejects_out_of_range_endpoints():
+    row = _episode(target_indices=[2])
+
+    with pytest.raises(V4DatasetValidationError, match="target index out of range"):
+        validate_examples([row])
+
+
+def test_dataset_validator_rejects_invalid_split_leakage():
+    rows = [
+        _episode("dev", source_group="same-source", scenario_family="dev-family"),
+        _episode(
+            "test",
+            split="test",
+            source_group="same-source",
+            scenario_family="test-family",
+        ),
+    ]
+
+    with pytest.raises(V4DatasetValidationError, match="source_group appears in multiple"):
+        validate_examples(rows)
+
+
+def test_dataset_validator_rejects_unknown_label_and_duplicate_ids():
+    invalid = _episode(relation="MADE_UP")
+    with pytest.raises(V4DatasetValidationError, match="unsupported relation"):
+        validate_examples([invalid])
+
+    duplicate = _episode()
+    with pytest.raises(V4DatasetValidationError, match="duplicate episode id"):
+        validate_examples([duplicate, duplicate.copy()])
+
+
+def test_dataset_manifest_is_content_addressed_and_loads_jsonl(tmp_path):
+    path = tmp_path / "pilot.jsonl"
+    rows = [
+        _episode("dev", source_group="source-dev", scenario_family="family-dev"),
+        _episode(
+            "test",
+            split="test",
+            source_group="source-test",
+            scenario_family="family-test",
+        ),
+    ]
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+
+    assert len(load_jsonl(path)) == 2
+    manifest = build_manifest(path)
+    assert manifest["dataset_file"] == "pilot.jsonl"
+    assert len(manifest["sha256"]) == 64
+    assert manifest["episodes"] == 2
+    assert manifest["split_disjointness_checked"] is True
+
+
+def test_dataset_loader_reports_malformed_json_line(tmp_path):
+    path = tmp_path / "broken.jsonl"
+    path.write_text('{"id":"ok"}\n{broken}\n', encoding="utf-8")
+
+    with pytest.raises(V4DatasetValidationError, match="line 2: invalid JSON"):
+        load_jsonl(path)
