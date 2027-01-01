@@ -69,4 +69,9 @@ def test_v4_downgrade_removes_only_v4_tables(tmp_path, monkeypatch):
         assert "v4_repair_proposals" not in tables
         assert "v4_repair_commits" not in tables
         assert "v3_audit_events" in tables
+        triggers = set(connection.execute(text(
+            "SELECT name FROM sqlite_master WHERE type='trigger'"
+        )).scalars())
+        assert "immutable_v4_evidence_transitions_update" in triggers
+        assert "immutable_v4_evidence_transitions_delete" in triggers
     engine.dispose()
