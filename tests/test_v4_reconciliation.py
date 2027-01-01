@@ -163,3 +163,32 @@ def test_global_assignment_maximizes_total_lineage_score():
         threshold=0.20,
     )
     assert matches == [(0, 1), (1, 0)]
+
+
+def test_proposition_representation_preserves_structured_arguments_and_unknowns():
+    claim = represent_claim(
+        "The service supports 12 users.",
+        subject="service",
+        predicate="supports",
+        object_value="12 users",
+        entity_refs=["service:1"],
+        qualifier_status={"temporal": "EXPLICITLY_ABSENT"},
+    )
+    assert claim.subject == "service"
+    assert claim.predicate == "supports"
+    assert claim.object_value == "12 users"
+    assert claim.entity_refs == ("service:1",)
+    statuses = dict(claim.qualifier_status)
+    assert statuses["numeric"] == "OBSERVED"
+    assert statuses["temporal"] == "EXPLICITLY_ABSENT"
+    assert statuses["geographic"] == "UNASSESSED"
+
+
+def test_observed_qualifier_cannot_be_marked_absent():
+    import pytest
+
+    with pytest.raises(ValueError, match="observed numeric"):
+        represent_claim(
+            "The service supports 12 users.",
+            qualifier_status={"numeric": "EXPLICITLY_ABSENT"},
+        )
