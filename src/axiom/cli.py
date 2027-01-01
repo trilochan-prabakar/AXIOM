@@ -2,12 +2,14 @@
 from __future__ import annotations
 import argparse
 import json
+from pathlib import Path
 from .engine import AXIOM
 from .ingestion import read_document
 from .evaluation import write_report
 from .v2 import AXIOMV2
 from .v2_evaluation import write_v2_report
 from .nli import fit_calibration_file
+from .v4 import reconcile_claims
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="axiom", description="Maintain source-grounded answers across source revisions")
@@ -35,6 +37,7 @@ def main() -> None:
     sub.add_parser("v2-audit-verify")
     p = sub.add_parser("v2-evaluate"); p.add_argument("--output", default="axiom-v2-evaluation.json")
     p = sub.add_parser("v2-fit-calibration"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-nli-calibration.json")
+    p = sub.add_parser("v4-reconcile"); p.add_argument("--input", required=True, help="JSON object with previous and current claim arrays"); p.add_argument("--threshold", type=float, default=0.48); p.add_argument("--ambiguity-margin", type=float, default=0.04)
     args = parser.parse_args()
     app = AXIOM(args.db)
     v2 = AXIOMV2(args.db)
@@ -59,6 +62,14 @@ def main() -> None:
     elif args.command == "v2-audit-verify": result = v2.verify_audit()
     elif args.command == "v2-evaluate": result = write_v2_report(args.output)
     elif args.command == "v2-fit-calibration": result = fit_calibration_file(args.input, args.output)
+    elif args.command == "v4-reconcile":
+        payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("previous"), list) or not isinstance(payload.get("current"), list):
+            raise ValueError("V4 input must be a JSON object with previous and current arrays")
+        result = reconcile_claims(
+            payload["previous"], payload["current"],
+            threshold=args.threshold, ambiguity_margin=args.ambiguity_margin,
+        )
     else: result = app.events(args.answer_id)
     print(json.dumps(result, indent=2))
 
