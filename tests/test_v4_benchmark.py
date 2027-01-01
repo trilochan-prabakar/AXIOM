@@ -14,13 +14,13 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     result = evaluate_examples(generate_synthetic_examples())
     assert result["examples"] == 85
     assert result["benchmark_status"] == "development_fixture_not_natural_language_generalization_evidence"
-    assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "axiom_v4"} <= set(result["methods"])
+    assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "hybrid_exact_v2", "axiom_v4"} <= set(result["methods"])
     assert "nli_semantic" in result["optional_baseline_status"]
     assert "embedding_similarity" in result["optional_baseline_status"]
-    assert "llm_as_judge" in result["not_evaluated_on_claim_pair_fixture"]
+    assert result["optional_baseline_status"]["llm_as_judge"].startswith("disabled:")
     assert result["pooled_metrics_scope"] == "diagnostic_only_not_a_held_out_test_result"
     assert result["split_metrics"]["test"]["examples"] == 17
-    assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "axiom_v4"} <= set(result["split_metrics"]["test"]["methods"])
+    assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "hybrid_exact_v2", "axiom_v4"} <= set(result["split_metrics"]["test"]["methods"])
     for metrics in result["methods"].values():
         assert 0.0 <= metrics["micro_f1"] <= 1.0
         assert "per_relation" in metrics
