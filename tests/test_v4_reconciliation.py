@@ -192,3 +192,10 @@ def test_observed_qualifier_cannot_be_marked_absent():
             "The service supports 12 users.",
             qualifier_status={"numeric": "EXPLICITLY_ABSENT"},
         )
+
+
+def test_geographic_qualifier_is_case_insensitive():
+    claim = represent_claim("the service is available in chennai and bengaluru.")
+    locations = [item for item in claim.qualifiers if item.kind == "geographic"]
+    assert len(locations) == 1
+    assert locations[0].value == "in chennai and bengaluru"
