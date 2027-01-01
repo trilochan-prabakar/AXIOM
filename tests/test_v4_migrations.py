@@ -26,6 +26,7 @@ def test_v4_tables_and_immutability_triggers_are_created(tmp_path, monkeypatch):
             "v4_transition_sources", "v4_transition_targets",
             "v4_evidence_groups", "v4_evidence_group_members",
             "v4_evidence_validations", "v4_evidence_transitions",
+            "v4_repair_proposals", "v4_repair_commits",
         }
         assert expected <= tables
         triggers = set(connection.execute(text(
@@ -33,6 +34,8 @@ def test_v4_tables_and_immutability_triggers_are_created(tmp_path, monkeypatch):
         )).scalars())
         assert "immutable_v4_claim_lineages_update" in triggers
         assert "immutable_v4_claim_lineages_delete" in triggers
+        assert "immutable_v4_repair_proposals_update" in triggers
+        assert "immutable_v4_repair_commits_delete" in triggers
 
         connection.execute(text("INSERT INTO answers(question) VALUES ('q')"))
         answer_id = connection.execute(text("SELECT id FROM answers WHERE question='q'")).scalar_one()
@@ -63,5 +66,7 @@ def test_v4_downgrade_removes_only_v4_tables(tmp_path, monkeypatch):
         )).scalars())
         assert "v4_claim_lineages" not in tables
         assert "v4_reconciliation_runs" not in tables
+        assert "v4_repair_proposals" not in tables
+        assert "v4_repair_commits" not in tables
         assert "v3_audit_events" in tables
     engine.dispose()
