@@ -411,16 +411,25 @@ class AXIOMV4:
             ).all()
             candidates = []
             for chunk, source_version, document in rows:
+                # A repair is only appropriate when current evidence contradicts
+                # the old proposition. Neutral evidence is insufficient to rewrite it.
+                prior_validation = self.validator.validate(claim_text, chunk.content)
+                if prior_validation.contradiction < 0.20:
+                    continue
                 sentences = split_sentences(chunk.content) or [chunk.content.strip()]
                 for sentence in sentences:
                     if not sentence or normalize(sentence) == normalize(claim_text):
                         continue
+                    overlap = overlap_score(claim_text, sentence)
+                    if overlap < 0.25:
+                        continue
                     candidates.append({
-                        "score": overlap_score(claim_text, sentence),
+                        "score": overlap,
                         "sentence": sentence,
                         "chunk": chunk,
                         "source_version": source_version,
                         "document": document,
+                        "prior_validation": prior_validation,
                     })
             candidates.sort(key=lambda item: (-item["score"], item["document"].name,
                                                 item["chunk"].chunk_index, item["sentence"]))
@@ -454,6 +463,8 @@ class AXIOMV4:
                         details={
                             "neutral": float(validation.neutral),
                             "calibrated": bool(validation.calibrated),
+                            "prior_claim_entailment": float(candidate["prior_validation"].entailment),
+                            "prior_claim_contradiction": float(candidate["prior_validation"].contradiction),
                             "overlap_score": float(candidate["score"]),
                             "source_document_id": candidate["document"].id,
                             "source_document_version_id": candidate["source_version"].id,
