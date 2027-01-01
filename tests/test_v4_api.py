@@ -30,6 +30,7 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
         )
         db.add_all([first, second])
         db.flush()
+        answer.current_version_id = second.id
         answer_id, workspace_id, first_id, second_id = answer.id, workspace.id, first.id, second.id
         db.commit()
 
@@ -163,6 +164,52 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
         assert repair_proposals.status_code == 200, repair_proposals.text
         assert repair_proposals.json()["status"] == "NLI_REQUIRED"
         assert repair_proposals.json()["candidates"] == []
+
+        assert stale_support.status_code == 200
+        assert stale_support.json()["support_state"] == "STALE"
+
+        from axiom.nli import NLIResult
+
+        class StubValidator:
+            available = True
+
+            def validate(self, claim, evidence):
+                return NLIResult(
+                    entailment=0.97, contradiction=0.01, neutral=0.02,
+                    predicted="entailment", method="api-test-nli", calibrated=False,
+                )
+
+        monkeypatch.setattr(api, "v4_validator", StubValidator())
+        proposal_response = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/repair-proposals",
+            headers=headers,
+            json={"run_id": body["run_id"]},
+        )
+        assert proposal_response.status_code == 200, proposal_response.text
+        proposal_body = proposal_response.json()
+        assert proposal_body["status"] == "CANDIDATES_FOUND"
+        proposal_id = proposal_body["candidates"][0]["proposal_id"]
+
+        repair_response = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit",
+            headers=headers,
+        )
+        assert repair_response.status_code == 200, repair_response.text
+        repair_body = repair_response.json()
+        assert repair_body["status"] == "REPAIR_COMMITTED"
+        assert repair_body["idempotent_replay"] is False
+
+        replay_repair = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/repair-proposals/{proposal_id}/commit",
+            headers=headers,
+        )
+        assert replay_repair.status_code == 200, replay_repair.text
+        assert replay_repair.json()["idempotent_replay"] is True
+
+        with factory() as db:
+            repaired_answer = db.get(Answer, answer_id)
+            repaired_version = db.get(AnswerVersion, repaired_answer.current_version_id)
+            assert "25 users" in repaired_version.answer_text
 
         invalid = client.post(
             f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile",
