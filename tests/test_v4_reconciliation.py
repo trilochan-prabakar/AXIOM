@@ -153,3 +153,13 @@ def test_geographic_qualifier_captures_conjoined_locations():
     locations = [item for item in claim.qualifiers if item.kind == "geographic"]
     assert len(locations) == 1
     assert "chennai and bengaluru" in locations[0].value
+
+
+def test_global_assignment_maximizes_total_lineage_score():
+    from axiom.v4 import _maximum_weight_matching
+
+    matches = _maximum_weight_matching(
+        [[0.90, 0.80], [0.85, 0.10]],
+        threshold=0.20,
+    )
+    assert matches == [(0, 1), (1, 0)]
