@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from axiom import api
 from axiom.auth import create_session, create_user
 from axiom.database import make_engine, make_session_factory
-from axiom.models import Answer, AnswerVersion, Base, Workspace, WorkspaceMembership
+from axiom.models import (Answer, AnswerVersion, Base, Document, DocumentVersion, EvidenceChunk, V4ClaimOccurrence, Workspace, WorkspaceMembership)
 
 
 def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monkeypatch):
@@ -77,6 +77,47 @@ def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monk
         )
         assert run.status_code == 200
         assert run.json()["algorithm_version"] == body["result"]["algorithm"]
+
+        with factory() as db:
+            occurrence = db.query(V4ClaimOccurrence).filter_by(
+                answer_version_id=second_id
+            ).one()
+            document = Document(name="policy.md", workspace_id=workspace_id)
+            db.add(document)
+            db.flush()
+            document_version = DocumentVersion(
+                document_id=document.id, version_number=1,
+                content_hash="a" * 64, content="The service supports 20 users.",
+            )
+            db.add(document_version)
+            db.flush()
+            evidence = EvidenceChunk(
+                document_version_id=document_version.id, chunk_index=0,
+                content="Supports 20 users.", content_hash="b" * 64,
+            )
+            db.add(evidence)
+            db.commit()
+            occurrence_id, evidence_id = occurrence.id, evidence.id
+
+        group = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/occurrences/{occurrence_id}/evidence-groups",
+            headers=headers,
+            json={"group_type": "ALTERNATIVE", "members": [{"evidence_chunk_id": evidence_id}]},
+        )
+        assert group.status_code == 200, group.text
+        group_id = group.json()["group_id"]
+        validation = client.post(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/validations",
+            headers=headers,
+            json={"evidence_chunk_id": evidence_id, "status": "SUPPORTED", "method": "test-oracle"},
+        )
+        assert validation.status_code == 200, validation.text
+        support = client.get(
+            f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/evidence-groups/{group_id}/support",
+            headers=headers,
+        )
+        assert support.status_code == 200
+        assert support.json()["support_state"] == "SUPPORTED"
 
         invalid = client.post(
             f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile",
