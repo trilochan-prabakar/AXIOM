@@ -235,3 +235,75 @@ def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_p
     )
     assert replay["idempotent_replay"] is True
     engine.dispose()
+
+
+def test_one_reconciliation_run_can_track_multiple_source_documents(tmp_path):
+    engine, factory, service = _service(tmp_path)
+    answer_id, first_id, second_id = _answer(
+        factory, "The service supports 12 users.", "The service supports 20 users."
+    )
+    run = service.reconcile_answer_versions(answer_id, second_id, first_id)
+    pairs = []
+    with factory() as session:
+        for index in range(2):
+            document = Document(name=f"source-{index}.md", workspace_id=None)
+            session.add(document)
+            session.flush()
+            old_version = DocumentVersion(
+                document_id=document.id, version_number=1,
+                content_hash=str(index) * 64, content=f"Policy limit is {10 + index} users.",
+            )
+            new_version = DocumentVersion(
+                document_id=document.id, version_number=2,
+                content_hash=str(index + 2) * 64, content=f"Policy limit is {20 + index} users.",
+            )
+            session.add_all([old_version, new_version])
+            session.flush()
+            session.add_all([
+                EvidenceChunk(
+                    document_version_id=old_version.id, chunk_index=0,
+                    content=f"Policy limit is {10 + index} users.", content_hash=str(index + 4) * 64,
+                ),
+                EvidenceChunk(
+                    document_version_id=new_version.id, chunk_index=0,
+                    content=f"Policy limit is {20 + index} users.", content_hash=str(index + 6) * 64,
+                ),
+            ])
+            pairs.append((old_version.id, new_version.id))
+        session.commit()
+
+    for previous_id, current_id in pairs:
+        first = service.reconcile_source_evidence(run["run_id"], previous_id, current_id)
+        assert first["idempotent_replay"] is False
+        replay = service.reconcile_source_evidence(run["run_id"], previous_id, current_id)
+        assert replay["idempotent_replay"] is True
+    with factory() as session:
+        assert len(list(session.scalars(select(V4EvidenceTransition)))) == 2
+    engine.dispose()
+
+
+def test_empty_source_versions_still_record_idempotent_reconciliation(tmp_path):
+    engine, factory, service = _service(tmp_path)
+    answer_id, first_id, second_id = _answer(
+        factory, "The service supports 12 users.", "The service supports 20 users."
+    )
+    run = service.reconcile_answer_versions(answer_id, second_id, first_id)
+    with factory() as session:
+        document = Document(name="empty.md", workspace_id=None)
+        session.add(document)
+        session.flush()
+        old_version = DocumentVersion(
+            document_id=document.id, version_number=1, content_hash="a" * 64, content="",
+        )
+        new_version = DocumentVersion(
+            document_id=document.id, version_number=2, content_hash="b" * 64, content="",
+        )
+        session.add_all([old_version, new_version])
+        session.flush()
+        previous_id, current_id = old_version.id, new_version.id
+        session.commit()
+    first = service.reconcile_source_evidence(run["run_id"], previous_id, current_id)
+    assert first["transitions"][0]["relation"] == "NO_PASSAGES"
+    second = service.reconcile_source_evidence(run["run_id"], previous_id, current_id)
+    assert second["idempotent_replay"] is True
+    engine.dispose()
