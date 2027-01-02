@@ -26,7 +26,7 @@ This is an engineering and development-evaluation result, not a publication-read
 | Selective revalidation/repair | Complete | Proposal path with evidence checks, current-source checks and audit records. |
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
-| Dataset validation | Complete | Endpoint, relation, provenance, retirement-context and split-group integrity checks. |
+| Dataset validation | Complete | Endpoint range, one-edge-per-claim coverage, provenance, retirement-context and split-group integrity checks. |
 | AI-assisted annotation record | Complete, provisional | Two separately phrased same-model passes; internal consistency only. |
 
 ## Algorithm 0.4 hardening
