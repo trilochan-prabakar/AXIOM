@@ -212,3 +212,25 @@ def test_packet_rejects_prepopulated_gold_and_mixed_annotators():
     packet[1]["annotator_id"] = "reviewer-2"
     with pytest.raises(V4DatasetValidationError, match="exactly one annotator_id"):
         validate_annotation_submission(packet, _submission(packet, "reviewer-1"))
+
+
+def test_agreement_rejects_different_episode_hashes_and_malformed_rows():
+    packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
+    first = _submission(packet, "reviewer-1")
+    second = _submission(packet, "reviewer-2")
+    second[0]["episode_sha256"] = "f" * 64
+
+    with pytest.raises(V4DatasetValidationError, match="same episode"):
+        compare_annotation_submissions(first, second)
+
+    with pytest.raises(V4DatasetValidationError, match="rows must be objects"):
+        compare_annotation_submissions([None], second)
+
+
+def test_agreement_rejects_duplicate_episode_ids():
+    packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
+    first = _submission(packet, "reviewer-1")
+    second = _submission(packet, "reviewer-2")
+
+    with pytest.raises(V4DatasetValidationError, match="duplicate episode IDs"):
+        compare_annotation_submissions(first + first, second)
