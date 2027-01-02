@@ -170,3 +170,52 @@ def test_dataset_validator_rejects_non_string_relation_without_type_error():
 
     with pytest.raises(V4DatasetValidationError, match="unsupported relation"):
         validate_examples([row])
+
+
+
+def test_public_source_derived_episode_requires_traceable_source_metadata():
+    row = _episode()
+    row["provenance"] = "public_source_derived"
+
+    with pytest.raises(V4DatasetValidationError, match="require source metadata"):
+        validate_examples([row])
+
+
+def test_public_source_metadata_requires_all_traceability_fields():
+    row = _episode()
+    row["provenance"] = "public_source_derived"
+    row["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Example Version History",
+        "url": "https://example.org/history",
+    }
+
+    with pytest.raises(V4DatasetValidationError, match="source.locator"):
+        validate_examples([row])
+
+
+def test_public_source_metadata_rejects_non_https_or_malformed_urls():
+    row = _episode()
+    row["provenance"] = "public_source_derived"
+    row["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Example Version History",
+        "url": "http://example.org/history",
+        "locator": "Version 2 migration section",
+    }
+
+    with pytest.raises(V4DatasetValidationError, match="absolute HTTPS URL"):
+        validate_examples([row])
+
+
+def test_public_source_metadata_accepts_traceable_https_reference():
+    row = _episode()
+    row["provenance"] = "public_source_derived"
+    row["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Example Version History",
+        "url": "https://example.org/history",
+        "locator": "Version 2 migration section",
+    }
+
+    assert validate_examples([row])["provenance_counts"] == {"public_source_derived": 1}
