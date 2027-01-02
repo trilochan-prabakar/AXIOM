@@ -277,7 +277,7 @@ def test_score_accepts_valid_split_merge_and_withdrawal_new_graphs():
     }
     assert _scores([split], [[{
         "source_indices": [0], "target_indices": [0, 1], "relation": "SPLIT",
-    }]])["examples"] == 1
+    }]])["micro_f1"] == 0.0
     assert _scores([merge], [[{
         "source_indices": [0, 1], "target_indices": [0], "relation": "MERGE",
     }]])["examples"] == 1
@@ -297,3 +297,25 @@ def test_score_accepts_mixed_list_and_tuple_endpoint_sequences():
         "relation": "FACTUAL_MODIFICATION",
     }]
     assert _scores([example], [prediction])["examples"] == 1
+
+
+def test_score_accepts_one_sided_inconclusive_abstentions():
+    from axiom.v4_benchmark import _scores
+
+    example = {"previous": ["A.", "B."], "current": ["C.", "D."], "gold": []}
+    prediction = [
+        {"source_indices": [0], "target_indices": [], "relation": "INCONCLUSIVE"},
+        {"source_indices": [], "target_indices": [0], "relation": "INCONCLUSIVE"},
+        {"source_indices": [1], "target_indices": [1], "relation": "INCONCLUSIVE"},
+    ]
+    assert _scores([example], [prediction])["micro_f1"] == 0.0
+
+
+def test_score_rejects_empty_inconclusive_transition():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    example = {"previous": ["A."], "current": ["B."], "gold": []}
+    prediction = [{"source_indices": [], "target_indices": [], "relation": "INCONCLUSIVE"}]
+    with pytest.raises(ValueError, match="INCONCLUSIVE requires one or more endpoints"):
+        _scores([example], [prediction])
