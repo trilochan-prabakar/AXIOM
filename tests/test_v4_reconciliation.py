@@ -152,6 +152,32 @@ def test_matching_rejects_ragged_score_matrix():
         _maximum_weight_matching([[0.9, 0.8], [0.7]], threshold=0.5)
 
 
+def test_matching_rejects_ragged_matrix_with_empty_first_row():
+    import pytest
+    from axiom.v4 import _maximum_weight_matching
+
+    with pytest.raises(ValueError, match="rectangular"):
+        _maximum_weight_matching([[], [0.7]], threshold=0.5)
+
+
+def test_matching_rejects_non_finite_or_out_of_range_scores():
+    import pytest
+    from axiom.v4 import _maximum_weight_matching
+
+    for scores in ([[float("nan")]], [[float("inf")]], [[-0.1]], [[1.1]]):
+        with pytest.raises(ValueError, match="finite numbers between 0 and 1"):
+            _maximum_weight_matching(scores, threshold=0.5)
+
+
+def test_matching_rejects_invalid_threshold():
+    import pytest
+    from axiom.v4 import _maximum_weight_matching
+
+    for threshold in (float("nan"), float("inf"), -0.1, 1.1):
+        with pytest.raises(ValueError, match="threshold"):
+            _maximum_weight_matching([[0.5]], threshold=threshold)
+
+
 def test_unmatched_predecessor_does_not_reuse_an_assigned_target():
     result = reconcile_claims(
         [
