@@ -60,3 +60,7 @@ The evaluation artifact is produced by the `tests` workflow on push and pull-req
 - [PR workflow #1067](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53304970113)
 
 Both passed. The optional provider-backed answer-maintenance experiment was skipped because provider endpoint/model configuration was absent.
+
+## Follow-up correction after the recorded run
+
+The evaluation artifact above predates a targeted correction. The numeric extractor now treats an integer immediately following the `RFC` document prefix as an identifier rather than a claim-level numeric qualifier. A regression test covers RFC 7234/RFC 9111 extraction and ensures the host-to-origin case is not classified as a numeric factual modification. This change is committed in `c685dc3` with its regression test in `b885000`. The reported 11-case metrics above remain the pre-fix artifact metrics; a new CI evaluation is required before reporting revised metrics or claiming that the issue is resolved end-to-end.
