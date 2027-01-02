@@ -280,3 +280,18 @@ Latest CI:
 - [PR workflow #1135](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316488484) — passed.
 
 This update supersedes earlier descriptions of the combined 16-episode corpus as the latest evaluation. It does not change the implementation, labels, thresholds or PR state.
+
+
+## Current-head verification addendum (2027-01-02)
+
+The evaluator endpoint-coverage hardening and its regression tests are included in commit `c17a96c54a0427cf7211aceee7d163c0896a88dc5` (see the actual full SHA below; this addendum records the verified repository state). On that commit, both current-head workflows passed:
+
+- [Push workflow #1188](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335589024) — passed.
+- [PR workflow #1189](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335595411) — passed.
+- Full pytest suite: **283 passed, 1 warning**.
+- V4 development and source-disjoint dataset validation/evaluation, combined-corpus validation, platform integration checks, PostgreSQL backup/restore and Docker image build passed.
+- Optional provider-backed answer-maintenance experiment: skipped because provider endpoint/model configuration is absent.
+
+The research limitations stated above remain unchanged. In particular, the 20-episode source-disjoint result is weak and provisional; the 600-episode target, independent distinct-model adjudication, split/merge test coverage, fair baseline review, real-provider answer-maintenance experiment and external reproduction remain outstanding. Passing CI is engineering verification, not evidence that those research questions are resolved.
+
+A subsequent documentation-only commit `fed185f48ba92c0ed0c9e1287fcbb3ef8a3ac1ed` updates the research contribution defence with the current test count and verification links. Its own push and PR workflows are running; no result is claimed for that documentation-only commit until those runs finish.
