@@ -3,16 +3,17 @@
   "dataset": "AXIOM V4 Terraform Kubernetes provider v4.0.0-beta1 source-derived development seed",
   "status": "provisional_ai_review_consensus",
   "episodes": 8,
-  "annotation_method": "same-assistant-model; retrospective non-blind source-derived review; guideline v1; 2027-01-02; source release notes and prior claim context visible; claim text atomized after initial diagnostic evaluation",
+  "annotation_method": "same-assistant-model; retrospective non-blind source-derived review; guideline v1; 2027-01-02; source release notes and prior claim context visible; revised after atomic claim normalization and diagnostic evaluation",
   "passes": [
     "ai-review-pass-A",
     "ai-review-pass-B"
   ],
   "adjudicator": "ai-review-adjudicator",
-  "adjudication_method": "separately prompted same-model synthesis after atomic-claim cleanup; source rows and provisional labels were already visible",
+  "adjudication_method": "separately prompted same-model synthesis after atomic claim normalization; source rows and provisional labels were already visible",
   "relation_counts": {
-    "FACTUAL_MODIFICATION": 7,
-    "SUPERSESSION": 1
+    "FACTUAL_MODIFICATION": 2,
+    "POLARITY_OR_MODALITY_CHANGE": 4,
+    "SUPERSESSION": 2
   },
   "episodes_detail": [
     {
@@ -28,7 +29,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The v4 release notes state that v4 writes a newer state schema and that restoring the pre-upgrade backup is required for rollback. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The release notes state that once v4 writes the newer state schema, pinning v3 alone is insufficient and the pre-upgrade state backup must be restored. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-defaults-001",
@@ -38,10 +39,10 @@
       "target_indices": [
         0
       ],
-      "relation": "FACTUAL_MODIFICATION",
+      "relation": "POLARITY_OR_MODALITY_CHANGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "FACTUAL_MODIFICATION",
-      "pass_b_relation": "FACTUAL_MODIFICATION",
+      "pass_a_relation": "POLARITY_OR_MODALITY_CHANGE",
+      "pass_b_relation": "POLARITY_OR_MODALITY_CHANGE",
       "pass_agreement": true,
       "rationale": "The release notes explicitly state that omitted stabilization_window_seconds is no longer sent as 0 and that new autoscalers use a 300-second scale-down default. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
@@ -83,10 +84,10 @@
       "target_indices": [
         0
       ],
-      "relation": "FACTUAL_MODIFICATION",
+      "relation": "POLARITY_OR_MODALITY_CHANGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "FACTUAL_MODIFICATION",
-      "pass_b_relation": "FACTUAL_MODIFICATION",
+      "pass_a_relation": "POLARITY_OR_MODALITY_CHANGE",
+      "pass_b_relation": "POLARITY_OR_MODALITY_CHANGE",
       "pass_agreement": true,
       "rationale": "The v3.6 release notes state that out-of-range values are now rejected instead of silently wrapping. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
@@ -98,10 +99,10 @@
       "target_indices": [
         0
       ],
-      "relation": "FACTUAL_MODIFICATION",
+      "relation": "POLARITY_OR_MODALITY_CHANGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "FACTUAL_MODIFICATION",
-      "pass_b_relation": "FACTUAL_MODIFICATION",
+      "pass_a_relation": "POLARITY_OR_MODALITY_CHANGE",
+      "pass_b_relation": "POLARITY_OR_MODALITY_CHANGE",
       "pass_agreement": true,
       "rationale": "The release notes state that the previously allowed combination is rejected during planning. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
@@ -113,12 +114,12 @@
       "target_indices": [
         0
       ],
-      "relation": "FACTUAL_MODIFICATION",
+      "relation": "POLARITY_OR_MODALITY_CHANGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "FACTUAL_MODIFICATION",
-      "pass_b_relation": "FACTUAL_MODIFICATION",
+      "pass_a_relation": "POLARITY_OR_MODALITY_CHANGE",
+      "pass_b_relation": "POLARITY_OR_MODALITY_CHANGE",
       "pass_agreement": true,
-      "rationale": "The v4 release notes explicitly state the rejected historical state and document consolidation to the one active parameters object. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes explicitly state that the previously accepted historical state is rejected. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hcl-block-object-syntax-001",
@@ -128,12 +129,12 @@
       "target_indices": [
         0
       ],
-      "relation": "FACTUAL_MODIFICATION",
+      "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "FACTUAL_MODIFICATION",
-      "pass_b_relation": "FACTUAL_MODIFICATION",
+      "pass_a_relation": "SUPERSESSION",
+      "pass_b_relation": "SUPERSESSION",
       "pass_agreement": true,
-      "rationale": "The release notes describe the migration from nested blocks to object arguments for these fields. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The release notes describe the old nested-block syntax being replaced by object arguments for these fields. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     }
   ],
   "limitations": [

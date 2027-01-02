@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_terraform_provider_source_seed_has_exact_transition_graphs():
     episodes = load_jsonl(ROOT / "data/v4_terraform_provider_seed.jsonl")
     assert len(episodes) == 8
+    mismatches = []
 
     for episode in episodes:
         predicted = reconcile_claims(
@@ -17,21 +18,14 @@ def test_terraform_provider_source_seed_has_exact_transition_graphs():
             threshold=0.48,
         )["transitions"]
         actual_graph = sorted(
-            (
-                tuple(edge["source_indices"]),
-                tuple(edge["target_indices"]),
-                edge["relation"],
-            )
+            (tuple(edge["source_indices"]), tuple(edge["target_indices"]), edge["relation"])
             for edge in predicted
         )
         expected_graph = sorted(
-            (
-                tuple(edge["source_indices"]),
-                tuple(edge["target_indices"]),
-                edge["relation"],
-            )
+            (tuple(edge["source_indices"]), tuple(edge["target_indices"]), edge["relation"])
             for edge in episode["gold"]
         )
-        assert actual_graph == expected_graph, (
-            f"{episode['id']}: expected {expected_graph}, got {actual_graph}"
-        )
+        if actual_graph != expected_graph:
+            mismatches.append({"episode_id": episode["id"], "expected": expected_graph, "actual": actual_graph})
+
+    assert not mismatches, f"Terraform provider transition mismatches: {mismatches}"
