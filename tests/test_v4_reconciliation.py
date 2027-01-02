@@ -47,6 +47,23 @@ def test_polarity_change_is_explicit():
     assert item["relation"] == "CONTRADICTION"
 
 
+def test_clause_scoped_polarity_change_abstains_when_operator_scope_is_unresolved():
+    item = _single(reconcile_claims(
+        ["The service is available, but it is not enabled."],
+        ["The service is available, but it is enabled."],
+    ))
+    assert item["relation"] == "INCONCLUSIVE"
+    assert "scope is not resolved" in item["rationale"][0]
+
+
+def test_clause_scoped_modality_change_abstains_when_operator_scope_is_unresolved():
+    item = _single(reconcile_claims(
+        ["The portal is open, but guests may not enter."],
+        ["The portal is open, but guests must not enter."],
+    ))
+    assert item["relation"] == "INCONCLUSIVE"
+
+
 def test_temporal_change_is_qualification():
     item = _single(reconcile_claims(
         ["Support is available until June."],
