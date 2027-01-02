@@ -33,6 +33,8 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     assert maintenance["methods"]["axiom_v4_selective"]["unsupported_introduction_rate"] == 0.0
     assert maintenance["methods"]["axiom_v4_selective"]["claims_processed_proxy"] == 10
     assert {"exact_normalized", "fuzzy_greedy", "existing_v2_lineage", "hybrid_exact_v2", "axiom_v4"} <= set(result["split_metrics"]["test"]["methods"])
+    assert len(result["example_diagnostics"]) == 85
+    assert all("predictions" in row and "gold" in row for row in result["example_diagnostics"])
     for metrics in result["methods"].values():
         assert 0.0 <= metrics["micro_f1"] <= 1.0
         assert "per_relation" in metrics
