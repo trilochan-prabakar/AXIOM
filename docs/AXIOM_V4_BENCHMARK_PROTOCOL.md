@@ -246,7 +246,7 @@ The benchmark is not ready for final evaluation until:
 - the test partition is sealed before threshold selection;
 - a machine-readable dataset manifest records hashes and counts.
 
-Current completed data: 20 researcher-authored pilot episodes, four NIST source-derived episodes and six Kubernetes source-derived episodes (30 natural-language development episodes total), plus a separate 85-example template-generated controlled fixture. The 30 labelled natural-language episodes are development-only. The synthetic fixture has predeclared development/calibration/test partitions, but the evaluator marks it diagnostic rather than a held-out generalization result. The 600-episode collection target remains unmet. The 85-example fixture must not be relabelled as a natural-language benchmark.
+Current completed data: 20 researcher-authored pilot episodes, four NIST source-derived episodes, six Kubernetes source-derived episodes and 11 Python release-history source-derived episodes (41 natural-language development episodes total), plus a separate 85-example template-generated controlled fixture. The original 30 episodes retain researcher labels; the 11 Python episodes are explicitly marked `ai_assisted_provisional` and have not yet received two-pass consistency review, independent human annotation or adjudication. All 41 natural-language episodes are development-only. The synthetic fixture has predeclared development/calibration/test partitions, but the evaluator marks it diagnostic rather than a held-out generalization result. The 600-episode collection target remains unmet. The 85-example fixture must not be relabelled as a natural-language benchmark.
 
 ## 13. Threats to validity
 
@@ -258,7 +258,7 @@ The final report must discuss source-selection bias, domain coverage, annotator 
 2. Add a researcher-authored pilot with provenance and annotation fields. **Complete (20 episodes).**
 3. Add duplicate, split-leakage and endpoint-integrity checks. **Complete.**
 4. Freeze annotation guidelines after pilot feedback. **Complete for the current pilot.**
-5. Expand collection toward the targets above. **In progress; 30 natural-language development episodes are currently available.**
+5. Expand collection toward the targets above. **In progress; 41 natural-language development episodes are currently available, including 11 AI-assisted provisional Python release-history cases.**
 6. Run AI-assisted provisional review when human annotators are unavailable. **Complete for the current 30-episode development corpus; same-model consistency only.**
 7. Obtain independent annotation/adjudication and seal a source-disjoint test partition. **Not complete.**
 
