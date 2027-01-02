@@ -71,13 +71,33 @@ Keep both raw submissions immutable. A third reviewer or documented consensus pr
 The existing 30 episodes are development-only and researcher-labelled. They are not a substitute for independent calibration or sealed test annotation. Do not move these episodes into calibration or test after seeing model behavior. New source groups and scenario families must be collected for held-out partitions.
 
 
-## AI-assisted review pilot (provisional; not human annotation)
+## AI-assisted annotation path (provisional; not independent annotation)
 
-A separate AI-assisted review was recorded for the existing 30-episode development corpus:
+AI-assisted review is an accepted **engineering consistency check** when independent human review is unavailable. It must be reported separately from human inter-annotator reliability and must never be presented as independent gold truth.
 
-- `research/v4_ai_annotation_pass_a.jsonl` — first review pass.
-- `research/v4_ai_annotation_pass_b.jsonl` — second, separately phrased review pass.
-- `research/v4_ai_annotation_agreement.json` — exact graph agreement and nominal Cohen's kappa.
+### Required procedure
+
+1. Freeze the episode corpus, canonical taxonomy and annotation guideline before each review cycle.
+2. Run two separately phrased review passes over the same frozen episode set. Record the model identifier/family, prompt version, run date, decoding settings where available and corpus revision.
+3. Each pass must produce the complete transition graph, endpoint indices, canonical relation and a rationale for every edge. Record qualifier assessments where the evidence supports them.
+4. Keep raw pass files immutable. Do not replace researcher labels with AI labels.
+5. Compare exact episode transition graphs and report nominal Cohen's kappa only as a same-model consistency statistic. Report relation counts and all disagreements.
+6. Adjudicate disagreements against the episode text and cited source context; preserve both raw passes and the adjudicated record.
+7. State explicitly whether the model saw existing labels, previous pass outputs or implementation code. If it did, the review is not blinded.
+
+### Current AI-assisted pilot
+
+The current pilot contains 30 development episodes: 20 researcher-authored examples, four NIST CSF source-derived examples and six Kubernetes source-derived examples.
+
+- `research/v4_ai_annotation_pass_a.jsonl` — first separately phrased review pass.
+- `research/v4_ai_annotation_pass_b.jsonl` — second separately phrased review pass.
+- `research/v4_ai_annotation_agreement.json` — agreement record.
 - `research/v4_ai_annotation_adjudication.json` — provisional consensus record.
 
-Both passes agree on all 30 episode graphs (100% exact agreement; nominal Cohen's kappa 1.0). This is **not** independent human inter-annotator reliability: both passes were produced by the same assistant model in a shared workflow, and the model had already inspected the researcher-labelled repository data. The agreement is an internal consistency check only. Original researcher labels remain unchanged. The records are not blinded, not a sealed evaluation, and do not establish semantic correctness. The p14 episode now carries an explicit retirement_context field identifying the removal context as researcher-supplied. It is not independently sourced evidence. The reconciler requires explicit retirement evidence before emitting WITHDRAWAL; omission alone yields INCONCLUSIVE.
+The two passes agree on **30/30 episode graphs (100%; nominal Cohen's kappa 1.0)**. Both were produced by the same assistant model in a shared workflow after the model had inspected the repository's researcher-labelled rows and implementation. This is not independent human agreement, not statistically independent model sampling, and not a blinded evaluation. The original researcher labels remain authoritative for this pilot.
+
+Episode p14 is labelled WITHDRAWAL only because it now contains explicit researcher-supplied `retirement_context` mapped to previous claim index 0. This context is not independently sourced evidence. The reconciler requires explicit retirement evidence before emitting WITHDRAWAL; absence from the current claim array alone yields INCONCLUSIVE.
+
+### Reporting rule
+
+Use terms such as **AI-assisted review agreement**, **same-model consistency**, or **provisional AI-review consensus**. Do not use “independent annotators”, “human inter-annotator reliability”, “independent gold labels”, or “sealed test performance” for this pilot. All 30 episodes remain development-only.
