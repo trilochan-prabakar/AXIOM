@@ -71,10 +71,14 @@ _GEO = re.compile(
     re.IGNORECASE,
 )
 _SUPERSESSION = re.compile(
-    r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
-    r"renamed to|renamed from|moved to|moves? [\w.-]+ to|moved from|migrates? to|migrated to|"
-    r"deprecated|retired|no longer served|stopped being served|removed|"
-    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\w.-]+ into)\b", re.I,
+    r"\\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
+    r"renamed to|renamed from|moved to|moves? [\\w.-]+ to|moved from|migrates? to|migrated to|"
+    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\\w.-]+ into|"
+    r"recommends? [\\w.-]+ instead|replacements? for|directs? users? to|should use)\\b", re.I,
+)
+_REMOVAL = re.compile(
+    r"\\b(?:removes?|removed|removal|deprecated|retired|no longer served|stopped being served)\\b",
+    re.I,
 )
 _VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)
 _VAGUE_TEMPORAL = re.compile(r"\b(?:limited|short|brief|long|extended|temporary|permanent)\s+(?:period|time|duration)\b", re.I)
@@ -342,6 +346,33 @@ def _qualifier_map(prop: V4Proposition) -> dict[str, tuple[str, ...]]:
     return {key: tuple(sorted(values)) for key, values in result.items()}
 
 
+def _named_anchor_tokens(text: str) -> set[str]:
+    """Extract exact, non-generic lexical anchors for explicit source changes.
+
+    Removal/replacement statements often add explanatory words and version
+    qualifiers, lowering whole-sentence similarity even when the named API,
+    module or product is unchanged. Exact shared identifiers are candidate
+    evidence only; they never establish semantic identity on their own.
+    """
+    generic = {
+        "about", "after", "again", "also", "among", "and", "api", "apis",
+        "are", "been", "before", "being", "between", "both", "but", "can",
+        "class", "continues", "corresponding", "deprecated", "documentation",
+        "does", "each", "from", "function", "functions", "has", "have",
+        "instead", "into", "is", "its", "legacy", "module", "modules",
+        "more", "most", "new", "not", "old", "only", "package", "packages",
+        "part", "provide", "provided", "provides", "replacement", "replacements",
+        "removed", "removes", "removal", "same", "should", "standard",
+        "third", "this", "those", "to", "tool", "tools", "use", "users",
+        "using", "was", "were", "with", "python",
+    }
+    return {
+        token.lower()
+        for token in _TOKEN.findall(text)
+        if len(token) >= 3 and not token.isdigit() and token.lower() not in generic
+    }
+
+
 def _pair_score(
     previous: V4Proposition, current: V4Proposition, threshold: float
 ) -> float:
@@ -352,9 +383,9 @@ def _pair_score(
         or (_AUTH_REQUIRED.search(previous.text) and _AUTH_NO_REQUIRED.search(current.text))
     ):
         return max(score, min(1.0, threshold + 0.01))
-    if _SUPERSESSION.search(current.text):
-        overlap = _jaccard(set(previous.content_tokens), set(current.content_tokens))
-        if overlap >= 0.25:
+    if _SUPERSESSION.search(current.text) or _REMOVAL.search(current.text):
+        shared_anchors = _named_anchor_tokens(previous.text) & _named_anchor_tokens(current.text)
+        if shared_anchors:
             return max(score, min(1.0, threshold + 0.01))
     return score
 
@@ -423,6 +454,9 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
     if _SUPERSESSION.search(right.text):
         rationale.append("explicit supersession or replacement cue in target claim")
         return "SUPERSESSION", tuple(rationale), delta
+    if _REMOVAL.search(right.text):
+        rationale.append("explicit removal or deprecation status change in target claim")
+        return "FACTUAL_MODIFICATION", tuple(rationale), delta
     value_changed = {
         item["kind"] for item in delta
         if item["before"] != item["after"]
