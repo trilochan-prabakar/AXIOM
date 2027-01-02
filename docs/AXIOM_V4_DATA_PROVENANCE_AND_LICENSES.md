@@ -1,7 +1,7 @@
 # AXIOM V4 — Dataset Provenance and Source-License Review
 
 **Review date:** 2027-01-02  
-**Scope:** The 29 public-source-derived development episodes plus six AI-assisted provisional OpenSSL test episodes, five AI-assisted provisional IETF HTTP-caching test episodes and five AI-assisted provisional PostgreSQL test episodes.  
+**Scope:** The 29 public-source-derived development episodes plus six AI-assisted provisional OpenSSL test episodes, five AI-assisted provisional IETF HTTP-caching test episodes, five AI-assisted provisional PostgreSQL test episodes and four AI-assisted provisional Go test episodes.  
 **Status:** Source license identified and attribution metadata recorded; this is a provenance review, not legal advice or a final legal clearance.
 
 ## Source inventory
@@ -35,5 +35,6 @@ This review identifies the applicable source terms and documents the dataset's p
 
 
 | PostgreSQL 16-to-17 release-history seed | 5 | [PostgreSQL 17 Release Notes](https://www.postgresql.org/docs/17/release-17.html); [PostgreSQL 16 Resource Consumption](https://www.postgresql.org/docs/16/runtime-config-resource.html); [PostgreSQL 16 Release Notes](https://www.postgresql.org/docs/16/release-16.html) | PostgreSQL documentation is published under the PostgreSQL documentation license; consult the [PostgreSQL license page](https://www.postgresql.org/about/licence/) and retain attribution. | Five transition claims cover removal of `old_snapshot_threshold`, changed `SET SESSION AUTHORIZATION` superuser-status timing, renamed `pg_stat_statements` columns, WAL filename boundary semantics and removal of redundant `pg_stat_bgwriter` fields. Claims are paraphrased; labels remain AI-assisted provisional; final redistribution review remains outstanding. |
+| Go 1.22-to-1.23 release-history seed | 4 | [Go 1.22 Release Notes](https://go.dev/doc/go1.22); [Go 1.23 Release Notes](https://go.dev/doc/go1.23) | Go documentation is subject to the applicable [Go documentation license](https://go.dev/doc/license); retain attribution and source links. | Four paraphrased transitions cover PGO build-time overhead, range-over-function language status, garbage collection of unreferenced timers/tickers and timer-channel buffering semantics. Labels remain AI-assisted provisional; source review is recorded in `docs/AXIOM_V4_GO_SOURCE_AUDIT.md`; redistribution review remains outstanding. |
 
 The PostgreSQL seed is assigned exclusively to the `test` split under the distinct source group `postgresql-16-to-17-release-history`. The `old_snapshot_threshold` predecessor is directly grounded in PostgreSQL 16's resource configuration documentation; the remaining prior-version baselines are linked to the PostgreSQL 16 release documentation and the changes are described in the PostgreSQL 17 migration notes. These are candidate reference labels, not independent gold truth.
