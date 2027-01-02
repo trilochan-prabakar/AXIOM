@@ -732,6 +732,22 @@ def evaluate_examples(
         "pooled_metrics_scope": "diagnostic_only_not_a_held_out_test_result",
         "methods": methods,
         "split_metrics": split_metrics,
+        "example_diagnostics": [
+            {
+                "id": row.get("id", f"example-{index}"),
+                "split": row.get("split"),
+                "previous": row["previous"],
+                "current": row["current"],
+                "gold": row["gold"],
+                "predictions": {
+                    name: values[index] for name, values in predictions.items()
+                },
+                "axiom_v4_exact_graph_match": {
+                    _edge(item) for item in predictions["axiom_v4"][index]
+                } == {_edge(item) for item in row["gold"]},
+            }
+            for index, row in enumerate(rows)
+        ],
         "optional_baseline_status": optional_baseline_status,
         "optional_baseline_details": optional_baseline_details,
         "answer_maintenance_proxy": _maintenance_metrics(generate_maintenance_examples()),
