@@ -166,8 +166,6 @@ def _is_identifier_number(text: str, match: re.Match) -> bool:
         return True
     if after and after[0].isalpha() and not after.startswith(" "):
         return True
-    if re.search(r"\b[A-Z]{2,}\s+$", before):
-        return True
     if re.search(r"\b(?:version|api|identifier)\s+$", before, re.I):
         return True
     return False
