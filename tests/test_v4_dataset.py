@@ -273,6 +273,54 @@ def test_dataset_manifest_is_content_addressed_and_loads_jsonl(tmp_path):
     assert manifest["split_disjointness_checked"] is True
 
 
+
+def test_dataset_manifest_reports_source_and_claim_diversity_by_split(tmp_path):
+    path = tmp_path / "audit.jsonl"
+    development = _episode(
+        "dev", source_group="source-dev", scenario_family="family-dev"
+    )
+    development["provenance"] = "public_source_derived"
+    development["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Development document",
+        "url": "https://example.org/dev",
+        "locator": "Section 1",
+    }
+    test = _episode(
+        "test",
+        split="test",
+        source_group="source-test",
+        scenario_family="family-test",
+    )
+    test["previous"] = ["The cache stores entries for 10 minutes."]
+    test["current"] = ["The cache stores entries for 10 minutes."]
+    test["provenance"] = "public_source_derived"
+    test["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Test document",
+        "url": "https://example.org/test",
+        "locator": "Section 2",
+    }
+    path.write_text(
+        "".join(json.dumps(row) + "\\n" for row in [development, test]),
+        encoding="utf-8",
+    )
+
+    manifest = build_manifest(path)
+
+    assert manifest["source_group_counts_by_split"] == {
+        "calibration": 0, "development": 1, "test": 1
+    }
+    assert manifest["source_url_counts_by_split"] == {
+        "calibration": 0, "development": 1, "test": 1
+    }
+    assert manifest["unique_source_groups"] == 2
+    assert manifest["unique_source_urls"] == 2
+    assert manifest["unique_claim_counts_by_split"] == {
+        "calibration": 0, "development": 2, "test": 2
+    }
+
+
 def test_dataset_loader_reports_malformed_json_line(tmp_path):
     path = tmp_path / "broken.jsonl"
     path.write_text('{"id":"ok"}\n{broken}\n', encoding="utf-8")
