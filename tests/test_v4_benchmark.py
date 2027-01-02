@@ -163,6 +163,38 @@ def test_ietf_http_caching_source_disjoint_seed_has_provisional_test_reporting()
     assert result["split_metrics"]["test"]["examples"] == 5
     assert len(result["example_diagnostics"]) == 5
 
+
+def test_combined_source_disjoint_test_seeds_are_evaluated_together():
+    from pathlib import Path
+    from axiom.v4_dataset import load_jsonl, validate_examples
+
+    root = Path(__file__).parents[1] / "data"
+    rows = (
+        load_jsonl(root / "v4_openssl_source_disjoint_test.jsonl")
+        + load_jsonl(root / "v4_ietf_http_caching_source_disjoint_test.jsonl")
+    )
+    validation = validate_examples(rows)
+    result = evaluate_examples(rows)
+
+    assert validation["episodes"] == 11
+    assert validation["split_counts"] == {"test": 11}
+    assert validation["source_group_counts_by_split"] == {
+        "calibration": 0, "development": 0, "test": 2
+    }
+    assert validation["source_url_counts_by_split"] == {
+        "calibration": 0, "development": 0, "test": 3
+    }
+    assert result["benchmark"] == "AXIOM V4 natural-language source-disjoint test seed"
+    assert result["benchmark_status"] == (
+        "source_disjoint_test_seed_provisional_labels_not_independent_gold"
+    )
+    assert result["split_counts"] == {
+        "development": 0, "calibration": 0, "test": 11
+    }
+    assert result["annotation_status_counts"] == {"ai_assisted_provisional": 11}
+    assert result["split_metrics"]["test"]["examples"] == 11
+    assert len(result["example_diagnostics"]) == 11
+
 def test_natural_language_seed_is_not_reported_as_controlled_synthetic():
     from pathlib import Path
     from axiom.v4_dataset import load_jsonl
