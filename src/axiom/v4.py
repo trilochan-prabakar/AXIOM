@@ -276,7 +276,10 @@ def _pair_score(
 def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, ...]:
     before, after = _qualifier_map(left), _qualifier_map(right)
     before_status, after_status = dict(left.qualifier_status), dict(right.qualifier_status)
-    kinds = set(before) | set(after)
+    # Assessment-state changes are part of the audit trail even when no
+    # qualifier span was extracted on either side. In particular,
+    # UNASSESSED -> EXPLICITLY_ABSENT must not disappear as "no change".
+    kinds = set(before_status) | set(after_status) | set(before) | set(after)
     return tuple(
         {
             "kind": kind,
@@ -286,7 +289,10 @@ def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, .
             "after_status": after_status.get(kind, "UNASSESSED"),
         }
         for kind in sorted(kinds)
-        if before.get(kind, ()) != after.get(kind, ())
+        if (
+            before.get(kind, ()) != after.get(kind, ())
+            or before_status.get(kind, "UNASSESSED") != after_status.get(kind, "UNASSESSED")
+        )
     )
 
 
