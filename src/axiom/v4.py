@@ -393,10 +393,10 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
     left_scope, right_scope = set(_qualifier_map(left).get("scope", ())), set(_qualifier_map(right).get("scope", ()))
     if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and _jaccard(left.content_tokens, right.content_tokens) >= 0.80:
         return "CONTRADICTION", ("the same selector scope changes between selecting no items and all items",), delta
-    if _VALUE_CHANGE.search(right.text):
-        return "FACTUAL_MODIFICATION", ("source text explicitly states that an attribute value changed",), delta
     if left.normalized_text == right.normalized_text:
         return "UNCHANGED", ("normalized wording is identical",), delta
+    if _VALUE_CHANGE.search(right.text):
+        return "FACTUAL_MODIFICATION", ("source text explicitly states that an attribute value changed",), delta
     scope_unresolved = (
         "polarity_or_modality_scope_unresolved" in left.extraction_warnings
         or "polarity_or_modality_scope_unresolved" in right.extraction_warnings
