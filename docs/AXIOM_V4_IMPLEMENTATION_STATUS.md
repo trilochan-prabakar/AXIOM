@@ -19,7 +19,7 @@ This status separates implemented software from claims that still require resear
 | Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
 | API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
 | Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |
-| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, mandatory HTTPS citation metadata for public-source-derived episodes, SHA-256 manifest utility, CLI validation command and 30-episode development corpus | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
+| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, mandatory HTTPS citation metadata for public-source-derived episodes, SHA-256 manifest utility, CLI validation command, 30-episode development corpus, blind annotation packet export, submission validation and episode-graph agreement utilities | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
 
 ## Persistence and API
 
@@ -61,6 +61,10 @@ Latest successful CI benchmark artifact:
 ## CI and engineering verification
 
 Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. One third-party Starlette/httpx deprecation warning remains; the Alembic path-separator warnings were removed.
+
+## Independent annotation tooling
+
+`src/axiom/v4_annotation.py` provides deterministic blind packet construction that excludes gold edges and rationales, binds each packet row to a SHA-256 episode digest, validates one annotator's submission and computes exact episode-graph agreement plus nominal Cohen's kappa for two distinct annotator IDs. Tests cover packet determinism, gold-label exclusion, tamper detection, complete episode coverage, qualifier span validation and agreement calculations. These utilities support the protocol; they do not supply annotators, verify real-world independence or establish semantic correctness. Raw submissions and adjudicated outcomes must be retained separately.
 
 ## Dataset provenance validation
 
