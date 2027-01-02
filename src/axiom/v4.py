@@ -36,8 +36,8 @@ _TEMPORAL = re.compile(
     re.IGNORECASE,
 )
 _SCOPE = re.compile(
-    r"\b(?:only|exclusively|all|every|each|any|some|most|few|no|at\s+least|"
-    r"at\s+most|no\s+more\s+than|no\s+fewer\s+than|except|excluding|"
+    r"\b(?:only|exclusively|all|every|each|any|some|most|few|no\s+more\s+than|"
+    r"no\s+fewer\s+than|no|at\s+least|at\s+most|except|excluding|"
     r"including|within|outside|enterprise|authenticated|unauthenticated|"
     r"registered|guest|internal|external|consumer|commercial|government|"
     r"public|private)\b",
@@ -72,7 +72,7 @@ _GEO = re.compile(
 )
 _SUPERSESSION = re.compile(
     r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
-    r"renamed to|renamed from|moved to|moves? to|moved from|migrates? to|migrated to|"
+    r"renamed to|renamed from|moved to|moves? [\w.-]+ to|moved from|migrates? to|migrated to|"
     r"deprecated|retired|no longer served|stopped being served|removed|"
     r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\w.-]+ into)\b", re.I,
 )
@@ -87,7 +87,7 @@ _STOP = {
     "of", "to", "for", "and", "or", "but", "in", "on", "at", "by", "with",
     "as", "that", "this", "it", "its", "from", "into", "their", "there",
     "has", "have", "had", "does", "do", "did", "will", "would",
-    "v", "beta", "alpha", "rc", "version",
+    "v", "beta", "alpha", "rc", "version", "period",
 }
 
 
