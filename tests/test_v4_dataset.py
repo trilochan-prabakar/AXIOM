@@ -79,6 +79,10 @@ def test_dataset_validator_accepts_valid_disjoint_episodes():
 )
 def test_dataset_validator_accepts_structural_endpoint_shapes(relation, source, target):
     row = _episode(relation, relation=relation, source_indices=source, target_indices=target)
+    if relation == "NEW":
+        row["previous"] = []
+    if relation == "WITHDRAWAL":
+        row["current"] = []
     if relation == "SPLIT":
         row["current"].append("The service also retains audit records.")
     if relation == "MERGE":
