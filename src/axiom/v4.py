@@ -443,7 +443,11 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         "polarity_or_modality_scope_unresolved" in left.extraction_warnings
         or "polarity_or_modality_scope_unresolved" in right.extraction_warnings
     )
-    if scope_unresolved and (left.polarity != right.polarity or left.modality != right.modality):
+    if (
+        scope_unresolved
+        and (left.polarity != right.polarity or left.modality != right.modality)
+        and not _SUPERSESSION.search(right.text)
+    ):
         return "INCONCLUSIVE", (
             "polarity or modality changes in a multi-clause claim whose operator scope is not resolved",
         ), delta
