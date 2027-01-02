@@ -17,6 +17,7 @@ DEFAULT_INPUTS = (
     "data/v4_openssl_source_disjoint_test.jsonl",
     "data/v4_ietf_http_caching_source_disjoint_test.jsonl",
     "data/v4_postgresql_source_disjoint_test.jsonl",
+    "data/v4_go_source_disjoint_test.jsonl",
 )
 
 
