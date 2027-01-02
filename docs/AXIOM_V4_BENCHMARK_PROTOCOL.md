@@ -235,6 +235,7 @@ The benchmark is not ready for final evaluation until:
 
 - every episode has valid schema and unique ID;
 - every endpoint index is in range;
+- every previous and current claim endpoint is covered exactly once, with no endpoint reused across separate edges;
 - every label belongs to the frozen taxonomy;
 - multi-endpoint edges satisfy split/merge cardinality;
 - empty endpoints are used only for NEW/WITHDRAWAL;
