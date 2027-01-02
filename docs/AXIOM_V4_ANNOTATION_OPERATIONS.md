@@ -67,3 +67,15 @@ Keep both raw submissions immutable. A third reviewer or documented consensus pr
 ## 6. Current limitation
 
 The existing 30 episodes are development-only and researcher-labelled. They are not a substitute for independent calibration or sealed test annotation. Do not move these episodes into calibration or test after seeing model behavior. New source groups and scenario families must be collected for held-out partitions.
+
+
+## AI-assisted review pilot (provisional; not human annotation)
+
+A separate AI-assisted review was recorded for the existing 30-episode development corpus:
+
+- `research/v4_ai_annotation_pass_a.jsonl` — first review pass.
+- `research/v4_ai_annotation_pass_b.jsonl` — second, separately phrased review pass.
+- `research/v4_ai_annotation_agreement.json` — exact graph agreement and nominal Cohen's kappa.
+- `research/v4_ai_annotation_adjudication.json` — provisional consensus record.
+
+Both passes agree on all 30 episode graphs (100% exact agreement; nominal Cohen's kappa 1.0). This is **not** independent human inter-annotator reliability: both passes were produced by the same assistant model in a shared workflow, and the model had already inspected the researcher-labelled repository data. The agreement is an internal consistency check only. Original researcher labels remain unchanged. The records are not blinded, not a sealed evaluation, and do not establish semantic correctness. The p14 WITHDRAWAL judgement depends on removal context that is not represented in its claim arrays; this remains a data-context limitation.
