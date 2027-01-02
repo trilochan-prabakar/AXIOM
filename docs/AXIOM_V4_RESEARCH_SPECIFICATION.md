@@ -189,6 +189,13 @@ Report confidence intervals, statistical tests where appropriate, per-category r
 ## 17. Related-work positioning
 
 Treat the following as overlapping prior art and compare honestly:
+- ERASE — Language Modeling with Editable External Knowledge, Findings of NAACL 2025, https://aclanthology.org/2025.findings-naacl.168/. It updates related stored facts when new documents arrive and evaluates evolving QA with CLARK. This overlaps with the broad goal of keeping RAG knowledge consistent under updates.
+- EvoLog — Tracking Knowledge Evolution with Logs for Retrieval-Augmented Generation, arXiv:2612.30707, https://arxiv.org/abs/2612.30707. It logs Add/Replace/Delete/Restore operations, tracks source-version state, preserves original passages and constrains retrieval by source applicability. This is a close neighbor for source evolution, validity tracking and RAG auditability.
+- VersionRAG, as discussed in EvoLog's related-work section: version-aware retrieval over linked document versions, passages and change descriptions. Verify the primary paper and artifact before final citation.
+- Structural Alignment as the Basis to Improve Significant Change Detection in Versioned Sentences, https://aclanthology.org/U15-1.pdf, relevant to distinguishing wording changes from semantically significant sentence revisions.
+- Lewis et al., Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, NeurIPS 2020, https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf, foundational RAG work that already identifies provenance and knowledge updating as open challenges.
+
+The V4 working distinction is not generic RAG knowledge evolution. It is qualifier-sensitive claim-lineage reconciliation across persistent answer revisions, with proposition transitions and version-specific evidence correspondence. Treat this as a research hypothesis; do not claim that neighboring systems lack these features until their full papers, supplements and code have been inspected.
 - Bailing Zhang (2026), Provenance-Native Audit Infrastructure for LLM-Maintained Wiki Knowledge Systems, DOI 10.53941/aiet.2026.100010.
 - DAKC — Dependency-Aware Knowledge Compiler and its dependency/architecture documentation.
 - Knowledge Pull Requests for Continual Document Authoring (KPR), arXiv:2609.26634.
