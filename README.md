@@ -304,10 +304,10 @@ The 30 natural-language episodes are all development-only. Two separately phrase
 
 ### Engineering validation
 
-The full CI workflow passed with **246 tests passed and one upstream Starlette TestClient deprecation warning**. The workflow also completed V4 benchmark and source-derived dataset evaluations, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
+The full CI workflow passed with **250 tests passed and one upstream Starlette TestClient deprecation warning**. The workflow also completed V4 benchmark and source-derived dataset evaluations, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
 
-- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271385033)
-- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271380462)
+- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
 ### Research limitations
 
