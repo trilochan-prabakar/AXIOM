@@ -15,7 +15,7 @@ from typing import Iterable
 
 from .text import normalize, tokens
 
-_TOKEN = re.compile(r"[a-z0-9]+")
+_TOKEN = re.compile(r"[A-Za-z0-9]+")
 _NUMBER = re.compile(
     r"(?P<cmp>at\s+least|no\s+fewer\s+than|more\s+than|greater\s+than|"
     r"over|at\s+most|no\s+more\s+than|less\s+than|under|up\s+to|exactly)?\s*"
