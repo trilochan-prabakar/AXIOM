@@ -27,10 +27,10 @@ Export a blind packet for one AI annotation pass:
 axiom v4-annotation-export --input data/v4_researcher_pilot.jsonl --annotator-id reviewer-1 --output reviewer-1-packet.json
 ```
 
-After the reviewer completes the packet, validate the submission against the exact original packet:
+After an AI annotation pass completes the packet, validate the submission against the exact original packet and explicitly preserve its AI provenance:
 
 ```bash
-axiom v4-annotation-validate --packet reviewer-1-packet.json --submission reviewer-1-submission.json
+axiom v4-annotation-validate --packet ai-pass-a-packet.json --submission ai-pass-a-submission.json --annotation-status ai_assisted_provisional --annotation-method "model-family/version;prompt-v1;blind-pass-a"
 ```
 
 Once two separately generated AI submissions have both passed validation, calculate agreement:
