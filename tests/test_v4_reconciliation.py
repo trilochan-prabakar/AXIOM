@@ -98,6 +98,30 @@ def test_invalid_parameters_rejected():
         reconcile_claims(["A claim."], ["Another claim."], ambiguity_margin=-0.1)
 
 
+def test_unmatched_predecessor_does_not_reuse_an_assigned_target():
+    result = reconcile_claims(
+        [
+            "The portal supports registered user access.",
+            "The portal supports registered users access.",
+        ],
+        ["The portal supports registered user access."],
+    )
+    target_indices = [
+        target
+        for transition in result["transitions"]
+        for target in transition["target_indices"]
+    ]
+    assert len(target_indices) == len(set(target_indices))
+    assert target_indices == [0]
+    assert any(
+        transition["relation"] == "INCONCLUSIVE"
+        and transition["source_indices"]
+        and not transition["target_indices"]
+        and "already assigned" in " ".join(transition["rationale"])
+        for transition in result["transitions"]
+    )
+
+
 def test_empty_claims_are_handled():
     assert reconcile_claims([], [])["transitions"] == []
     assert _single(reconcile_claims([], ["A new claim."]))["relation"] == "NEW"
