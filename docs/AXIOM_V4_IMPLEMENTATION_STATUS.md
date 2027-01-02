@@ -58,6 +58,15 @@ Latest successful CI benchmark artifact:
 
 **Critical qualification:** the claim-pair fixture reuses template families across service-entity splits. These numbers are regression diagnostics, not leakage-resistant held-out generalization evidence, natural-language performance or proof of research superiority. The maintenance fixture is a source-only proxy, not a live RAG generation experiment. NLI, embeddings and LLM judge were not configured in this run.
 
+## Latest annotation-pilot CI verification
+
+The latest pull-request workflow for the annotation-pilot commits completed successfully:
+- PR workflow #637: https://github.com/trilochan-prabakar/AXIOM/actions/runs/53260330132
+- All workflow steps passed, including compilation, PostgreSQL migration checks, the full unit/integration/end-to-end test command, V4 benchmark generation/evaluation, V3 checks, backup/restore, Compose validation and Docker image build.
+- Push workflow #636 was still pending at the time of this status update: https://github.com/trilochan-prabakar/AXIOM/actions/runs/53260324995
+
+This CI result validates the repository's automated engineering checks at the tested commit. It does not validate the semantic correctness of the AI review labels or establish research generalization.
+
 ## CI and engineering verification
 
 Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. One third-party Starlette/httpx deprecation warning remains; the Alembic path-separator warnings were removed.
