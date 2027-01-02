@@ -92,6 +92,19 @@ def test_merge_is_structural_not_forced_to_one_to_one():
     assert any(item["relation"] == "MERGE" for item in result["transitions"])
 
 
+def test_merge_excludes_redundant_similar_predecessor():
+    result = reconcile_claims(
+        [
+            "The portal is available in Chennai.",
+            "The portal is available in Bengaluru.",
+            "The portal is available in Mumbai.",
+        ],
+        ["The portal is available in Chennai and Bengaluru."],
+    )
+    merge = next(item for item in result["transitions"] if item["relation"] == "MERGE")
+    assert merge["source_indices"] == (0, 1) or merge["source_indices"] == [0, 1]
+
+
 def test_unmatched_claims_are_withdrawal_and_new():
     result = reconcile_claims(
         ["The server runs Linux."],
