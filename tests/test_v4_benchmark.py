@@ -30,7 +30,13 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     assert maintenance["methods"]["axiom_v4_selective"]["unaffected_content_preservation"] == 1.0
     from axiom.text import normalize
     mismatches = [
-        row for row in maintenance["debug_examples"]
+        {
+            key: row[key] for key in (
+                "id", "previous_answer", "current_source_claims", "transitions",
+                "axiom_v4_answer", "gold_answer",
+            )
+        }
+        for row in maintenance["debug_examples"]
         if [normalize(item) for item in row["axiom_v4_answer"]]
         != [normalize(item) for item in row["gold_answer"]]
     ]
