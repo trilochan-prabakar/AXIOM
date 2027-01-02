@@ -17,10 +17,10 @@ The current V4 run reports:
 | Micro precision | 0.0667 |
 | Micro recall | 0.0909 |
 | Micro F1 | 0.0769 |
-| Macro F1 | 0.0476 |
-| False-paraphrase rate | 0.0000 |
+| Macro F1 | 0.0625 |
+| False-paraphrase rate | 1.0000 |
 
-These results do **not** support a generalization claim. The baseline outputs are also weak on this seed: exact matching produces only unmatched NEW/WITHDRAWAL outcomes, while fuzzy and V2-derived baselines produce false paraphrase links. AXIOM V4 has one exact graph match, but its macro-F1 is only 0.0625 and it still produces false paraphrase, NEW and INCONCLUSIVE outcomes. The seed is too small and provisional to establish comparative superiority.
+These results do **not** support a generalization claim. The baseline outputs are also weak on this seed: exact matching produces only unmatched NEW/WITHDRAWAL outcomes, while fuzzy and V2-derived baselines produce false paraphrase links. AXIOM V4 has one exact graph match, macro-F1 0.0625 and false-paraphrase rate 1.0000; it still produces false paraphrase, NEW and INCONCLUSIVE outcomes. The seed is too small and provisional to establish comparative superiority.
 
 ## Per-episode diagnostic
 
