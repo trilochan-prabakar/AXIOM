@@ -30,11 +30,16 @@ EvoLog explicitly models source evolution using Add, Replace, Delete and Restore
 
 The paper's described state model is source-version / passage oriented. The AXIOM V4 differentiation to investigate is claim-lineage reconciliation across answer versions, qualifier-sensitive distinctions (numeric, temporal, geographic, scope, condition, polarity and modality), explicit proposition-transition taxonomy, split/merge claim graph edges, and support-group-aware evidence correspondence. A direct comparison should determine whether EvoLog or cited related work also implements any of these at claim granularity. Do not state that EvoLog lacks a capability solely because the inspected sections do not mention it.
 
-### 3. VersionRAG — Version-aware retrieval
+### 3. VersionRAG — Version-Aware Retrieval-Augmented Generation for Evolving Documents
 
-EvoLog's related-work section describes VersionRAG as linking document versions, passages and changes in a hierarchical graph, combining version-constrained vector search with graph traversal and incremental addition of new versions. AXIOM must compare its claim-level answer lineage against this version/passage-level approach.
+- Primary source: https://arxiv.org/abs/2510.08109
+- Authors in the expanded paper text: Linus Stuhlmann, Kajaluxan Mathitharan, Daniel Huwiler, Kurt Stockinger and Jonathan Fürst.
+- Preprint first posted: 2025-10-09; expanded version available before this audit.
 
-- Bibliographic trail: follow the VersionRAG citation in EvoLog's related-work section and verify the primary publication and artifact before final citation.
+VersionRAG models document/category/version/content/change nodes, materializes explicit and implicit change facts between document versions, and routes version-specific content, version-listing and change queries through specialized retrieval paths. It reports two version-aware QA datasets: VersionQA-Software (869 questions over 882 document versions) and VersionQA-Legal (547 questions over 355 legal versions). Its work directly overlaps AXIOM's broad framing around document version lineage, source evolution and changes across versions.
+
+The key distinction to investigate is the unit and purpose of reconciliation: VersionRAG's central task is version-aware retrieval and QA over document versions, with materialized document change facts; AXIOM V4's intended task is persistent answer-claim reconciliation, separating claim lineage, proposition version and answer occurrence, and classifying qualifier-sensitive claim transitions while tracking evidence support for those answer claims. This distinction is plausible from the published problem formulation, but it is not by itself evidence that no VersionRAG component handles claim-level or qualifier-sensitive reasoning. Inspect its full implementation and datasets and run a direct feature-level comparison before asserting separation.
+
 
 ### 4. Structural Alignment as the Basis to Improve Significant Change Detection in Versioned Sentences
 
