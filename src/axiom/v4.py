@@ -160,7 +160,9 @@ def _is_identifier_number(text: str, match: re.Match) -> bool:
     before, after = text[:match.start("value")], text[match.end("value"):]
     if before and before[-1] in "._:/-":
         return True
-    if after and after[0] in "._:/-":
+    if after and after[0] in "_:/-":
+        return True
+    if after.startswith(".") and len(after) > 1 and after[1].isalnum():
         return True
     if before and before[-1].isalpha() and not before.endswith(" "):
         return True
