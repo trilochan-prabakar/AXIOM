@@ -1,4 +1,4 @@
-from axiom.v4 import _classify_pair, _qualifier_delta, reconcile_claims, represent_claim
+from axiom.v4 import _EXPLICIT_SPLIT_GROUP, _SUPERSESSION, _classify_pair, _jaccard, _qualifier_delta, reconcile_claims, represent_claim
 
 
 def _single(result):
@@ -139,7 +139,12 @@ def test_source_explicit_supersession_cues_are_recognized():
         result = reconcile_claims([previous], [current])
         assert len(result["transitions"]) == 1, (previous, current, result)
         item = result["transitions"][0]
-        assert item["relation"] == "SUPERSESSION", (previous, current, item)
+        left, right = represent_claim(previous), represent_claim(current)
+        assert item["relation"] == "SUPERSESSION", (
+            previous, current, left.content_tokens, right.content_tokens,
+            _jaccard(left.content_tokens, right.content_tokens),
+            bool(_SUPERSESSION.search(current)), item,
+        )
 
 
 def test_explicit_source_decomposition_uses_all_distinct_targets():
@@ -182,11 +187,14 @@ def test_temporal_change_is_qualification():
 
 
 def test_paraphrase_without_qualifier_change_retains_lineage():
-    item = _single(reconcile_claims(
-        ["The portal is available on weekdays."],
-        ["Weekday portal access is available."],
-    ))
-    assert item["relation"] in {"PARAPHRASE", "REFINEMENT"}, item
+    previous = "The portal is available on weekdays."
+    current = "Weekday portal access is available."
+    left, right = represent_claim(previous), represent_claim(current)
+    item = _single(reconcile_claims([previous], [current]))
+    assert item["relation"] in {"PARAPHRASE", "REFINEMENT"}, (
+        left.content_tokens, right.content_tokens, _qualifier_delta(left, right),
+        _jaccard(left.content_tokens, right.content_tokens), item,
+    )
 
 
 def test_split_is_structural_not_forced_to_one_to_one():
