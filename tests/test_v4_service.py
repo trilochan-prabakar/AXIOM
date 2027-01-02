@@ -81,6 +81,21 @@ def test_persistent_reconciliation_keeps_lineage_and_records_new_proposition_ver
     engine.dispose()
 
 
+def test_missing_current_claim_is_inconclusive_without_retirement_evidence(tmp_path):
+    engine, factory, service = _service(tmp_path)
+    answer_id, first_id, second_id = _answer(
+        factory,
+        "The dashboard exposes CSV export.",
+        "",
+    )
+
+    result = service.reconcile_answer_versions(answer_id, second_id, first_id)
+
+    assert result["result"]["transitions"][0]["relation"] == "INCONCLUSIVE"
+    assert result["result"]["retirement_evidence_supplied"] == {}
+    engine.dispose()
+
+
 def test_paraphrase_reuses_proposition_version_but_preserves_occurrence_text(tmp_path):
     engine, factory, service = _service(tmp_path)
     answer_id, first_id, second_id = _answer(
