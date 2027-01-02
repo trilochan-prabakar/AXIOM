@@ -58,3 +58,35 @@ def test_llm_judge_baseline_is_explicitly_opt_in_and_reported(monkeypatch):
     )
     assert result["optional_baseline_status"]["llm_as_judge"] == "evaluated"
     assert "llm_as_judge" in result["methods"]
+
+
+def test_macro_f1_penalizes_predicted_only_relation_labels():
+    from axiom.v4_benchmark import _scores
+
+    examples = [{
+        "id": "macro-unsupported-label",
+        "previous": ["A claim."],
+        "current": ["A claim."],
+        "gold": [{
+            "source_indices": [0],
+            "target_indices": [0],
+            "relation": "UNCHANGED",
+        }],
+    }]
+    predictions = [[
+        {
+            "source_indices": [0],
+            "target_indices": [0],
+            "relation": "UNCHANGED",
+        },
+        {
+            "source_indices": [0],
+            "target_indices": [0],
+            "relation": "CONTRADICTION",
+        },
+    ]]
+
+    metrics = _scores(examples, predictions)
+    assert metrics["micro_f1"] < 1.0
+    assert metrics["macro_f1"] == 0.5
+    assert metrics["per_relation"]["CONTRADICTION"]["f1"] == 0.0
