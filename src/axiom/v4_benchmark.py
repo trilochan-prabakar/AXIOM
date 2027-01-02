@@ -597,6 +597,23 @@ def _maintenance_metrics(rows: list[dict]) -> dict:
     }
 
 
+def _retirement_evidence_for_row(row: dict) -> dict[str, str] | None:
+    """Return explicit per-claim retirement evidence without consulting gold labels."""
+    supplied = row.get("retirement_evidence")
+    if supplied is not None:
+        return supplied
+    context = row.get("retirement_context")
+    if context is None:
+        return None
+    if not isinstance(context, dict):
+        raise ValueError("retirement_context must be an object")
+    indices = context.get("source_indices")
+    evidence = context.get("evidence")
+    if not isinstance(indices, list) or not indices or not isinstance(evidence, str) or not evidence.strip():
+        raise ValueError("retirement_context requires source_indices and non-empty evidence")
+    return {str(index): evidence for index in indices}
+
+
 def evaluate_examples(
     examples: Iterable[dict], *, threshold: float = 0.48, include_llm_judge: bool = False
 ) -> dict:
@@ -612,7 +629,7 @@ def evaluate_examples(
         "axiom_v4": [
             reconcile_claims(
                 row["previous"], row["current"], threshold=threshold,
-                retirement_evidence=row.get("retirement_evidence"),
+                retirement_evidence=_retirement_evidence_for_row(row),
             )["transitions"]
             for row in rows
         ],
