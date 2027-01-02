@@ -55,13 +55,31 @@ jobs:
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-generate --output /tmp/axiom-v4-benchmark.jsonl
       - name: Evaluate V4 development benchmark
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input /tmp/axiom-v4-benchmark.jsonl --output /tmp/axiom-v4-evaluation.json
-      - name: Publish V4 development benchmark and evaluation
+      - name: Validate V4 researcher-authored pilot dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_researcher_pilot.jsonl --manifest-output /tmp/axiom-v4-researcher-manifest.json
+      - name: Evaluate V4 researcher-authored pilot dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_researcher_pilot.jsonl --output /tmp/axiom-v4-researcher-evaluation.json
+      - name: Validate V4 NIST source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_public_source_seed.jsonl --manifest-output /tmp/axiom-v4-nist-manifest.json
+      - name: Evaluate V4 NIST source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_public_source_seed.jsonl --output /tmp/axiom-v4-nist-evaluation.json
+      - name: Validate V4 Kubernetes source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_kubernetes_source_seed.jsonl --manifest-output /tmp/axiom-v4-kubernetes-manifest.json
+      - name: Evaluate V4 Kubernetes source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_kubernetes_source_seed.jsonl --output /tmp/axiom-v4-kubernetes-evaluation.json
+      - name: Publish V4 benchmark and development-corpus evaluation artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: axiom-v4-development-benchmark
+          name: axiom-v4-development-evaluations
           path: |
             /tmp/axiom-v4-benchmark.jsonl
             /tmp/axiom-v4-evaluation.json
+            /tmp/axiom-v4-researcher-manifest.json
+            /tmp/axiom-v4-researcher-evaluation.json
+            /tmp/axiom-v4-nist-manifest.json
+            /tmp/axiom-v4-nist-evaluation.json
+            /tmp/axiom-v4-kubernetes-manifest.json
+            /tmp/axiom-v4-kubernetes-evaluation.json
           if-no-files-found: error
       - name: Run V3 retrieval performance smoke benchmark
         run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/axiom-v3-performance.json
