@@ -27,7 +27,7 @@ This is an engineering and development-evaluation result, not a publication-read
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
 | Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split-group integrity checks. |
-| AI-first annotation and adjudication | Development-corpus review evidence recorded; independent validation pending | Two same-model, non-blind review passes cover all 41 episodes; the original 30 have a provisional consensus file and the 11 Python episodes have a separate AI synthesis record. CI validates coverage and provenance. |
+| AI-first annotation and adjudication | Development-corpus review evidence recorded; independent validation pending | Two same-model, non-blind review passes cover all 49 episodes; the original 30 have a provisional consensus file, the 11 Python episodes and eight Terraform episodes have separate AI synthesis records. CI validates coverage and provenance. |
 
 ## Algorithm 0.4 hardening
 
@@ -111,9 +111,9 @@ This is explicitly a synthetic source-evolution proxy, not full LLM-generated RA
 - Agreement: 30/30 exact episode-graph agreement; nominal Cohen's kappa 1.0.
 - Adjudication record: `research/v4_ai_annotation_adjudication.json`.
 
-Both passes were produced by the same assistant model in a shared workflow after the model had inspected the repository labels. They are not independent human annotators, statistically independent model samples or blinded evaluation. The original researcher labels remain the dataset labels. Episode p14 carries explicit researcher-supplied retirement context; this does not independently verify the removal event. The 11 Python episodes now also have two recorded pass rows and a separate provisional AI adjudication record in `research/v4_ai_annotation_python_adjudication.json`. `scripts/validate_v4_ai_annotation_records.py` checks complete 41/41 pass coverage, graph agreement, partitioned adjudication coverage and provenance disclosure in CI.
+Both passes were produced by the same assistant model in a shared workflow after the model had inspected the repository labels. They are not independent human annotators, statistically independent model samples or blinded evaluation. The original researcher labels remain the dataset labels. Episode p14 carries explicit researcher-supplied retirement context; this does not independently verify the removal event. The 11 Python episodes and eight Terraform provider episodes now also have two recorded pass rows and separate provisional AI adjudication records in `research/v4_ai_annotation_python_adjudication.json` and `research/v4_ai_annotation_terraform_adjudication.json`. `scripts/validate_v4_ai_annotation_records.py` checks complete 49/49 pass coverage, graph agreement, partitioned adjudication coverage and provenance disclosure in CI.
 
-## CI and reproducibility
+## Terraform Kubernetes provider source-derived seed (added 2027-01-02)\n\n`data/v4_terraform_provider_seed.jsonl` adds eight development-only episodes from the HashiCorp Kubernetes Terraform provider v4.0.0-beta1 release notes. They cover provider state rollback, HPA default semantics, removal of the beta2 resource, null metadata values, PriorityClass range validation, Role name/generate_name validation, IngressClass state consolidation and block-to-object schema changes. All eight labels are `ai_assisted_provisional`; the same-model, retrospective, non-blind review passes and separate provisional synthesis record are retained. This is internal consistency evidence only. License/reuse review remains pending. CI validates and evaluates this seed separately; scores must be treated as development-label diagnostics.\n\n## CI and reproducibility
 
 The latest full PR CI workflow passed:
 
@@ -138,7 +138,7 @@ These 11 labels remain explicitly marked `ai_assisted_provisional`. They now hav
 ## Research-validity limitations and remaining work
 
 1. **No sealed natural-language test set.** The 30 labelled episodes remain development-only; the 600-episode collection target in the benchmark protocol has not been reached.
-2. **No independent human annotation.** AI-assisted agreement is an internal consistency check only. The current labels are researcher-labelled.
+2. **No independent model-family annotation.** Same-model retrospective AI agreement is an internal consistency check only. Human annotators are not a project prerequisite; AI-assisted labels remain provisional.
 3. **No full end-to-end RAG regeneration experiment.** The answer-maintenance result is a synthetic proxy.
 4. **No calibrated probability scores.** Thresholds are deterministic heuristic configuration; the output score is not a probability.
 5. **Heuristic semantic extraction.** Implicit scope, condition, entity relation, clause-scoped polarity/modality and structural split/merge still need broader testing.
