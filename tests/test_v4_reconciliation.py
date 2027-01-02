@@ -109,15 +109,28 @@ def test_explicit_value_change_language_is_factual_modification():
     assert item["relation"] == "FACTUAL_MODIFICATION"
 
 
-def test_identifier_numbers_are_not_extracted_as_numeric_qualifiers():
+def test_protocol_versions_are_numeric_qualifiers_but_embedded_identifiers_are_not():
     for claim_text in (
         "CSF 1.1 identifies the PR.AC category.",
+        "The service uses TLS 1.2.",
+    ):
+        claim = represent_claim(claim_text)
+        assert any(item.kind == "numeric" for item in claim.qualifiers)
+    for claim_text in (
         "Kubernetes serves batch/v1beta1 APIs.",
         "The PR.DS-3 subcategory moved to ID.AM-08.",
         "The database encrypts data using AES-256.",
     ):
         claim = represent_claim(claim_text)
         assert not any(item.kind == "numeric" for item in claim.qualifiers)
+
+
+def test_tls_protocol_version_change_is_a_factual_modification():
+    item = _single(reconcile_claims(
+        ["The service uses TLS 1.2."],
+        ["The service uses TLS 1.3."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
 
 
 def test_framework_and_namespace_references_are_not_geographic_qualifiers():
