@@ -19,8 +19,32 @@ def test_v4_reconcile_cli_reads_json_and_emits_decision(tmp_path, monkeypatch, c
     main()
 
     output = json.loads(capsys.readouterr().out)
-    assert output["algorithm"] == "axiom-v4-qualifier-sensitive-heuristic-0.2"
+    assert output["algorithm"] == "axiom-v4-qualifier-sensitive-heuristic-0.3"
     assert output["transitions"][0]["relation"] == "FACTUAL_MODIFICATION"
+
+
+def test_v4_reconcile_cli_requires_explicit_retirement_evidence(tmp_path, monkeypatch, capsys):
+    input_path = tmp_path / "withdrawal.json"
+    input_path.write_text(json.dumps({
+        "previous": ["The dashboard exposes CSV export."],
+        "current": [],
+    }), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "--db", str(tmp_path / "cli.db"),
+        "v4-reconcile", "--input", str(input_path),
+    ])
+    main()
+    output = json.loads(capsys.readouterr().out)
+    assert output["transitions"][0]["relation"] == "INCONCLUSIVE"
+
+    input_path.write_text(json.dumps({
+        "previous": ["The dashboard exposes CSV export."],
+        "current": [],
+        "retirement_evidence": {"0": "The current product specification removes CSV export."},
+    }), encoding="utf-8")
+    main()
+    output = json.loads(capsys.readouterr().out)
+    assert output["transitions"][0]["relation"] == "WITHDRAWAL"
 
 
 def test_v4_reconcile_cli_rejects_invalid_input_shape(tmp_path, monkeypatch):
