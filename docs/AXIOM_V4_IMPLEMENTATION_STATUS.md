@@ -42,7 +42,7 @@ The current deterministic reconciliation algorithm is `axiom-v4-qualifier-sensit
 - WITHDRAWAL is emitted only when explicit per-claim retirement evidence is supplied. Absence from the current claim set alone yields INCONCLUSIVE; the CLI accepts a retirement_evidence index-to-evidence object.
 - Explicit supersession cues are admitted into candidate generation only when shared proposition content is sufficient.
 
-The lexical qualifier extractor does not reliably resolve every implicit entity, scope, time, geography, condition or modality construction. The unmatched-claim policy is conservative: omitted claims are INCONCLUSIVE unless explicit retirement evidence is provided.
+The lexical qualifier extractor does not reliably resolve every implicit entity, scope, time, geography, condition or modality construction. The unmatched-claim policy is conservative: omitted claims are INCONCLUSIVE unless explicit retirement evidence is provided. The pilot dataset records p14 retirement context with its exact previous-claim index; its provenance remains researcher-authored and is not independent verification.
 
 ## Repair safety
 
