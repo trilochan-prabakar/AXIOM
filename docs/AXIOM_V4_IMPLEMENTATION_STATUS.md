@@ -110,3 +110,8 @@ A preliminary primary-source audit has been added in `docs/AXIOM_V4_RELATED_WORK
 9. Verify all related-work references against primary sources and complete the paper.
 
 No global novelty or comparative superiority claim is made by this status report.
+
+
+## AI-assisted review pilot — provisional only
+
+Two separately phrased AI review passes were recorded for the existing 30 development episodes under `research/`. They agree on all 30 episode graphs (exact agreement 1.0; nominal Cohen's kappa 1.0). This is an internal same-model consistency check, **not** independent human annotation or independent statistical sampling. The assistant had already inspected the original researcher-labelled data in this workflow, so the review was not blind. Original labels were not overwritten. No semantic correctness, generalization, calibration, or held-out test performance is established. See `research/v4_ai_annotation_agreement.json` for limitations and `research/v4_ai_annotation_adjudication.json` for provisional consensus.
