@@ -137,7 +137,7 @@ These 11 labels remain explicitly marked `ai_assisted_provisional`. They now hav
 
 ## Research-validity limitations and remaining work
 
-1. **No sealed natural-language test set.** The 30 labelled episodes remain development-only; the 600-episode collection target in the benchmark protocol has not been reached.
+1. **No sealed natural-language test set.** All 49 labelled episodes remain development-only; the 600-episode collection target in the benchmark protocol has not been reached.
 2. **No independent model-family annotation.** Same-model retrospective AI agreement is an internal consistency check only. Human annotators are not a project prerequisite; AI-assisted labels remain provisional.
 3. **No full end-to-end RAG regeneration experiment.** The answer-maintenance result is a synthetic proxy.
 4. **No calibrated probability scores.** Thresholds are deterministic heuristic configuration; the output score is not a probability.
