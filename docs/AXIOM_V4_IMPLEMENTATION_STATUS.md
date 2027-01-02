@@ -8,7 +8,7 @@
 
 ## Executive status
 
-The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The full CI run completed successfully with **246 tests passed and one upstream Starlette deprecation warning**. The synthetic benchmark, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes all report perfect transition-graph metrics on their current datasets.
+The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The full CI run completed successfully with **250 tests passed and one upstream Starlette deprecation warning**. The synthetic benchmark, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes all report perfect transition-graph metrics on their current datasets.
 
 This is an engineering and development-evaluation result, not a publication-ready research validation. The 30 natural-language episodes are all development-only and researcher-labelled. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
 
@@ -98,8 +98,8 @@ Both passes were produced by the same assistant model in a shared workflow after
 
 The full CI workflow passed:
 
-- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271385033)
-- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271380462)
+- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
 Recorded checks include Python compile, 246-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes dataset validation and evaluation, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
 
