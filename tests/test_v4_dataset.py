@@ -199,6 +199,41 @@ def test_dataset_validator_rejects_invalid_split_leakage():
         validate_examples(rows)
 
 
+def test_dataset_validator_rejects_same_source_url_across_distinct_source_groups():
+    first = _episode("dev", source_group="doc-v1", scenario_family="dev-family")
+    first["provenance"] = "public_source_derived"
+    first["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Version History",
+        "url": "https://example.org/history/",
+        "locator": "Version 1",
+    }
+    second = _episode(
+        "test", split="test", source_group="doc-v2", scenario_family="test-family"
+    )
+    second["provenance"] = "public_source_derived"
+    second["source"] = {
+        "publisher": "Example Publisher",
+        "title": "Version History",
+        "url": "https://EXAMPLE.org/history",
+        "locator": "Version 2",
+    }
+
+    with pytest.raises(V4DatasetValidationError, match="source_url appears in multiple"):
+        validate_examples([first, second])
+
+
+def test_dataset_validator_rejects_normalized_claim_text_across_splits():
+    first = _episode("dev", source_group="source-dev", scenario_family="dev-family")
+    second = _episode(
+        "test", split="test", source_group="source-test", scenario_family="test-family"
+    )
+    second["previous"] = ["  THE SERVICE   RETAINS RECORDS FOR 30 DAYS. "]
+
+    with pytest.raises(V4DatasetValidationError, match="normalized claim text"):
+        validate_examples([first, second])
+
+
 def test_dataset_validator_rejects_unknown_label_and_duplicate_ids():
     invalid = _episode(relation="MADE_UP")
     with pytest.raises(V4DatasetValidationError, match="unsupported relation"):
