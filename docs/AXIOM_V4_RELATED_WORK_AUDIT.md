@@ -105,7 +105,6 @@ The foundational RAG work already identifies provenance and knowledge updating a
 | Split/merge answer-claim transitions | Not central | Not central | Not central | Not central | Not central | Implemented heuristically |
 | Evidence-support provenance | Fact/source links | Document/version/content/change | Source passages and applicability | Material-support provenance and certificates | Independent-support checks | AND/OR support groups and evidence correspondence |
 | Source active/inactive validity state | Not central | Version-specific filtering | Active-source set and query-scope validity filter | Memory state validity | Fault-state diagnosis | Version-specific evidence transitions and stale-support states; no global active-source set |
-| Source active/inactive validity state | Not central | Version-specific filtering | Active-source set and query-scope validity filter | Memory state validity | Fault-state diagnosis | Version-specific evidence transitions and stale-support states; no global active-source set |
 | Selective revalidation/repair | Fact editing | Version-aware retrieval | Retrieval filtering | Selective memory repair | Selective replay | Claim-level revalidation and repair proposal path |
 | End-to-end RAG answer-version evaluation | Evolving QA | Version-aware QA | Dynamic RAG | Agent memory lifecycle | Agent execution recovery | Not yet; current answer-maintenance score is a synthetic proxy |
 
