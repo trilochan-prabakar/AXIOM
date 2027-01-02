@@ -245,7 +245,7 @@ Do not invent numeric targets before calibration. Preregister targets and statis
 
 ## 21. Current implementation and evaluation status (2027-01-02)
 
-The current implementation is `axiom-v4-qualifier-sensitive-heuristic-0.4`. Engineering implementation and regression closeout pass. The latest full CI run recorded 246 passing tests and one upstream Starlette TestClient deprecation warning; Docker Compose validation and image build also passed.
+The current implementation is `axiom-v4-qualifier-sensitive-heuristic-0.4`. Engineering implementation and regression closeout pass. The latest full CI run recorded 250 passing tests and one upstream Starlette TestClient deprecation warning; Docker Compose validation and image build also passed.
 
 Current development evaluations report 100% transition-edge micro/macro F1 and exact episode-graph match on the 85-example controlled synthetic fixture, 20 researcher-authored pilot episodes, four NIST source-derived episodes and six Kubernetes source-derived episodes. The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, unaffected-content preservation and changed-claim repair accuracy, with zero unsupported introductions. These results are recorded in `docs/AXIOM_V4_IMPLEMENTATION_STATUS.md` and the CI evaluation artifact.
 
