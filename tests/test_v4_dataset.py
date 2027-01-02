@@ -42,6 +42,17 @@ def _episode(
     }
 
 
+def test_dataset_validator_accepts_provisional_ai_assisted_annotation_status():
+    row = _episode()
+    row["annotation_status"] = "ai_assisted_provisional"
+    row["annotation_method"] = "same_model_two_pass_consistency_check"
+
+    result = validate_examples([row])
+
+    assert result["annotation_status_counts"] == {"ai_assisted_provisional": 1}
+    assert result["independent_annotation_verified"] is False
+
+
 def test_dataset_validator_accepts_valid_disjoint_episodes():
     rows = [
         _episode("dev-1", source_group="source-dev", scenario_family="family-dev"),
