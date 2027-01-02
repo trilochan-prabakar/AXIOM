@@ -4,7 +4,7 @@
 **Project:** AXIOM V4  
 **Document status:** Research-positioning and evidence-boundary document  
 **Prepared:** 2027-01-02  
-**Implementation reference:** `v4-development` frozen head `0fb31d76c94dfd5e6cdd277dac433b2cf1168b77`  
+**Implementation reference:** `v4-development` current verified head `c17a96c54a0427cf7211aceee7163c0896a88dc5`  
 **Research status:** Contribution is specified and implemented as a prototype; empirical validation remains provisional.
 
 ---
@@ -473,7 +473,7 @@ The following items are not required to call the engineering implementation froz
 | Qualifier-sensitive transition taxonomy is implemented | **Yes, heuristically** | Implemented, but empirical diagnostic is weak |
 | Split/merge transitions are implemented | **Yes, as prototype** | Logic and tests exist; current source-disjoint corpus does not evaluate them |
 | Version-specific evidence support and selective revalidation are implemented | **Yes** | Present in V4 implementation and CI |
-| 282 tests passed on frozen head | **Yes** | Recorded successful push and PR workflows |
+| 283 tests passed on current verified head | **Yes** | Current-head push and PR workflows passed on `c17a96c` |
 | V4 generalizes to unseen source domains | **No** | Current source-disjoint labels are provisional and sample is small |
 | V4 outperforms existing methods | **No** | Baseline comparison is limited and not yet fair enough |
 | V4 improves full generated-RAG answer maintenance | **No** | Real-provider experiment not completed |
@@ -481,7 +481,7 @@ The following items are not required to call the engineering implementation froz
 
 ## 10. Final disposition
 
-**Engineering disposition:** V4 implementation is frozen at `0fb31d76c94dfd5e6cdd277dac433b2cf1168b77`, with the latest recorded full CI workflows passing 282 tests.
+**Engineering disposition:** V4 implementation is frozen for this research-closeout pass at `c17a96c54a0427cf7211aceee7163c0896a88dc5`. Current-head push workflow #1188 and PR workflow #1189 both passed; the full pytest suite reported **283 passed, 1 warning**. Dataset validation/evaluation, platform integration checks, PostgreSQL backup/restore and Docker image build also passed. The optional provider-backed answer-maintenance experiment was skipped because provider configuration is absent.
 
 **Research disposition:** the contribution is specified and implemented as a heuristic research prototype. Its empirical effectiveness remains provisional. The current 20-episode source-disjoint diagnostic is weak; the labels are AI-assisted provisional; split/merge are not represented in the test set; fair baseline investigation and real-provider answer-maintenance evaluation remain outstanding.
 
@@ -503,9 +503,9 @@ The following items are not required to call the engineering implementation froz
 - [V4 source-disjoint error analysis](AXIOM_V4_SOURCE_DISJOINT_ERROR_ANALYSIS.md)
 - [V4 blind source-disjoint review packet protocol](AXIOM_V4_BLIND_SOURCE_DISJOINT_REVIEW.md)
 - [V4 dataset provenance and license review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md)
-- [Frozen V4 commit](https://github.com/trilochan-prabakar/AXIOM/commit/0fb31d76c94dfd5e6cdd277dac433b2cf1168b77)
-- [Push CI workflow #1172](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53323001361)
-- [PR CI workflow #1173](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53323006456)
+- [Current verified V4 head](https://github.com/trilochan-prabakar/AXIOM/commit/c17a96c54a0427cf7211aceee7163c0896a88dc5)
+- [Current-head push CI workflow #1188](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335589024)
+- [Current-head PR CI workflow #1189](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335595411)
 - [Open draft PR #3](https://github.com/trilochan-prabakar/AXIOM/pull/3)
 
 ### Research prior art
