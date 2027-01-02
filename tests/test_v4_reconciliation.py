@@ -163,6 +163,23 @@ def test_comparator_no_more_than_is_not_misread_as_negation():
     assert item["relation"] == "FACTUAL_MODIFICATION"
 
 
+def test_signed_numeric_values_are_preserved():
+    claim = represent_claim("The temperature threshold is -5 units.")
+    numeric = next(item for item in claim.qualifiers if item.kind == "numeric")
+    assert numeric.value == "-5 units"
+
+
+def test_thousands_separator_is_not_misread_as_decimal():
+    claim = represent_claim("The service supports 1,200 users.")
+    numeric = next(item for item in claim.qualifiers if item.kind == "numeric")
+    assert numeric.value == "1200 users"
+    item = _single(reconcile_claims(
+        ["The service supports 1,200 users."],
+        ["The service supports 1,500 users."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
+
+
 def test_year_change_is_temporal_not_numeric():
     item = _single(reconcile_claims(
         ["The policy remains active until June 2027."],
