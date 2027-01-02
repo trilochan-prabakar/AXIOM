@@ -101,7 +101,7 @@ Episode p14 is labelled WITHDRAWAL only because it now contains explicit researc
 
 ### Supplemental Python release-history seed (2027-01-02)
 
-`data/v4_python_source_seed.jsonl` adds 11 official Python 3.12/3.13 release-history episodes. These are marked `annotation_status: "ai_assisted_provisional"` and `annotation_method: "assistant_authored_source_derived_transition_label_single_pass"`. They are not part of the earlier 30-episode two-pass consistency pilot. No two-pass agreement or adjudication is claimed for these 11 episodes. They remain development-only and must be independently annotated before they can contribute to human reliability or held-out test claims.
+`data/v4_python_source_seed.jsonl` adds 11 official Python 3.12/3.13 release-history episodes. These are marked `annotation_status: "ai_assisted_provisional"` and `annotation_method: "assistant_authored_source_derived_transition_label_single_pass"`. They are not part of the earlier 30-episode two-pass consistency pilot. No two-pass agreement or adjudication is claimed for these 11 episodes. They remain development-only and must be independently annotated before they can contribute to human reliability or held-out test claims. The first completed CI evaluation scored 0.2963 micro-F1, 0.2000 macro-F1 and 0.3636 exact episode-graph match; these are provisional diagnostic results, not gold-standard performance. The main errors involved low-overlap API-removal pairs, and the candidate-generation correction is being regression-tested separately.
 
 ### Reporting rule
 
