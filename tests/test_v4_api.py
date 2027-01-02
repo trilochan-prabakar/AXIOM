@@ -6,6 +6,62 @@ from axiom.database import make_engine, make_session_factory
 from axiom.models import (Answer, AnswerVersion, Base, Document, DocumentVersion, EvidenceChunk, V4ClaimOccurrence, Workspace, WorkspaceMembership)
 
 
+def test_v4_reconciliation_api_requires_explicit_retirement_context(tmp_path, monkeypatch):
+    engine = make_engine(f"sqlite:///{tmp_path / 'v4-retirement-api.db'}")
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    with factory() as db:
+        user = create_user(db, "v4-retirement@example.test", "long-test-password-123")
+        token, _ = create_session(db, user)
+        workspace = Workspace(name="V4 retirement", slug="v4-retirement")
+        db.add(workspace)
+        db.flush()
+        db.add(WorkspaceMembership(workspace_id=workspace.id, user_id=user.id, role="owner"))
+        answer = Answer(workspace_id=workspace.id, question="Was the feature retired?")
+        db.add(answer)
+        db.flush()
+        first = AnswerVersion(answer_id=answer.id, version_number=1, answer_text="The dashboard exposes CSV export.")
+        second = AnswerVersion(answer_id=answer.id, version_number=2, answer_text="")
+        db.add_all([first, second])
+        db.flush()
+        answer.current_version_id = second.id
+        answer_id, workspace_id, first_id, second_id = answer.id, workspace.id, first.id, second.id
+        db.commit()
+
+    def override_session():
+        with factory() as session:
+            try:
+                yield session
+                session.commit()
+            except BaseException:
+                session.rollback()
+                raise
+
+    monkeypatch.setattr(api, "v3_session_factory", factory)
+    api.app.dependency_overrides[api.get_v3_session] = override_session
+    client = TestClient(api.app)
+    headers = {"Authorization": f"Bearer {token}"}
+    url = f"/v3/workspaces/{workspace_id}/answers/{answer_id}/v4/reconcile"
+    base = {
+        "previous_answer_version_id": first_id,
+        "current_answer_version_id": second_id,
+    }
+    try:
+        omitted = client.post(url, headers=headers, json=base)
+        assert omitted.status_code == 200, omitted.text
+        assert omitted.json()["result"]["transitions"][0]["relation"] == "INCONCLUSIVE"
+
+        explicit = client.post(url, headers=headers, json={
+            **base,
+            "retirement_evidence": {"0": "The current product specification explicitly removes CSV export."},
+        })
+        assert explicit.status_code == 200, explicit.text
+        assert explicit.json()["result"]["transitions"][0]["relation"] == "WITHDRAWAL"
+    finally:
+        api.app.dependency_overrides.pop(api.get_v3_session, None)
+        engine.dispose()
+
+
 def test_v4_reconciliation_api_is_workspace_scoped_and_persistent(tmp_path, monkeypatch):
     engine = make_engine(f"sqlite:///{tmp_path / 'v4-api.db'}")
     Base.metadata.create_all(engine)
