@@ -78,6 +78,7 @@ def main() -> None:
         result = reconcile_claims(
             payload["previous"], payload["current"],
             threshold=args.threshold, ambiguity_margin=args.ambiguity_margin,
+            retirement_evidence=payload.get("retirement_evidence"),
         )
     elif args.command == "v4-benchmark-generate":
         result = write_synthetic_benchmark(args.output)
