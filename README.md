@@ -299,7 +299,7 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 | NIST CSF source-derived cases | 4 | 1.0000 | 1.0000 | 1.0000 |
 | Kubernetes source-derived cases | 6 | 1.0000 | 1.0000 | 1.0000 |
 | Python release-history source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
-| Terraform Kubernetes provider source-derived seed | 8 | 1.0000 | 1.0000 | 1.0000 |
+| Terraform Kubernetes provider source-derived seed | 8 | 1.0000 | 1.0000 | 1.0000 |\n| Combined natural-language development corpus | 49 | 1.0000 | 1.0000 | 1.0000 |
 
 All 49 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python and eight Terraform episodes are AI-assisted provisional. Two same-model, retrospective, non-blind AI review passes cover all 49 episodes, with separate provisional synthesis records for the Python and Terraform additions. This is same-model consistency, not independent annotation or ground truth. CI checks the complete annotation-record bundle. The Python API-removal cases initially exposed a low-overlap matching weakness; the implementation was corrected and regression-tested, and the revised development evaluation matches all 11 provisional Python graphs. These figures are development diagnostics, not held-out generalization results.
 
@@ -314,6 +314,6 @@ The latest completed full PR workflow passed with **260 tests passed and one ups
 
 ### Research limitations
 
-The current scores establish regression consistency only on the available development corpora. The 600-episode collection target, AI-adjudicated source-disjoint sealed natural-language test set, real-provider answer-maintenance experiment run and external independent reproduction remain outstanding. A provider-backed experiment harness is implemented and regression-tested but still requires a configured endpoint/model. Human annotation is not required; AI outputs must retain model/prompt provenance and must not be represented as human ground truth. Heuristic scores are not calibrated probabilities.
+The current scores establish regression consistency only on the available development corpora. The 600-episode collection target remains 49/600 (551 additional source-grounded episodes required). The source-disjoint sealed natural-language test set, real-provider answer-maintenance experiment run, independent model-family review and external independent reproduction remain outstanding. A provider-backed experiment harness is implemented and regression-tested but still requires a configured endpoint/model. Human annotation is not required; AI outputs must retain model/prompt provenance and must not be represented as human ground truth. Heuristic scores are not calibrated probabilities.
 
 PR [#3](https://github.com/trilochan-prabakar/AXIOM/pull/3) remains open and draft. V1–V3 are preserved; V4 has not been merged or released.

@@ -58,7 +58,7 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 | NIST CSF 1.1-to-2.0 source-derived seed | 4 | 1.000 | 1.000 | 1.000 |
 | Kubernetes deprecation source-derived seed | 6 | 1.000 | 1.000 | 1.000 |
 | Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
-| Terraform Kubernetes provider v4.0.0-beta1 seed | 8 | 1.0000 | 1.0000 | 1.0000 |
+| Terraform Kubernetes provider v4.0.0-beta1 seed | 8 | 1.0000 | 1.0000 | 1.0000 |\n| Combined natural-language development corpus | 49 | 1.0000 | 1.0000 | 1.0000 |
 
 The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes, 10 NIST/Kubernetes source-derived episodes, 11 Python release-history episodes and eight Terraform provider release-note episodes are development-only. The Python and Terraform episodes are AI-assisted provisional labels; they are not independent annotations. Their development scores must not be described as independent generalization performance.
 
@@ -133,7 +133,7 @@ The latest full PR CI workflow passed:
 - [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
 - [Earlier push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
-Recorded checks include Python compile, 254-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes/Python/Terraform dataset validation and evaluation, combined 49-episode natural-language evaluation, V3 performance smoke and source-evolution evaluations, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
+Recorded checks include Python compile, 254-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes/Python/Terraform dataset validation and evaluation, combined 49-episode natural-language evaluation (1.0000 micro-F1, macro-F1 and exact graph match on development labels), V3 performance smoke and source-evolution evaluations, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
 
 The single pytest warning is from the installed Starlette TestClient integration: use of `httpx` with `starlette.testclient` is deprecated and the upstream message recommends `httpx2`. It is not a V4 test failure.
 
