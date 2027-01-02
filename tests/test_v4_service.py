@@ -19,6 +19,7 @@ from axiom.models import (
     V4ReconciliationRun,
     V4EvidenceTransition,
     V4RepairCommit,
+    Workspace,
 )
 from axiom.v4_service import AXIOMV4
 
@@ -274,6 +275,39 @@ def test_source_evolution_marks_changed_evidence_stale_and_records_lineage(tmp_p
         run["run_id"], old_doc_version_id, new_doc_version_id,
     )
     assert replay["idempotent_replay"] is True
+    engine.dispose()
+
+
+def test_source_evidence_reconciliation_rejects_cross_workspace_documents(tmp_path):
+    engine, factory, service = _service(tmp_path)
+    with factory() as session:
+        with session.begin():
+            answer_workspace = Workspace(name="Answer workspace", slug="answer-workspace")
+            source_workspace = Workspace(name="Source workspace", slug="source-workspace")
+            session.add_all([answer_workspace, source_workspace])
+            session.flush()
+            answer = Answer(question="What changed?", workspace_id=answer_workspace.id)
+            session.add(answer)
+            session.flush()
+            first_answer = AnswerVersion(answer_id=answer.id, version_number=1, answer_text="The service supports 12 users.")
+            second_answer = AnswerVersion(answer_id=answer.id, version_number=2, answer_text="The service supports 20 users.", parent_version_id=None)
+            session.add_all([first_answer, second_answer])
+            session.flush()
+            second_answer.parent_version_id = first_answer.id
+            answer.current_version_id = second_answer.id
+            answer_id, first_answer_id, second_answer_id = answer.id, first_answer.id, second_answer.id
+            source = Document(name="other-workspace-source", workspace_id=source_workspace.id)
+            session.add(source)
+            session.flush()
+            old_source = DocumentVersion(document_id=source.id, version_number=1, content_hash="a" * 64, content="Old source text.")
+            new_source = DocumentVersion(document_id=source.id, version_number=2, content_hash="b" * 64, content="New source text.")
+            session.add_all([old_source, new_source])
+            session.flush()
+            old_source_id, new_source_id = old_source.id, new_source.id
+
+    run = service.reconcile_answer_versions(answer_id, second_answer_id, first_answer_id)
+    with pytest.raises(ValueError, match="same workspace"):
+        service.reconcile_source_evidence(run["run_id"], old_source_id, new_source_id)
     engine.dispose()
 
 
