@@ -355,23 +355,38 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        combined = set(token for index in candidates for token in tokens(current[index].text))
-        distinct = all(_jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
-                       for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        coverage = _jaccard(tokens(old.text), combined)
-        best_single_coverage = max(
-            (_jaccard(tokens(old.text), tokens(current[index].text)) for index in candidates),
-            default=0.0,
-        )
-        # A structural split must explain materially more prior content than
-        # the best individual target; shared subject words alone are insufficient.
-        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+        old_tokens = set(tokens(old.text))
+        best_group = None
+        # Prefer the smallest qualifying group. This prevents an extra,
+        # merely similar target from being swept into a split after two
+        # targets already explain the predecessor.
+        from itertools import combinations
+        for group_size in range(2, len(candidates) + 1):
+            qualifying = []
+            for group in combinations(candidates, group_size):
+                combined = set(token for index in group for token in tokens(current[index].text))
+                distinct = all(
+                    _jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
+                    for pos, a in enumerate(group) for b in group[pos + 1:]
+                )
+                coverage = _jaccard(old_tokens, combined)
+                best_single_coverage = max(
+                    (_jaccard(old_tokens, tokens(current[index].text)) for index in group),
+                    default=0.0,
+                )
+                if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+                    qualifying.append((coverage, coverage - best_single_coverage, tuple(group)))
+            if qualifying:
+                best_group = max(qualifying, key=lambda item: (item[0], item[1], tuple(-i for i in item[2])))
+                break
+        if best_group is not None:
+            coverage, _, group = best_group
             transitions.append(V4Transition(
-                (old_index,), tuple(candidates), "SPLIT", round(coverage, 4), "heuristic_score",
-                ("multiple target propositions jointly cover prior proposition content",),
+                (old_index,), group, "SPLIT", round(coverage, 4), "heuristic_score",
+                ("smallest qualifying target group jointly covers prior proposition content",),
             ))
             used_old.add(old_index)
-            used_new.update(candidates)
+            used_new.update(group)
 
     # Merge: two or more old propositions are jointly covered by one target proposition.
     for new_index, new in enumerate(current):
