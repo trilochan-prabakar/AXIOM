@@ -86,10 +86,22 @@ def test_dataset_validator_accepts_structural_endpoint_shapes(relation, source, 
     if relation == "WITHDRAWAL":
         row["retirement_context"] = {
             "provenance": "researcher_authored_episode_context",
+            "source_indices": [0],
             "evidence": "The current specification explicitly removes the prior feature.",
         }
 
     assert validate_examples([row])["relation_edge_counts"] == {relation: 1}
+
+
+def test_dataset_validator_rejects_retirement_context_with_invalid_source_indices():
+    row = _episode(relation="WITHDRAWAL", source_indices=[0], target_indices=[])
+    row["retirement_context"] = {
+        "provenance": "researcher_authored_episode_context",
+        "source_indices": [1],
+        "evidence": "The current specification explicitly removes the prior feature.",
+    }
+    with pytest.raises(V4DatasetValidationError, match="out-of-range index"):
+        validate_examples([row])
 
 
 def test_dataset_validator_rejects_withdrawal_without_explicit_retirement_context():
