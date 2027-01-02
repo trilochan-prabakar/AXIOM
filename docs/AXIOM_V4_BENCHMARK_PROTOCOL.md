@@ -153,7 +153,7 @@ Permitted provenance classes must remain distinct:
 
 Do not describe researcher-authored examples as independently sourced. Do not describe any labels as independently adjudicated until the adjudication has actually occurred. Do not include private, confidential or personally identifying source material.
 
-## 8. Split design and leakage prevention
+Public-source reuse and attribution handling for the current 21 source-derived episodes is summarized in [Dataset Provenance and Source-License Review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md). This is not legal advice; page-level third-party marks and final redistribution terms must still be checked.\n\n## 8. Split design and leakage prevention
 
 The benchmark must not split only by entity name while reusing the same sentence templates across partitions.
 
