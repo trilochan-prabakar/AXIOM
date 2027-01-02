@@ -239,3 +239,49 @@ def test_score_rejects_out_of_range_prediction_endpoints():
     prediction = [{"source_indices": [1], "target_indices": [0], "relation": "PARAPHRASE"}]
     with pytest.raises(ValueError, match="out-of-range source index"):
         _scores([example], [prediction])
+
+
+def test_score_rejects_prediction_edges_with_invalid_relation_cardinality():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    example = {"previous": ["A.", "B."], "current": ["C.", "D."], "gold": []}
+    malformed = [
+        ({"source_indices": [], "target_indices": [], "relation": "UNCHANGED"},
+         "one-to-one relation requires exactly one endpoint per side"),
+        ({"source_indices": [0], "target_indices": [0, 1], "relation": "PARAPHRASE"},
+         "one-to-one relation requires exactly one endpoint per side"),
+        ({"source_indices": [0, 1], "target_indices": [0], "relation": "SPLIT"},
+         "SPLIT requires one source and at least two targets"),
+        ({"source_indices": [0], "target_indices": [0], "relation": "MERGE"},
+         "MERGE requires at least two sources and one target"),
+        ({"source_indices": [0], "target_indices": [0], "relation": "NOT_A_RELATION"},
+         "unsupported relation"),
+    ]
+    for edge, message in malformed:
+        with pytest.raises(ValueError, match=message):
+            _scores([example], [[edge]])
+
+
+def test_score_accepts_valid_split_merge_and_withdrawal_new_graphs():
+    from axiom.v4_benchmark import _scores
+
+    split = {
+        "previous": ["A."], "current": ["B.", "C."], "gold": [],
+    }
+    merge = {
+        "previous": ["A.", "B."], "current": ["C."], "gold": [],
+    }
+    withdrawal_new = {
+        "previous": ["A."], "current": ["B."], "gold": [],
+    }
+    assert _scores([split], [[{
+        "source_indices": [0], "target_indices": [0, 1], "relation": "SPLIT",
+    }]])["examples"] == 1
+    assert _scores([merge], [[{
+        "source_indices": [0, 1], "target_indices": [0], "relation": "MERGE",
+    }]])["examples"] == 1
+    assert _scores([withdrawal_new], [[
+        {"source_indices": [0], "target_indices": [], "relation": "WITHDRAWAL"},
+        {"source_indices": [], "target_indices": [0], "relation": "NEW"},
+    ]])["examples"] == 1
