@@ -62,12 +62,39 @@ def validate_annotation_submission(
     packet: Iterable[dict[str, Any]],
     submission: Iterable[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Validate one annotator's submission against a blind packet."""
+    """Validate one annotator's submission against an unchanged blind packet."""
     packet_rows = list(packet)
     submitted_rows = list(submission)
-    expected = {row["episode_id"]: row for row in packet_rows}
-    if len(expected) != len(packet_rows):
-        raise V4DatasetValidationError("packet contains duplicate episode IDs")
+    if not packet_rows:
+        raise V4DatasetValidationError("packet must contain at least one episode")
+    if any(not isinstance(row, dict) for row in packet_rows):
+        raise V4DatasetValidationError("packet rows must be objects")
+    expected: dict[str, dict[str, Any]] = {}
+    packet_annotators: set[str] = set()
+    for row in packet_rows:
+        episode_id = row.get("episode_id")
+        if not isinstance(episode_id, str) or not episode_id.strip():
+            raise V4DatasetValidationError("packet episode_id must be a non-empty string")
+        if episode_id in expected:
+            raise V4DatasetValidationError("packet contains duplicate episode IDs")
+        if row.get("packet_version") != PACKET_VERSION:
+            raise V4DatasetValidationError(f"{episode_id}: unsupported packet_version")
+        if not isinstance(row.get("episode_sha256"), str) or len(row["episode_sha256"]) != 64:
+            raise V4DatasetValidationError(f"{episode_id}: invalid episode_sha256")
+        annotator = row.get("annotator_id")
+        if not isinstance(annotator, str) or not annotator.strip():
+            raise V4DatasetValidationError(f"{episode_id}: packet annotator_id is required")
+        packet_annotators.add(annotator)
+        if row.get("gold") is not None:
+            raise V4DatasetValidationError(f"{episode_id}: original packet must not contain gold labels")
+        if not isinstance(row.get("previous"), list) or not isinstance(row.get("current"), list):
+            raise V4DatasetValidationError(f"{episode_id}: packet claims must be lists")
+        expected[episode_id] = row
+    if len(packet_annotators) != 1:
+        raise V4DatasetValidationError("packet must target exactly one annotator_id")
+
+    if any(not isinstance(row, dict) for row in submitted_rows):
+        raise V4DatasetValidationError("submission rows must be objects")
     submitted_ids = [row.get("episode_id") for row in submitted_rows]
     if len(submitted_ids) != len(set(submitted_ids)):
         raise V4DatasetValidationError("submission contains duplicate episode IDs")
@@ -78,11 +105,9 @@ def validate_annotation_submission(
             f"submission episode coverage mismatch; missing={missing}, extra={extra}"
         )
 
-    annotators = set()
+    annotators: set[str] = set()
     adapted = []
     for row in submitted_rows:
-        if not isinstance(row, dict):
-            raise V4DatasetValidationError("submission rows must be objects")
         episode_id = row["episode_id"]
         source = expected[episode_id]
         if row.get("packet_version") != PACKET_VERSION:
@@ -92,9 +117,12 @@ def validate_annotation_submission(
         annotator = row.get("annotator_id")
         if not isinstance(annotator, str) or not annotator.strip():
             raise V4DatasetValidationError(f"{episode_id}: annotator_id is required")
+        if annotator != source["annotator_id"]:
+            raise V4DatasetValidationError(f"{episode_id}: annotator_id does not match packet")
         annotators.add(annotator)
-        if row.get("source_group") != source["source_group"] or row.get("scenario_family") != source["scenario_family"]:
-            raise V4DatasetValidationError(f"{episode_id}: packet context was modified")
+        for field in ("source_group", "scenario_family", "split", "provenance", "previous", "current", "source"):
+            if row.get(field) != source.get(field):
+                raise V4DatasetValidationError(f"{episode_id}: packet field {field} was modified")
         qualifiers = row.get("qualifier_assessments", [])
         if not isinstance(qualifiers, list):
             raise V4DatasetValidationError(f"{episode_id}: qualifier_assessments must be a list")
@@ -103,9 +131,8 @@ def validate_annotation_submission(
                 raise V4DatasetValidationError(f"{episode_id}: qualifier assessment must be an object")
             if item.get("side") not in {"previous", "current"}:
                 raise V4DatasetValidationError(f"{episode_id}: invalid qualifier side")
-            claim_key = item["side"]
             index = item.get("claim_index")
-            if type(index) is not int or not 0 <= index < len(source[claim_key]):
+            if type(index) is not int or not 0 <= index < len(source[item["side"]]):
                 raise V4DatasetValidationError(f"{episode_id}: qualifier claim_index out of range")
             if item.get("family") not in QUALIFIER_FAMILIES:
                 raise V4DatasetValidationError(f"{episode_id}: unsupported qualifier family")
@@ -114,6 +141,8 @@ def validate_annotation_submission(
             span = item.get("span")
             if item["status"] == "OBSERVED" and (not isinstance(span, str) or not span.strip()):
                 raise V4DatasetValidationError(f"{episode_id}: OBSERVED qualifier requires an exact span")
+            if span is not None and (not isinstance(span, str) or not span.strip()):
+                raise V4DatasetValidationError(f"{episode_id}: qualifier span must be non-empty text")
         edges = row.get("gold")
         if not isinstance(edges, list) or not edges:
             raise V4DatasetValidationError(f"{episode_id}: gold transition edges are required")
@@ -129,8 +158,6 @@ def validate_annotation_submission(
             "gold": edges,
         })
     validate_examples(adapted)
-    if len(annotators) != 1:
-        raise V4DatasetValidationError("one submission must contain exactly one annotator_id")
     return {
         "episodes": len(adapted),
         "annotator_id": next(iter(annotators)),
