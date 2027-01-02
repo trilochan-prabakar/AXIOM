@@ -2,7 +2,7 @@
 
 **Research title:** Qualifier-Sensitive Claim-Lineage Reconciliation for Persistent RAG Answers under Source Evolution.  
 **Protocol version:** 0.2  
-**Status:** Protocol updated after the 30-episode development pilot and AI-assisted review. The 600-episode collection target and independent/sealed evaluation requirements remain unmet.  
+**Status:** Protocol updated after the 30-episode development pilot and AI-assisted review. The 600-episode collection target and source-disjoint sealed evaluation requirements remain unmet. AI annotation and AI adjudication are the accepted annotation workflow; human annotators are not a project prerequisite.  
 **Target branch:** `v4-development`
 
 ## 1. Purpose
@@ -169,32 +169,21 @@ The test set must not be used to choose thresholds, features, prompts, model ver
 
 ## 9. Annotation and adjudication
 
-### Human annotation path
+### AI-first annotation and adjudication path
 
-1. Publish and version this guideline before annotation.
-2. Train annotators on development examples only.
-3. Have at least two annotators independently label each calibration and test episode without seeing model predictions or each other's labels.
-4. Record raw annotations before adjudication.
-5. Adjudicate disagreements using a third reviewer or documented consensus procedure.
-6. Preserve both original labels, the adjudicated label, disagreement category and rationale.
-7. Report raw agreement and an appropriate chance-corrected agreement statistic, with confidence intervals where feasible.
+Human annotators are not required. The benchmark uses AI annotation as its default reference-labeling workflow, with explicit provenance and adjudication controls.
 
-### AI-assisted provisional path
+1. Freeze and hash the episode corpus, canonical taxonomy and annotation guideline before annotation.
+2. Generate two blind annotation packets that exclude existing labels, AXIOM predictions and model evaluation outputs.
+3. Run two separately prompted AI annotation passes. Prefer distinct model families/providers where available. If only one model family is used, treat the result as same-model consistency, not independent model agreement.
+4. Preserve both raw outputs immutably. Record model/provider/version, prompt hash, run timestamp, decoding parameters where available, corpus revision/hash and whether prior labels, implementation details or predictions were visible.
+5. Compare complete transition graphs, endpoint indices, relation labels and qualifier assessments. Report exact episode-graph agreement, per-relation disagreement and adjudication rate. Cohen's kappa may be reported as a descriptive nominal statistic but is not evidence of semantic correctness.
+6. Run a separately prompted AI adjudication pass on disagreements. The adjudicator receives the episode text, guideline and competing labels, but not AXIOM predictions. It must provide an evidence-linked rationale for the selected graph or retain INCONCLUSIVE when evidence is insufficient.
+7. Preserve the raw passes and adjudication output as separate immutable artifacts. The adjudicated dataset must retain per-episode annotation status and method metadata.
+8. Mark AI-produced labels `annotation_status: "ai_assisted_provisional"` and record `annotation_method`. Never mark AI outputs as human-independent annotations or human-adjudicated labels.
+9. Freeze a source-disjoint test partition before method/threshold selection. The AI reference labels for that partition must be generated without access to AXIOM predictions, development labels or test scores. Evaluate once after the method is frozen; any test-driven change requires a new holdout.
 
-When independent human reviewers are unavailable, two separately phrased AI review passes may be used for engineering consistency checks. This path is **not** a substitute for independent human annotation or independent ground truth.
-
-- Freeze the corpus revision, taxonomy and annotation guideline before each pass.
-- Record model identifier/family, prompt version, run date, decoding settings where available, corpus revision and whether the model saw existing labels or prior outputs.
-- Preserve both raw pass files and a separate adjudication record.
-- Report exact episode-graph agreement and nominal Cohen's kappa as same-model consistency only.
-- Explicitly disclose shared model/context, prior label visibility and lack of blinding.
-- Do not call the result independent inter-annotator reliability or sealed test performance.
-- Keep researcher labels authoritative unless a separately documented adjudication changes them.
-- For episodes whose labels are produced only through this provisional AI-assisted path, set `annotation_status` to `ai_assisted_provisional`; do not label them `researcher_labelled`, `independently_annotated` or `adjudicated` unless those conditions actually apply. Record `annotation_method` and retain both raw passes plus the adjudication record.
-
-The current AI-assisted pilot contains 30 development episodes (20 researcher-authored, four NIST source-derived and six Kubernetes source-derived). Two same-model passes agree on 30/30 episode graphs (100%; nominal kappa 1.0). The assistant had already inspected the repository labels and implementation, so this is an internal consistency check only. See `research/v4_ai_annotation_agreement.json` and `research/v4_ai_annotation_adjudication.json`.
-
-Adjudicators must not see AXIOM predictions before initial human decisions are locked. AI-assisted passes must be kept separate from human annotation records.
+The resulting reference set is called **AI-adjudicated reference labels**. It is not human ground truth. If two passes share a model family or context, disclose that dependence. This protocol removes the need for human annotators but does not remove the need for independent source separation, provenance, reproducibility or leakage controls.
 
 
 ## 10. Required baseline fairness
