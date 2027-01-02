@@ -298,7 +298,8 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 | Researcher-authored pilot | 20 | 1.0000 | 1.0000 | 1.0000 |
 | NIST CSF source-derived cases | 4 | 1.0000 | 1.0000 | 1.0000 |
 | Kubernetes source-derived cases | 6 | 1.0000 | 1.0000 | 1.0000 |
-| Python release-history source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |\n| Terraform Kubernetes provider source-derived seed | 8 | Pending CI | Pending CI | Pending CI |
+| Python release-history source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
+| Terraform Kubernetes provider source-derived seed | 8 | Pending CI | Pending CI | Pending CI |
 
 All 49 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python and eight Terraform episodes are AI-assisted provisional. Two same-model, retrospective, non-blind AI review passes cover all 49 episodes, with separate provisional synthesis records for the Python and Terraform additions. This is same-model consistency, not independent annotation or ground truth. CI checks the complete annotation-record bundle. The Python API-removal cases initially exposed a low-overlap matching weakness; the implementation was corrected and regression-tested, and the revised development evaluation matches all 11 provisional Python graphs. These figures are development diagnostics, not held-out generalization results.
 
