@@ -8,9 +8,9 @@
 
 ## Executive status
 
-The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The full CI run completed successfully with **250 tests passed and one upstream Starlette deprecation warning**. The synthetic benchmark, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes all report perfect transition-graph metrics on their current datasets.
+The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed CI run (#843) passed with **251 tests passed and one upstream Starlette deprecation warning**. The run is linked below. The synthetic benchmark, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes all report perfect transition-graph metrics on their current datasets.
 
-This is an engineering and development-evaluation result, not a publication-ready research validation. The 30 natural-language episodes are all development-only and researcher-labelled. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
+This is an engineering and development-evaluation result, not a publication-ready research validation. The original 30 natural-language episodes are all development-only and researcher-labelled; the new 11-episode Python release-history seed is development-only and AI-assisted provisional. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
 
 ## Implemented system
 
@@ -56,8 +56,9 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 | Researcher-authored pilot | 20 | 1.000 | 1.000 | 1.000 |
 | NIST CSF 1.1-to-2.0 source-derived seed | 4 | 1.000 | 1.000 | 1.000 |
 | Kubernetes deprecation source-derived seed | 6 | 1.000 | 1.000 | 1.000 |
+| Python 3.12/3.13 source-derived seed | 11 | Pending CI evaluation | Pending CI evaluation | Pending CI evaluation |
 
-The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 pilot episodes and 10 public-source-derived episodes are development-only. Their scores must not be described as independent generalization performance.
+The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes and the 10 original NIST/Kubernetes source-derived episodes are development-only. An additional 11 Python release-history episodes have been added as AI-assisted provisional development labels; they are not independent annotations and are pending CI evaluation. Their scores must not be described as independent generalization performance.
 
 ### Controlled-fixture baseline comparison
 
@@ -100,12 +101,20 @@ Both passes were produced by the same assistant model in a shared workflow after
 
 The full CI workflow passed:
 
-- [PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
-- [Push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
+- [Push workflow #843](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275237271) — **passed; 251 tests passed, 1 warning**.
+- [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Earlier push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
 Recorded checks include Python compile, 250-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes dataset validation and evaluation, V3 performance smoke and source-evolution evaluations, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
 
 The single pytest warning is from the installed Starlette TestClient integration: use of `httpx` with `starlette.testclient` is deprecated and the upstream message recommends `httpx2`. It is not a V4 test failure.
+
+
+## Python release-history source-derived seed (added 2027-01-02)
+
+A new 11-episode dataset, `data/v4_python_source_seed.jsonl`, covers official Python 3.12 and 3.13 release-history transitions: `distutils`, `asynchat`, `asyncore`, `imp`, `configparser` API removals, PEP 594 module removals, `2to3`/`lib2to3`, `tkinter.tix`, `locale.resetlocale`, and legacy `typing` namespaces. The sources are the official Python documentation pages for [Python 3.12](https://docs.python.org/3.12/whatsnew/3.12.html) and [Python 3.13](https://docs.python.org/3.13/whatsnew/3.13.html).
+
+These 11 labels are explicitly marked `ai_assisted_provisional` with `annotation_method` metadata. They were authored as a single provisional pass and have **not** received the two-pass consistency review, independent human annotation or adjudication. They remain development-only. The new CI workflow validates and evaluates this dataset and publishes its manifest/evaluation outputs; no performance result should be stated until that workflow completes.
 
 ## Research-validity limitations and remaining work
 
