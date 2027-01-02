@@ -273,3 +273,8 @@ Every generated dataset manifest must report, separately for development, calibr
 - the number of distinct case-folded, whitespace-normalized claim strings.
 
 The manifest also reports corpus-wide unique source-group and source-URL totals. A zero count means the partition contains no values of that kind; it must not be interpreted as a successful held-out evaluation. These counts complement the validator's cross-partition overlap rejection for declared source groups, scenario families, canonical source URLs and normalized claim text. They do not establish semantic source independence, detect every paraphrase/template overlap, validate source facts or establish label correctness.
+
+
+## 14. Initial source-disjoint test seed
+
+A six-episode OpenSSL 3.0 migration seed is assigned to the `test` partition and is stored separately at `data/v4_openssl_source_disjoint_test.jsonl`. Its source group and official source URL do not occur in the current development corpus. The seed is AI-assisted provisional, not independently adjudicated; do not call it a sealed gold test set or report its scores as independent generalization. The repository regression suite validates the combined development-plus-test corpus with cross-partition checks for declared source groups, scenario families, canonical source URLs and normalized claim text. Semantic source independence, factual review and independent annotation remain open requirements.
