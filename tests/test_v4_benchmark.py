@@ -306,7 +306,7 @@ def test_score_accepts_one_sided_inconclusive_abstentions():
     prediction = [
         {"source_indices": [0], "target_indices": [], "relation": "INCONCLUSIVE"},
         {"source_indices": [], "target_indices": [0], "relation": "INCONCLUSIVE"},
-        {"source_indices": [1], "target_indices": [1], "relation": "INCONCLUSIVE"},
+        {"source_indices": [1], "target_indices": [], "relation": "INCONCLUSIVE"},
         {"source_indices": [], "target_indices": [1], "relation": "INCONCLUSIVE"},
     ]
     assert _scores([example], [prediction])["micro_f1"] == 0.0
