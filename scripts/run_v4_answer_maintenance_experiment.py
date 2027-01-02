@@ -30,6 +30,7 @@ DEFAULT_INPUTS = [
     ROOT / "data/v4_public_source_seed.jsonl",
     ROOT / "data/v4_kubernetes_source_seed.jsonl",
     ROOT / "data/v4_python_source_seed.jsonl",
+    ROOT / "data/v4_terraform_provider_seed.jsonl",
 ]
 PROMPT_VERSION = "axiom-v4-answer-maintenance-e2e-v1"
 
