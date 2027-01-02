@@ -216,3 +216,26 @@ def test_natural_language_seed_is_not_reported_as_controlled_synthetic():
     assert result["examples"] == 8
     assert "no calibration or sealed test partition" in result["split_design"]
     assert result["pooled_metrics_scope"] == "development_diagnostic_only_not_held_out_test_result"
+
+def test_score_rejects_duplicate_prediction_edges_instead_of_deduplicating():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    example = {
+        "previous": ["A claim."],
+        "current": ["A claim."],
+        "gold": [{"source_indices": [0], "target_indices": [0], "relation": "UNCHANGED"}],
+    }
+    edge = {"source_indices": [0], "target_indices": [0], "relation": "UNCHANGED"}
+    with pytest.raises(ValueError, match="reuses a source endpoint"):
+        _scores([example], [[edge, dict(edge)]])
+
+
+def test_score_rejects_out_of_range_prediction_endpoints():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    example = {"previous": ["A."], "current": ["B."], "gold": []}
+    prediction = [{"source_indices": [1], "target_indices": [0], "relation": "PARAPHRASE"}]
+    with pytest.raises(ValueError, match="out-of-range source index"):
+        _scores([example], [prediction])
