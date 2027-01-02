@@ -84,6 +84,15 @@ def test_llm_judge_baseline_is_explicitly_opt_in_and_reported(monkeypatch):
     assert "llm_as_judge" in result["methods"]
 
 
+def test_score_rejects_prediction_count_mismatch_instead_of_truncating():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    examples = [{"gold": [{"source_indices": [0], "target_indices": [0], "relation": "UNCHANGED"}]}]
+    with pytest.raises(ValueError, match="one prediction graph per example"):
+        _scores(examples, [])
+
+
 def test_macro_f1_penalizes_predicted_only_relation_labels():
     from axiom.v4_benchmark import _scores
 
