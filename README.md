@@ -298,7 +298,7 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 | NIST CSF source-derived cases | 4 | 100% |
 | Kubernetes source-derived cases | 6 | 100% |
 
-The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, 100% unaffected-content preservation, 100% changed-claim repair accuracy and zero unsupported introductions. It processes 10 proxy claims compared with 20 for the full-regeneration baseline.
+The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, 100% unaffected-content preservation, 100% changed-claim repair accuracy and zero unsupported introductions. It processes 10 proxy claims compared with 20 for the full-regeneration baseline. The simple claim-level fuzzy selective baseline also reaches 100% on all correctness metrics and processes the same 10 claims, so AXIOM shows no advantage over that baseline on this proxy.
 
 The 30 natural-language episodes are all development-only. Two separately phrased AI-assisted review passes agree on 30/30 episode graphs, but both were produced by the same assistant model after it had inspected the researcher labels and implementation. This is a consistency check, not independent human annotation or independent ground truth. The 85-example synthetic fixture has development/calibration/test partitions but is reported as diagnostic, not as a held-out generalization result.
 
