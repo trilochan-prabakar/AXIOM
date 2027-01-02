@@ -79,7 +79,8 @@ def validate_annotation_submission(
             raise V4DatasetValidationError("packet contains duplicate episode IDs")
         if row.get("packet_version") != PACKET_VERSION:
             raise V4DatasetValidationError(f"{episode_id}: unsupported packet_version")
-        if not isinstance(row.get("episode_sha256"), str) or len(row["episode_sha256"]) != 64:
+        digest = row.get("episode_sha256")
+        if not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
             raise V4DatasetValidationError(f"{episode_id}: invalid episode_sha256")
         annotator = row.get("annotator_id")
         if not isinstance(annotator, str) or not annotator.strip():
@@ -96,6 +97,8 @@ def validate_annotation_submission(
     if any(not isinstance(row, dict) for row in submitted_rows):
         raise V4DatasetValidationError("submission rows must be objects")
     submitted_ids = [row.get("episode_id") for row in submitted_rows]
+    if any(not isinstance(episode_id, str) or not episode_id.strip() for episode_id in submitted_ids):
+        raise V4DatasetValidationError("submission episode_id must be a non-empty string")
     if len(submitted_ids) != len(set(submitted_ids)):
         raise V4DatasetValidationError("submission contains duplicate episode IDs")
     if set(submitted_ids) != set(expected):
