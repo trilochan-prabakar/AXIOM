@@ -62,8 +62,28 @@ def build_annotation_packet(
 def validate_annotation_submission(
     packet: Iterable[dict[str, Any]],
     submission: Iterable[dict[str, Any]],
+    *,
+    annotation_status: str = "independently_annotated",
+    annotation_method: str | None = None,
 ) -> dict[str, Any]:
-    """Validate one annotator's submission against an unchanged blind packet."""
+    """Validate a submission and preserve its declared annotation provenance.
+
+    AI workflows must explicitly pass ``ai_assisted_provisional`` and a method
+    description. Structural validation never proves semantic correctness or
+    annotator/model independence.
+    """
+    allowed_statuses = {"researcher_labelled", "independently_annotated", "adjudicated", "ai_assisted_provisional"}
+    if annotation_status not in allowed_statuses:
+        raise V4DatasetValidationError("unsupported annotation_status")
+    if annotation_status == "ai_assisted_provisional" and (
+        not isinstance(annotation_method, str) or not annotation_method.strip()
+    ):
+        raise V4DatasetValidationError("AI-assisted provisional submissions require annotation_method")
+    if annotation_method is not None and (
+        not isinstance(annotation_method, str) or not annotation_method.strip()
+    ):
+        raise V4DatasetValidationError("annotation_method must be non-empty text")
+
     packet_rows = list(packet)
     submitted_rows = list(submission)
     if not packet_rows:
@@ -157,7 +177,8 @@ def validate_annotation_submission(
             "source_group": source["source_group"],
             "scenario_family": source["scenario_family"],
             "retirement_context": source.get("retirement_context"),
-            "annotation_status": "independently_annotated",
+            "annotation_status": annotation_status,
+            "annotation_method": annotation_method,
             "previous": source["previous"],
             "current": source["current"],
             "gold": edges,
@@ -166,6 +187,8 @@ def validate_annotation_submission(
     return {
         "episodes": len(adapted),
         "annotator_id": next(iter(annotators)),
+        "annotation_status": annotation_status,
+        "annotation_method": annotation_method,
         "qualifier_assessments": sum(len(row.get("qualifier_assessments", [])) for row in submitted_rows),
         "structural_validation_passed": True,
         "semantic_correctness_verified": False,
