@@ -136,7 +136,9 @@ def test_source_explicit_supersession_cues_are_recognized():
         ("CSF 1.1 identifies the access-control category as PR.AC.", "CSF 2.0 moves PR.AC to the revised and re-sequenced PR.AA category."),
     )
     for previous, current in cases:
-        item = _single(reconcile_claims([previous], [current]))
+        result = reconcile_claims([previous], [current])
+        assert len(result["transitions"]) == 1, (previous, current, result)
+        item = result["transitions"][0]
         assert item["relation"] == "SUPERSESSION", (previous, current, item)
 
 
