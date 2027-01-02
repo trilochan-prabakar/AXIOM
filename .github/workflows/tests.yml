@@ -67,6 +67,10 @@ jobs:
         run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_kubernetes_source_seed.jsonl --manifest-output /tmp/axiom-v4-kubernetes-manifest.json
       - name: Evaluate V4 Kubernetes source-derived development dataset
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_kubernetes_source_seed.jsonl --output /tmp/axiom-v4-kubernetes-evaluation.json
+      - name: Validate V4 Python source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_python_source_seed.jsonl --manifest-output /tmp/axiom-v4-python-manifest.json
+      - name: Evaluate V4 Python source-derived development dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_python_source_seed.jsonl --output /tmp/axiom-v4-python-evaluation.json
       - name: Publish V4 benchmark and development-corpus evaluation artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +84,8 @@ jobs:
             /tmp/axiom-v4-nist-evaluation.json
             /tmp/axiom-v4-kubernetes-manifest.json
             /tmp/axiom-v4-kubernetes-evaluation.json
+            /tmp/axiom-v4-python-manifest.json
+            /tmp/axiom-v4-python-evaluation.json
           if-no-files-found: error
       - name: Run V3 retrieval performance smoke benchmark
         run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/axiom-v3-performance.json
