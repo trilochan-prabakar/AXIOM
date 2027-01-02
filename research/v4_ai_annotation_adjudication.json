@@ -29,7 +29,7 @@
       ],
       "relation": "PARAPHRASE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The surface wording differs, but the proposition and its material qualifiers are preserved. Pass B: Only expression changes; the asserted state appears equivalent. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p02",
@@ -41,7 +41,7 @@
       ],
       "relation": "UNCHANGED",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The asserted content and all visible qualifiers remain the same. Pass B: No proposition-level difference is visible across the two versions. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p03",
@@ -53,7 +53,7 @@
       ],
       "relation": "REFINEMENT",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement adds compatible specificity while retaining the earlier proposition. Pass B: The new wording is more specific without negating the prior assertion. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p04",
@@ -65,7 +65,7 @@
       ],
       "relation": "QUALIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement narrows or conditions when, where, or to whom the proposition applies. Pass B: A scope or condition-bearing detail changes the circumstances under which the claim holds. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p05",
@@ -77,7 +77,7 @@
       ],
       "relation": "FACTUAL_MODIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: A factual attribute or value changes between the two versions. Pass B: The versions assert different values or factual attributes. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p06",
@@ -89,7 +89,7 @@
       ],
       "relation": "FACTUAL_MODIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: A factual attribute or value changes between the two versions. Pass B: The versions assert different values or factual attributes. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p07",
@@ -101,7 +101,7 @@
       ],
       "relation": "QUALIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement narrows or conditions when, where, or to whom the proposition applies. Pass B: A scope or condition-bearing detail changes the circumstances under which the claim holds. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p08",
@@ -113,7 +113,7 @@
       ],
       "relation": "QUALIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement narrows or conditions when, where, or to whom the proposition applies. Pass B: A scope or condition-bearing detail changes the circumstances under which the claim holds. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p09",
@@ -125,7 +125,7 @@
       ],
       "relation": "POLARITY_OR_MODALITY_CHANGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The deontic or modal force changes, altering what is permitted or required. Pass B: The obligation/permission or polarity represented by the claim has changed. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p10",
@@ -137,7 +137,7 @@
       ],
       "relation": "CONTRADICTION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The two statements make incompatible assertions under the same stated scope. Pass B: Both claims cannot hold for the same subject and conditions as stated. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p11",
@@ -149,7 +149,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later version explicitly replaces, retires, or renames the earlier representation. Pass B: The current representation is identified as the successor to the earlier one. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p12",
@@ -162,7 +162,7 @@
       ],
       "relation": "SPLIT",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: One earlier claim is represented by multiple later claims whose combined content accounts for it. Pass B: The earlier proposition's content is distributed across multiple current propositions. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p13",
@@ -175,7 +175,7 @@
       ],
       "relation": "MERGE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: Multiple earlier claims are combined into one later claim while retaining their content. Pass B: The current proposition consolidates content that appeared in separate earlier propositions. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p14",
@@ -185,7 +185,7 @@
       "target_indices": [],
       "relation": "WITHDRAWAL",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. The episode now carries explicit researcher-supplied retirement_context for source index 0; this makes the basis visible to the evaluator but does not independently verify the removal event."
+      "rationale": "Pass A: The earlier claim has no corresponding current claim and the episode is presented as a removal. Pass B: The prior proposition is absent from the current claim set in this removal episode. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p15",
@@ -195,7 +195,7 @@
       ],
       "relation": "NEW",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The current claim has no predecessor in the supplied previous-claim set. Pass B: The current proposition is introduced without a matching prior claim in this episode. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p16",
@@ -207,7 +207,7 @@
       ],
       "relation": "INCONCLUSIVE",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The available wording does not establish whether the changed expression preserves the same truth conditions. Pass B: The vague duration terms cannot be safely equated or distinguished from the text alone. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p17",
@@ -219,7 +219,7 @@
       ],
       "relation": "QUALIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement narrows or conditions when, where, or to whom the proposition applies. Pass B: A scope or condition-bearing detail changes the circumstances under which the claim holds. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p18",
@@ -231,7 +231,7 @@
       ],
       "relation": "FACTUAL_MODIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes agree that the maintenance-window start time changes from 01:00 UTC to 02:00 UTC. The clock-time value is material."
+      "rationale": "Pass A: The maintenance-window start time changes from 01:00 UTC to 02:00 UTC; this is a changed clock-time value, not a wording-only revision. Pass B: The stated maintenance start time advances from 01:00 UTC to 02:00 UTC, changing the proposition's clock-time value. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p19",
@@ -243,7 +243,7 @@
       ],
       "relation": "CONTRADICTION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The two statements make incompatible assertions under the same stated scope. Pass B: Both claims cannot hold for the same subject and conditions as stated. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "p20",
@@ -255,7 +255,7 @@
       ],
       "relation": "REFINEMENT",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Pass A: The later statement adds compatible specificity while retaining the earlier proposition. Pass B: The new wording is more specific without negating the prior assertion. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "nist-csf11-20-prip-split-001",
@@ -269,7 +269,7 @@
       ],
       "relation": "SPLIT",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The NIST CSF transition explicitly distributes former PR.IP subcategories across Govern, Identify and Protect; the three targets are the split representation."
+      "rationale": "Pass A: NIST describes the former PR.IP subcategories as decomposed across the Govern, Identify and Protect functions; the three current claims represent distinct destinations for the earlier content. Pass B: The former PR.IP content is distributed among three distinct CSF 2.0 functions: Govern, Identify and Protect. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "nist-csf11-20-prac-supersession-001",
@@ -281,7 +281,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "NIST explicitly moves PR.AC to the revised and re-sequenced PR.AA category."
+      "rationale": "Pass A: NIST explicitly moves the former PR.AC category to the revised and re-sequenced PR.AA category, replacing the old category identifier. Pass B: The current CSF category is explicitly the successor to PR.AC under the revised identifier PR.AA. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "nist-csf11-20-govern-new-001",
@@ -291,7 +291,7 @@
       ],
       "relation": "NEW",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "NIST identifies Govern as a new CSF 2.0 function with no CSF 1.1 predecessor."
+      "rationale": "Pass A: NIST identifies Govern as a new CSF 2.0 function, with no predecessor function in CSF 1.1. Pass B: Govern is explicitly described as a newly added CSF 2.0 function rather than a renamed earlier function. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "nist-csf11-20-prds3-move-001",
@@ -303,7 +303,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "NIST explicitly maps the former PR.DS-3 meaning to ID.AM-08."
+      "rationale": "Pass A: NIST explicitly carries the former PR.DS-3 meaning into ID.AM-08, replacing the earlier subcategory location. Pass B: The source maps the prior PR.DS-3 meaning to ID.AM-08 in CSF 2.0, indicating supersession of the old identifier. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-cronjob-api-retirement-001",
@@ -315,7 +315,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The batch/v1beta1 CronJob API is no longer served; batch/v1 is its supported successor."
+      "rationale": "Pass A: The batch/v1beta1 CronJob API is no longer served; batch/v1 is the supported successor representation. Pass B: The old batch/v1beta1 CronJob API stops being served and batch/v1 is identified as its successor. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-hpa-field-decomposition-001",
@@ -328,7 +328,7 @@
       ],
       "relation": "SPLIT",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The former targetAverageUtilization setting is represented by target.averageUtilization and target.type=Utilization."
+      "rationale": "Pass A: The former targetAverageUtilization field is decomposed into target.averageUtilization and target.type=Utilization, requiring both current fields to represent the old setting. Pass B: The old combined targetAverageUtilization setting is represented by two current fields, so the transition is one-to-many. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-event-field-rename-001",
@@ -340,7 +340,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The Kubernetes migration guide explicitly renames involvedObject to regarding."
+      "rationale": "Pass A: The Kubernetes migration guide explicitly renames the Event involvedObject field to regarding. Pass B: The source explicitly identifies involvedObject as renamed to regarding in the current Event API. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-psp-replacement-001",
@@ -352,7 +352,7 @@
       ],
       "relation": "SUPERSESSION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The old PodSecurityPolicy mechanism is removed and users are directed to Pod Security Admission or an alternative webhook."
+      "rationale": "Pass A: The PodSecurityPolicy API and admission controller are removed, and the guide directs users to Pod Security Admission or an alternative webhook. Pass B: The prior PodSecurityPolicy mechanism is retired and replaced by the recommended Pod Security Admission path. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-pdb-empty-selector-reversal-001",
@@ -364,7 +364,7 @@
       ],
       "relation": "CONTRADICTION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The same empty selector changes from selecting no pods in policy/v1beta1 to all namespace pods in policy/v1."
+      "rationale": "Pass A: For the same empty selector, policy/v1beta1 selects no pods while policy/v1 selects all namespace pods; the versioned semantics are incompatible. Pass B: The version-qualified behavior reverses: an empty selector means no pods in policy/v1beta1 but all namespace pods in policy/v1. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     },
     {
       "episode_id": "k8s-webhook-default-change-001",
@@ -376,7 +376,7 @@
       ],
       "relation": "FACTUAL_MODIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "The documented default failurePolicy changes from Ignore to Fail."
+      "rationale": "Pass A: The documented default admission-webhook failurePolicy changes from Ignore to Fail, a material factual-value change. Pass B: The source records a default-value change from Ignore to Fail for admission webhook failurePolicy. Both passes agree on the edge graph; the original researcher label is retained as provisional consensus, not independent ground truth."
     }
   ],
   "limitations": [
@@ -387,5 +387,5 @@
     "The p14 episode now carries a separate retirement_context field mapped to prior claim index 0. Its provenance is researcher-authored episode context, not independently sourced evidence.",
     "The closeout rationale refresh aligns the existing AI-review record with the current corpus wording; it is not an additional independent annotation run."
   ],
-  "reviewed_revision": "2027-01-02 closeout: source-derived rationale refresh; labels unchanged"
+  "reviewed_revision": "2027-01-02 closeout: per-episode pass rationales retained alongside same-model consensus; researcher labels remain authoritative"
 }
