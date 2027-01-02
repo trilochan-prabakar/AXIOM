@@ -132,7 +132,7 @@ def test_framework_and_namespace_references_are_not_geographic_qualifiers():
 def test_source_explicit_supersession_cues_are_recognized():
     cases = (
         ("The Event uses the involvedObject field.", "The Event field involvedObject was renamed to regarding."),
-        ("Kubernetes serves CronJob through batch/v1beta1.", "The batch/v1beta1 CronJob API stopped being served; clients must use batch/v1."),
+        ("Kubernetes serves CronJob through batch/v1beta1.", "The batch/v1beta1 CronJob API was deprecated and stopped being served, with batch/v1 as its supported successor."),
         ("CSF 1.1 identifies the access-control category as PR.AC.", "CSF 2.0 moves PR.AC to the revised and re-sequenced PR.AA category."),
     )
     for previous, current in cases:
@@ -168,7 +168,7 @@ def test_paraphrase_without_qualifier_change_retains_lineage():
         ["The portal is available on weekdays."],
         ["Weekday portal access is available."],
     ))
-    assert item["relation"] in {"PARAPHRASE", "REFINEMENT"}
+    assert item["relation"] in {"PARAPHRASE", "REFINEMENT"}, item
 
 
 def test_split_is_structural_not_forced_to_one_to_one():
@@ -478,9 +478,10 @@ def test_qualifier_assessment_change_is_not_misreported_as_semantic_qualificatio
         qualifier_status={"temporal": "EXPLICITLY_ABSENT"},
     )
     relation, rationale, delta = _classify_pair(before, after, 0.8)
+    temporal_delta = next(item for item in delta if item["kind"] == "temporal")
     assert relation == "INCONCLUSIVE"
-    assert delta[0]["before_status"] == "UNASSESSED"
-    assert delta[0]["after_status"] == "EXPLICITLY_ABSENT"
+    assert temporal_delta["before_status"] == "UNASSESSED"
+    assert temporal_delta["after_status"] == "EXPLICITLY_ABSENT"
     assert any("assessment state" in item for item in rationale)
 
 
