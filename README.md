@@ -291,26 +291,27 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 
 ### Current development evaluation
 
-| Dataset | Episodes | Exact transition-graph match |
-|---|---:|---:|
-| Controlled synthetic fixture | 85 | 100% |
-| Researcher-authored pilot | 20 | 100% |
-| NIST CSF source-derived cases | 4 | 100% |
-| Kubernetes source-derived cases | 6 | 100% |
+| Dataset | Episodes | Micro-F1 | Macro-F1 | Exact transition-graph match |
+|---|---:|---:|---:|---:|
+| Controlled synthetic fixture | 85 | 1.0000 | 1.0000 | 1.0000 |
+| Researcher-authored pilot | 20 | 1.0000 | 1.0000 | 1.0000 |
+| NIST CSF source-derived cases | 4 | 1.0000 | 1.0000 | 1.0000 |
+| Kubernetes source-derived cases | 6 | 1.0000 | 1.0000 | 1.0000 |
+| Python release-history source-derived seed | 11 | 0.2963 | 0.2000 | 0.3636 |
+
+All 41 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python episodes are explicitly AI-assisted provisional single-pass labels. They have not received independent human annotation or adjudication. The Python seed currently exposes low-overlap API-removal matching errors, and a candidate-generation fix with regression tests is under CI validation. These figures are development diagnostics, not held-out generalization results.
 
 The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, 100% unaffected-content preservation, 100% changed-claim repair accuracy and zero unsupported introductions. It processes 10 proxy claims compared with 20 for the full-regeneration baseline. The simple claim-level fuzzy selective baseline also reaches 100% on all correctness metrics and processes the same 10 claims, so AXIOM shows no advantage over that baseline on this proxy.
 
-The 30 natural-language episodes are all development-only. Two separately phrased AI-assisted review passes agree on 30/30 episode graphs, but both were produced by the same assistant model after it had inspected the researcher labels and implementation. This is a consistency check, not independent human annotation or independent ground truth. The 85-example synthetic fixture has development/calibration/test partitions but is reported as diagnostic, not as a held-out generalization result.
-
 ### Engineering validation
 
-The full CI workflow passed with **250 tests passed and one upstream Starlette TestClient deprecation warning**. The workflow also completed V4 benchmark and source-derived dataset evaluations, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
+The latest completed full push workflow passed with **251 tests passed and one upstream Starlette TestClient deprecation warning**. It also completed the Python dataset evaluation, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
 
-- [PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
-- [Push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
+- [Push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402)
+- [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
 
 ### Research limitations
 
-The current scores establish regression consistency on the available development corpus. They do not establish performance on a sealed natural-language test set. The 600-episode collection target, independent annotation, full generated-RAG answer-maintenance evaluation and external independent reproduction remain outstanding. Heuristic scores are not calibrated probabilities.
+The current scores establish regression consistency only on the available development corpora. The 600-episode collection target, independent human annotation, source-disjoint sealed natural-language test set, full generated-RAG answer-maintenance evaluation and external independent reproduction remain outstanding. Heuristic scores are not calibrated probabilities.
 
 PR [#3](https://github.com/trilochan-prabakar/AXIOM/pull/3) remains open and draft. V1–V3 are preserved; V4 has not been merged or released.
