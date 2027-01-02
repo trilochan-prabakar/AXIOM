@@ -241,6 +241,27 @@ def test_agreement_rejects_different_episode_hashes_and_malformed_rows():
         compare_annotation_submissions([None], second)
 
 
+
+def test_ai_annotation_validation_preserves_provisional_status_and_requires_method():
+    packet = build_annotation_packet([_episode()], annotator_id="ai-pass-a")
+    submission = _submission(packet, "ai-pass-a")
+
+    with pytest.raises(V4DatasetValidationError, match="require annotation_method"):
+        validate_annotation_submission(
+            packet, submission, annotation_status="ai_assisted_provisional"
+        )
+
+    result = validate_annotation_submission(
+        packet,
+        submission,
+        annotation_status="ai_assisted_provisional",
+        annotation_method="same_model_blind_second_pass_prompt_v2",
+    )
+    assert result["annotation_status"] == "ai_assisted_provisional"
+    assert result["annotation_method"] == "same_model_blind_second_pass_prompt_v2"
+    assert result["independence_verified"] is False
+
+
 def test_agreement_rejects_duplicate_episode_ids():
     packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
     first = _submission(packet, "reviewer-1")
