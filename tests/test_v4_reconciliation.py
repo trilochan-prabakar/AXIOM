@@ -611,3 +611,61 @@ def test_reconcile_rejects_non_numeric_boolean_and_non_finite_ambiguity_margins(
                 ["A claim exists."],
                 ambiguity_margin=margin,
             )
+
+
+def test_explicit_api_removal_matches_shared_named_identifier_below_similarity_threshold():
+    cases = [
+        (
+            "The distutils package is deprecated in Python 3.10.",
+            "Python 3.12 removes the distutils package from the standard library; Setuptools continues to provide it as a third-party package.",
+            "FACTUAL_MODIFICATION",
+        ),
+        (
+            "The asynchat module was deprecated in Python 3.6.",
+            "Python 3.12 removes the asynchat module; the documentation recommends asyncio instead.",
+            "SUPERSESSION",
+        ),
+        (
+            "The asyncore module was deprecated in Python 3.6.",
+            "Python 3.12 removes the asyncore module; the documentation recommends asyncio instead.",
+            "SUPERSESSION",
+        ),
+        (
+            "The imp module provides legacy module-import and loading APIs.",
+            "Python 3.12 removes the imp module and documents corresponding importlib replacements for its APIs.",
+            "SUPERSESSION",
+        ),
+        (
+            "ConfigParser.readfp is a deprecated method dating from Python 3.2.",
+            "Python 3.12 removes ConfigParser.readfp and directs users to read_file().",
+            "SUPERSESSION",
+        ),
+        (
+            "configparser exposes the deprecated SafeConfigParser class name.",
+            "Python 3.12 removes configparser.SafeConfigParser; users should use ConfigParser.",
+            "SUPERSESSION",
+        ),
+    ]
+    for previous, current, expected in cases:
+        result = reconcile_claims([previous], [current])
+        assert len(result["transitions"]) == 1, (previous, result["transitions"])
+        transition = result["transitions"][0]
+        assert transition["source_indices"] == (0,) or transition["source_indices"] == [0]
+        assert transition["target_indices"] == (0,) or transition["target_indices"] == [0]
+        assert transition["relation"] == expected, (previous, transition)
+
+
+def test_removal_cue_without_shared_named_identifier_does_not_force_lineage():
+    result = reconcile_claims(
+        ["The database stores customer records."],
+        ["Python 3.12 removes the asyncore module."],
+    )
+    assert {item["relation"] for item in result["transitions"]} == {"INCONCLUSIVE", "NEW"}
+
+
+def test_plain_removal_is_factual_modification_not_supersession():
+    item = _single(reconcile_claims(
+        ["The locale module provides the resetlocale() function."],
+        ["Python 3.13 removes locale.resetlocale()."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
