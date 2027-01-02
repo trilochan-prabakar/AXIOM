@@ -400,6 +400,9 @@ def _validate_prediction_graph(example: dict, predicted: list[dict], example_ind
         elif relation == "MERGE":
             if len(source) < 2 or len(target) != 1:
                 raise ValueError(f"prediction graph {example_index}, edge {edge_index}: MERGE requires at least two sources and one target")
+        elif relation == "INCONCLUSIVE":
+            if len(source) > 1 or len(target) > 1 or not (source or target):
+                raise ValueError(f"prediction graph {example_index}, edge {edge_index}: INCONCLUSIVE requires one or more endpoints and at most one per side")
         elif len(source) != 1 or len(target) != 1:
             raise ValueError(f"prediction graph {example_index}, edge {edge_index}: one-to-one relation requires exactly one endpoint per side")
         key = (tuple(source), tuple(target), relation)
