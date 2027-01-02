@@ -1,8 +1,8 @@
-# AXIOM V4 — Blind Annotation Operations
+# AXIOM V4 — AI Annotation and Adjudication Operations
 
-This document describes the annotation utilities added to support independent human review. The utilities do not create independent labels and do not prove that annotators worked independently.
+This document defines the project's AI-first annotation and adjudication workflow. Human annotation is not a prerequisite. AI outputs are recorded as model-generated reference labels with explicit provenance; structural validation does not establish semantic truth.
 
-## 1. Build a blind packet
+## 1. Build a blind AI annotation packet
 
 Use the Python API:
 
@@ -21,7 +21,7 @@ The packet is sorted by episode ID, includes a SHA-256 digest of the source epis
 
 ## 2. Command-line workflow
 
-Export a blind packet for one annotator:
+Export a blind packet for one AI annotation pass:
 
 ```bash
 axiom v4-annotation-export --input data/v4_researcher_pilot.jsonl --annotator-id reviewer-1 --output reviewer-1-packet.json
@@ -33,7 +33,7 @@ After the reviewer completes the packet, validate the submission against the exa
 axiom v4-annotation-validate --packet reviewer-1-packet.json --submission reviewer-1-submission.json
 ```
 
-Once two independently completed submissions have both passed validation, calculate agreement:
+Once two separately generated AI submissions have both passed validation, calculate agreement:
 
 ```bash
 axiom v4-annotation-agreement --first reviewer-1-submission.json --second reviewer-2-submission.json
@@ -62,18 +62,18 @@ For WITHDRAWAL, claim-set absence is insufficient. The episode must include a re
 
 `compare_annotation_submissions(first, second)` reports exact transition-graph agreement and nominal Cohen's kappa at the episode-graph level. Kappa may be undefined when expected agreement is 1. This statistic is not a substitute for reporting per-class disagreement, adjudication, annotator qualifications or confidence intervals.
 
-## 5. Adjudication and evidence retention
+## 5. AI adjudication and evidence retention
 
-Keep both raw submissions immutable. A third reviewer or documented consensus procedure should resolve disagreements after independent annotation. Preserve original labels, adjudicated labels, disagreement categories and rationale. Do not overwrite raw annotations with adjudicated results.
+Keep both raw AI submissions immutable. A separately prompted adjudicator model/pass resolves disagreements only after both initial submissions are locked. The adjudicator receives the episode text, annotation guideline and both candidate labels, but not AXIOM's prediction. It must cite the exact claim spans and source evidence supporting its decision. Preserve both original labels, the adjudicated graph, disagreement categories and rationale. Never overwrite raw annotations with adjudicated results. When distinct model families are available, use them for the two initial passes; if the same model family is used, report same-model consistency rather than cross-model agreement.
 
-## 6. Current limitation
+## 6. AI-first evaluation policy
 
-The existing 30 episodes are development-only and researcher-labelled. They are not a substitute for independent calibration or sealed test annotation. Do not move these episodes into calibration or test after seeing model behavior. New source groups and scenario families must be collected for held-out partitions.
+AI annotation and AI adjudication are the project's accepted default; human annotators are not required. Use two separately prompted annotation passes and a third adjudication pass. Prefer distinct model families where available. Record model/provider identifiers, exact prompt versions, run timestamps, decoding settings where available, corpus hashes, model visibility into labels/predictions and all raw outputs. Never describe same-model passes as statistically independent annotators. The resulting reference set is AI-adjudicated, not human ground truth. For stronger validation, preserve a source-disjoint holdout whose labels are generated only after the method and thresholds are frozen. Keep all current 41 episodes in development until a genuinely new source-disjoint holdout is assembled.
 
 
-## AI-assisted annotation path (provisional; not independent annotation)
+## AI-first annotation path and AI adjudication
 
-AI-assisted review is an accepted **engineering consistency check** when independent human review is unavailable. It must be reported separately from human inter-annotator reliability and must never be presented as independent gold truth.
+AI annotation is the accepted project workflow, not merely a fallback. Its outputs can form an **AI-adjudicated reference set** after multi-pass review and adjudication. It must not be presented as human ground truth or human inter-annotator reliability.
 
 ### Required procedure
 
@@ -95,14 +95,14 @@ The current pilot contains 30 development episodes: 20 researcher-authored examp
 - `research/v4_ai_annotation_agreement.json` — agreement record.
 - `research/v4_ai_annotation_adjudication.json` — provisional consensus record.
 
-The two passes agree on **30/30 episode graphs (100%; nominal Cohen's kappa 1.0)**. Both were produced by the same assistant model in a shared workflow after the model had inspected the repository's researcher-labelled rows and implementation. This is not independent human agreement, not statistically independent model sampling, and not a blinded evaluation. The original researcher labels remain authoritative for this pilot.
+The two passes agree on **30/30 episode graphs (100%; nominal Cohen's kappa 1.0)**. Both were produced by the same assistant model in a shared workflow after the model had inspected the repository's researcher-labelled rows and implementation. This is same-model consistency, not independent human agreement, statistically independent model sampling or a blinded evaluation. The original researcher labels remain separately preserved as a comparison reference; AI review does not overwrite them.
 
 Episode p14 is labelled WITHDRAWAL only because it now contains explicit researcher-supplied `retirement_context` mapped to previous claim index 0. This context is not independently sourced evidence. The reconciler requires explicit retirement evidence before emitting WITHDRAWAL; absence from the current claim array alone yields INCONCLUSIVE.
 
 ### Supplemental Python release-history seed (2027-01-02)
 
-`data/v4_python_source_seed.jsonl` adds 11 official Python 3.12/3.13 release-history episodes. These are marked `annotation_status: "ai_assisted_provisional"` and `annotation_method: "assistant_authored_source_derived_transition_label_single_pass"`. They are not part of the earlier 30-episode two-pass consistency pilot. No two-pass agreement or adjudication is claimed for these 11 episodes. They remain development-only and must be independently annotated before they can contribute to human reliability or held-out test claims. The first completed CI evaluation exposed low-overlap API-removal errors. After a candidate-generation and classification correction, the revised CI evaluation reports 1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match across all 11 Python episodes. These remain provisional diagnostic results because the labels were produced in a single AI-assisted pass; the score is not independent gold-standard performance, human agreement or held-out generalization evidence.
+`data/v4_python_source_seed.jsonl` adds 11 official Python 3.12/3.13 release-history episodes. These are marked `annotation_status: "ai_assisted_provisional"` and `annotation_method: "assistant_authored_source_derived_transition_label_single_pass"`. They are not part of the earlier 30-episode two-pass consistency pilot. No two-pass agreement or adjudication is claimed for these 11 episodes. They remain development-only. They may contribute to AI-adjudicated development evaluation after a separately prompted second pass and adjudication, but not to human reliability claims. The first completed CI evaluation exposed low-overlap API-removal errors. After a candidate-generation and classification correction, the revised CI evaluation reports 1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match across all 11 Python episodes. These remain provisional diagnostic results because the labels were produced in a single AI-assisted pass; the score is not independent gold-standard performance, human agreement or held-out generalization evidence.
 
 ### Reporting rule
 
-Use terms such as **AI-assisted review agreement**, **same-model consistency**, or **provisional AI-review consensus**. Do not use “independent annotators”, “human inter-annotator reliability”, “independent gold labels”, or “sealed test performance” for this pilot. All 30 episodes remain development-only.
+Use terms such as **AI annotation agreement**, **cross-model agreement** (only when distinct model families were actually used), **same-model consistency**, and **AI-adjudicated reference labels**. Do not use “human inter-annotator reliability” or “human gold labels”. Do not claim sealed test performance until a source-disjoint holdout is frozen and evaluated exactly once. All 41 current episodes remain development-only.
