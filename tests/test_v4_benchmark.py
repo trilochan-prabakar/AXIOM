@@ -285,3 +285,15 @@ def test_score_accepts_valid_split_merge_and_withdrawal_new_graphs():
         {"source_indices": [0], "target_indices": [], "relation": "WITHDRAWAL"},
         {"source_indices": [], "target_indices": [0], "relation": "NEW"},
     ]])["examples"] == 1
+
+
+def test_score_accepts_mixed_list_and_tuple_endpoint_sequences():
+    from axiom.v4_benchmark import _scores
+
+    example = {"previous": ["A."], "current": ["B."], "gold": []}
+    prediction = [{
+        "source_indices": (0,),
+        "target_indices": [0],
+        "relation": "FACTUAL_MODIFICATION",
+    }]
+    assert _scores([example], [prediction])["examples"] == 1
