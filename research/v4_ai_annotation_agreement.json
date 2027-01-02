@@ -1,5 +1,5 @@
 {
-  "report_version": "1.1",
+  "report_version": "1.2",
   "dataset": "AXIOM V4 existing 30-episode development corpus",
   "episodes": 30,
   "reviewers": [
@@ -30,7 +30,7 @@
     "Both passes use the same model and shared conversation context; they are not independent annotators.",
     "The original labels were visible during the workflow and the AI labels are not independent gold truth.",
     "All 30 episodes remain development-only; no calibration or test performance is claimed.",
-    "The WITHDRAWAL case p14 relies on retirement/absence context not represented in the claim arrays; future episode schema should carry that context explicitly."
+    "The p14 episode now carries a separate retirement_context field mapped to prior claim index 0. Its provenance is researcher-authored episode context, not independently sourced evidence."
   ],
   "conclusion": "Perfect agreement between two same-model review passes is only an internal consistency check. It is not human inter-annotator reliability or evidence of semantic correctness."
 }
