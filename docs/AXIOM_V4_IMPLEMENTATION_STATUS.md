@@ -206,3 +206,35 @@ Latest CI for the correction:
 The PostgreSQL source group is separate from the 49-episode development corpus and the existing OpenSSL/IETF source groups. The combined provisional source-disjoint test corpus therefore increases from 11 to 16 episodes across three source groups. The dataset remains diagnostic: all five new labels are `ai_assisted_provisional`, source facts and relation labels still require independent review, and no score from this seed is evidence of generalization. The new CI steps validate and evaluate the PostgreSQL seed, include it in the combined test-only corpus and check structural disjointness against the 49-episode development corpus. No algorithm threshold or behavior was changed to fit these provisional labels.
 
 Source provenance and reuse notes are recorded in [AXIOM V4 Dataset Provenance and Source-License Review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md).
+
+
+## PostgreSQL and expanded 16-episode source-disjoint evaluation (2027-01-02)
+
+The latest full CI artifact from head `a75ed5a5200aba28e39acf8db091a0edd674e374` was inspected. It contains separate PostgreSQL and combined source-disjoint evaluation reports.
+
+The five-episode PostgreSQL 16-to-17 seed reports the following AXIOM V4 diagnostic metrics against its AI-assisted provisional labels:
+
+| Metric | Result |
+|---|---:|
+| Exact episode graph match | 3/5 (0.6000) |
+| Micro precision | 0.6000 |
+| Micro recall | 0.6000 |
+| Micro-F1 | 0.6000 |
+| Macro-F1 | 0.2500 |
+| Qualifier-sensitive recall | 0.6000 |
+| False-paraphrase rate | 1.0000 |
+| Split recall | 0.0000 |
+| Merge recall | 0.0000 |
+
+The two mismatches are diagnostically distinct: removal of `old_snapshot_threshold` was classified INCONCLUSIVE rather than FACTUAL_MODIFICATION; the `pg_stat_statements` timing-column rename was classified PARAPHRASE rather than FACTUAL_MODIFICATION. Three other episode graphs matched. The false-paraphrase rate remains 1.0 under the evaluator's definition, so the 0.60 micro-F1 must not be read as broad reliability.
+
+Across all 16 source-disjoint episodes (six OpenSSL, five IETF and five PostgreSQL), AXIOM V4 reports **5/16 exact episode-graph matches (0.3125), micro-precision 0.2500, micro-recall 0.3125, micro-F1 0.2778, macro-F1 0.2083, qualifier-sensitive recall 0.3333, false-paraphrase rate 1.0000, split recall 0.0000 and merge recall 0.0000**. The exact graph matches are the OpenSSL low-level deprecation case, the RFC 9111 invalidation-modality case, and three PostgreSQL cases (session-authorization semantics, WAL filename boundary semantics and pg_stat_bgwriter field removal).
+
+This is not a valid sealed-test or generalization result: all 16 labels are AI-assisted provisional, and the source-disjoint corpus is small. It is nevertheless a material diagnostic warning. The PostgreSQL group alone is substantially easier for the current heuristic than the combined OpenSSL/IETF/PostgreSQL set, while the combined error profile remains weak. The baseline methods scored zero micro-F1 on this particular 16-episode seed; that does not establish meaningful superiority because the sample is tiny and labels are provisional.
+
+**Decision:** do not tune thresholds or rewrite labels to improve these numbers. Preserve this evaluation as an error-analysis snapshot. The next engineering/research task is source-by-source verification of the 16 episode pairs and relation labels, followed by a genuinely independent model-family review with the current predictions hidden from the reviewer. Keep provisional status until that review is completed. Split/merge behavior remains untested by this seed.
+
+Latest full CI for this artifact:
+- [Push workflow #1099](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310257342) — passed.
+- [PR workflow #1100](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310263390) — passed.
+- The older runs [#1098 cancelled](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310249061) and [push #1098 cancelled](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310243888) were superseded by the newer successful runs.
