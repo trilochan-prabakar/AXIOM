@@ -81,6 +81,8 @@ _REMOVAL = re.compile(
     re.I,
 )
 _VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)
+_NO_LONGER_REQUIRED = re.compile(r"\bno\s+longer\s+requires?\b", re.I)
+_PERMISSION_CUE = re.compile(r"\b(?:permits?|allows?|may)\b", re.I)
 _VAGUE_TEMPORAL = re.compile(r"\b(?:limited|short|brief|long|extended|temporary|permanent)\s+(?:period|time|duration)\b", re.I)
 _EXPLICIT_SPLIT_GROUP = re.compile(r"\b(?:decomposition|decomposed|split into|distributed across|replacement consists of|replaced by|together with)\b", re.I)
 _AUTH_NO_REQUIRED = re.compile(r"\b(?:publicly accessible|without authentication|unauthenticated|no authentication)\b", re.I)
@@ -439,6 +441,14 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         return "UNCHANGED", ("normalized wording is identical",), delta
     if _VALUE_CHANGE.search(right.text):
         return "FACTUAL_MODIFICATION", ("source text explicitly states that an attribute value changed",), delta
+    if (
+        _NO_LONGER_REQUIRED.search(right.text)
+        and re.search(r"\brequires?\b", left.text, re.I)
+        and _PERMISSION_CUE.search(right.text)
+    ):
+        return "POLARITY_OR_MODALITY_CHANGE", (
+            "a prior normative requirement is removed while the action remains permitted",
+        ), delta
     scope_unresolved = (
         "polarity_or_modality_scope_unresolved" in left.extraction_warnings
         or "polarity_or_modality_scope_unresolved" in right.extraction_warnings
