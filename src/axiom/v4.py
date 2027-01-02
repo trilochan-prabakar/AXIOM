@@ -421,9 +421,11 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         item["kind"] for item in delta
         if item["before"] != item["after"]
     }
-    assessment_only = bool(delta) and not value_changed
-    if assessment_only:
-        rationale.append("qualifier assessment state changed without a resolved qualifier value; continuity is inconclusive")
+    assessment_changed = any(
+        item.get("before_status") != item.get("after_status") for item in delta
+    )
+    if assessment_changed:
+        rationale.append("qualifier assessment state changed; continuity is inconclusive until the qualifier is assessed")
         return "INCONCLUSIVE", tuple(rationale), delta
     if "numeric" in value_changed:
         rationale.append("numeric value, comparator or unit changed")
