@@ -155,7 +155,8 @@ def validate_examples(
                      f"{prefix}: retirement_context.source_indices contains an out-of-range index")
             withdrawal_sources = {
                 index for edge in edges if isinstance(edge, dict) and edge.get("relation") == "WITHDRAWAL"
-                for index in edge.get("source_indices", []) if type(index) is int
+                for index in (edge.get("source_indices") if isinstance(edge.get("source_indices"), list) else [])
+                if type(index) is int
             }
             _require(withdrawal_sources <= set(retirement_indices),
                      f"{prefix}: retirement_context does not cover every WITHDRAWAL source")
