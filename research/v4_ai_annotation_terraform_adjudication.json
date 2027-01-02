@@ -30,7 +30,7 @@
       "pass_a_relation": "REFINEMENT",
       "pass_b_relation": "REFINEMENT",
       "pass_agreement": true,
-      "rationale": "The v4 release notes state that rollback to provider v3 requires a pre-upgrade state backup in addition to the provider-version pin; the current claim refines the earlier rollback requirement. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes state that rollback after the newer state schema is written requires a state backup in addition to the provider-version pin; the current claim refines the earlier rollback requirement. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-defaults-001",
