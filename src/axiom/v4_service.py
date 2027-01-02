@@ -151,6 +151,7 @@ class AXIOMV4:
         *,
         threshold: float = 0.48,
         ambiguity_margin: float = 0.04,
+        retirement_evidence: dict[int | str, str] | None = None,
     ) -> dict:
         """Reconcile two immutable answer versions and persist all lineage edges.
 
@@ -184,6 +185,7 @@ class AXIOMV4:
                     "current": [item.text for item in current_claims],
                     "threshold": threshold,
                     "ambiguity_margin": ambiguity_margin,
+                    "retirement_evidence": retirement_evidence or {},
                 }
                 input_hash = _content_hash(json.dumps(payload, sort_keys=True, separators=(",", ":")))
                 existing_run = session.scalar(
@@ -221,6 +223,7 @@ class AXIOMV4:
                     [item.text for item in current_claims],
                     threshold=threshold,
                     ambiguity_margin=ambiguity_margin,
+                    retirement_evidence=retirement_evidence,
                 )
                 run = V4ReconciliationRun(
                     answer_id=answer_id,
@@ -229,7 +232,11 @@ class AXIOMV4:
                     current_answer_version_id=current_answer_version_id,
                     algorithm_version=result["algorithm"],
                     input_hash=input_hash,
-                    configuration={"threshold": threshold, "ambiguity_margin": ambiguity_margin},
+                    configuration={
+                        "threshold": threshold,
+                        "ambiguity_margin": ambiguity_margin,
+                        "retirement_evidence": retirement_evidence or {},
+                    },
                     result=result,
                 )
                 session.add(run)
