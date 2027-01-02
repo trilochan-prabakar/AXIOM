@@ -191,7 +191,7 @@ class AXIOMV4:
                         V4ReconciliationRun.answer_id == answer_id,
                         V4ReconciliationRun.previous_answer_version_id == previous_answer_version_id,
                         V4ReconciliationRun.current_answer_version_id == current_answer_version_id,
-                        V4ReconciliationRun.algorithm_version == "axiom-v4-qualifier-sensitive-heuristic-0.2",
+                        V4ReconciliationRun.algorithm_version == "axiom-v4-qualifier-sensitive-heuristic-0.3",
                         V4ReconciliationRun.input_hash == input_hash,
                     )
                 )
