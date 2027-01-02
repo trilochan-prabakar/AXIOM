@@ -8,7 +8,7 @@
 
 ## Executive status
 
-The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#853) passed with **251 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed reports **0.2963 micro-F1, 0.2000 macro-F1 and 0.3636 exact episode-graph match**; this exposed a low-overlap API-removal matching weakness now being addressed in the current code revision.
+The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#869) passed with **254 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed reports **0.2963 micro-F1, 0.2000 macro-F1 and 0.3636 exact episode-graph match**; this exposed a low-overlap API-removal matching weakness now being addressed in the current code revision.
 
 This is an engineering and development-evaluation result, not a publication-ready research validation. The original 30 natural-language episodes are all development-only and researcher-labelled; the new 11-episode Python release-history seed is development-only and AI-assisted provisional. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
 
@@ -57,7 +57,7 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 | Researcher-authored pilot | 20 | 1.000 | 1.000 | 1.000 |
 | NIST CSF 1.1-to-2.0 source-derived seed | 4 | 1.000 | 1.000 | 1.000 |
 | Kubernetes deprecation source-derived seed | 6 | 1.000 | 1.000 | 1.000 |
-| Python 3.12/3.13 source-derived seed | 11 | 0.2963 | 0.2000 | 0.3636 |
+| Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
 
 The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes and the 10 original NIST/Kubernetes source-derived episodes are development-only. An additional 11 Python release-history episodes have been added as AI-assisted provisional development labels; they are not independent annotations and are pending CI evaluation. Their scores must not be described as independent generalization performance.
 
@@ -102,7 +102,9 @@ Both passes were produced by the same assistant model in a shared workflow after
 
 The full CI workflow passed:
 
-- [Push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402) — **passed; 251 tests passed, 1 warning**.
+- [Push workflow #869](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277186345) — **passed; 254 tests passed, 1 warning**.
+- [PR workflow #870](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277190221) — **passed**.
+- [Earlier push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402) — **passed; 251 tests passed, 1 warning**.
 - [Earlier push workflow #843](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275237271) — **passed; 251 tests passed, 1 warning**.
 - [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
 - [Earlier push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
@@ -116,7 +118,7 @@ The single pytest warning is from the installed Starlette TestClient integration
 
 A new 11-episode dataset, `data/v4_python_source_seed.jsonl`, covers official Python 3.12 and 3.13 release-history transitions: `distutils`, `asynchat`, `asyncore`, `imp`, `configparser` API removals, PEP 594 module removals, `2to3`/`lib2to3`, `tkinter.tix`, `locale.resetlocale`, and legacy `typing` namespaces. The sources are the official Python documentation pages for [Python 3.12](https://docs.python.org/3.12/whatsnew/3.12.html) and [Python 3.13](https://docs.python.org/3.13/whatsnew/3.13.html).
 
-These 11 labels are explicitly marked `ai_assisted_provisional` with `annotation_method` metadata. They were authored as a single provisional pass and have **not** received the two-pass consistency review, independent human annotation or adjudication. They remain development-only. The completed CI evaluation reports 0.2963 micro-F1, 0.2000 macro-F1 and 0.3636 exact episode-graph match. The errors are concentrated in low-overlap API-removal transitions: the current claim explicitly names the removed API, but explanatory wording and release-version qualifiers reduce whole-sentence similarity below the candidate threshold. A code-level candidate-generation correction and regression tests have been committed; their CI evaluation is pending.
+These 11 labels are explicitly marked `ai_assisted_provisional` with `annotation_method` metadata. They were authored as a single provisional pass and have **not** received the two-pass consistency review, independent human annotation or adjudication. They remain development-only. The initial CI evaluation exposed low-overlap API-removal matching errors. The algorithm was corrected to use exact shared named-identifier anchors only when an explicit removal/replacement cue exists, preserve explicit replacement evidence when clause-scope warnings are present, and avoid generic-word anchors. Removal-only changes map to FACTUAL_MODIFICATION; explicit replacement cues map to SUPERSESSION. The revised CI evaluation reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match across all 11 Python episodes**. These remain AI-assisted provisional development labels, not independent gold truth or held-out generalization evidence.
 
 ## Research-validity limitations and remaining work
 
