@@ -37,9 +37,10 @@ Reconciliation/evidence operations require at least workspace member access. Rep
 - Material one-to-one changes create a new proposition version within a continuing lineage when continuity is supported.
 - Split, merge, new and inconclusive targets receive new lineages where identity cannot safely be inherited; transition records preserve multi-endpoint relationships.
 - INCONCLUSIVE is explicit; missing qualifier extraction is UNASSESSED, not proof of absence.
+- WITHDRAWAL is emitted only when explicit per-claim retirement evidence is supplied. Absence from the current claim set alone yields INCONCLUSIVE; the CLI accepts a retirement_evidence index-to-evidence object.
 - Explicit supersession cues are admitted into candidate generation only when shared proposition content is sufficient.
 
-The lexical qualifier extractor does not reliably resolve every implicit entity, scope, time, geography, condition or modality construction.
+The lexical qualifier extractor does not reliably resolve every implicit entity, scope, time, geography, condition or modality construction. The unmatched-claim policy is conservative: omitted claims are INCONCLUSIVE unless explicit retirement evidence is provided.
 
 ## Repair safety
 
