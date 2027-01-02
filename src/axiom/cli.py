@@ -45,7 +45,7 @@ def main() -> None:
     p = sub.add_parser("v4-benchmark-evaluate"); p.add_argument("--input", required=True); p.add_argument("--output", default="axiom-v4-evaluation.json"); p.add_argument("--threshold", type=float, default=0.48); p.add_argument("--llm-judge", action="store_true", help="explicitly enable the configured LLM-as-judge baseline")
     p = sub.add_parser("v4-dataset-validate"); p.add_argument("--input", required=True, help="JSONL dataset to validate"); p.add_argument("--manifest-output", help="optional path for the machine-readable manifest")
     p = sub.add_parser("v4-annotation-export"); p.add_argument("--input", required=True); p.add_argument("--annotator-id", required=True); p.add_argument("--output", required=True)
-    p = sub.add_parser("v4-annotation-validate"); p.add_argument("--packet", required=True); p.add_argument("--submission", required=True)
+    p = sub.add_parser("v4-annotation-validate"); p.add_argument("--packet", required=True); p.add_argument("--submission", required=True); p.add_argument("--annotation-status", choices=["researcher_labelled", "independently_annotated", "adjudicated", "ai_assisted_provisional"], default="independently_annotated"); p.add_argument("--annotation-method")
     p = sub.add_parser("v4-annotation-agreement"); p.add_argument("--first", required=True); p.add_argument("--second", required=True)
     args = parser.parse_args()
     app = AXIOM(args.db)
@@ -98,7 +98,11 @@ def main() -> None:
     elif args.command == "v4-annotation-validate":
         packet = json.loads(Path(args.packet).read_text(encoding="utf-8"))
         submission = json.loads(Path(args.submission).read_text(encoding="utf-8"))
-        result = validate_annotation_submission(packet, submission)
+        result = validate_annotation_submission(
+            packet, submission,
+            annotation_status=args.annotation_status,
+            annotation_method=args.annotation_method,
+        )
     elif args.command == "v4-annotation-agreement":
         first = json.loads(Path(args.first).read_text(encoding="utf-8"))
         second = json.loads(Path(args.second).read_text(encoding="utf-8"))
