@@ -707,15 +707,25 @@ def evaluate_examples(
     is_natural_language = bool(provenance_values) and provenance_values.issubset(natural_language_provenance)
     split_names = {row.get("split") for row in rows}
     if is_natural_language:
-        benchmark_name = "AXIOM V4 natural-language development corpus"
-        benchmark_status = "natural_language_development_only_not_sealed_test_or_independent_gold"
         if split_names == {"development"}:
+            benchmark_name = "AXIOM V4 natural-language development corpus"
+            benchmark_status = "natural_language_development_only_not_sealed_test_or_independent_gold"
             split_design = (
                 "researcher-authored and public-source-derived natural-language episodes; "
                 "development-only with no calibration or sealed test partition"
             )
             pooled_metrics_scope = "development_diagnostic_only_not_held_out_test_result"
+        elif split_names == {"test"}:
+            benchmark_name = "AXIOM V4 natural-language source-disjoint test seed"
+            benchmark_status = "source_disjoint_test_seed_provisional_labels_not_independent_gold"
+            split_design = (
+                "public-source-derived natural-language episodes assigned to a source-disjoint "
+                "test partition; labels remain provisional and require independent review"
+            )
+            pooled_metrics_scope = "test_seed_metrics_diagnostic_only_provisional_labels"
         else:
+            benchmark_name = "AXIOM V4 natural-language multi-split evaluation corpus"
+            benchmark_status = "mixed_split_natural_language_evaluation_requires_partition_specific_interpretation"
             split_design = (
                 "researcher-authored and public-source-derived natural-language episodes; "
                 "metrics are reported by declared split and require source-group leakage review"
