@@ -105,14 +105,34 @@ def test_merge_excludes_redundant_similar_predecessor():
     assert merge["source_indices"] == (0, 1) or merge["source_indices"] == [0, 1]
 
 
-def test_unmatched_claims_are_withdrawal_and_new():
+def test_unmatched_claims_without_retirement_evidence_are_inconclusive_and_new():
     result = reconcile_claims(
         ["The server runs Linux."],
         ["The policy applies to contractors."],
     )
     relations = {item["relation"] for item in result["transitions"]}
-    assert "WITHDRAWAL" in relations
+    assert "INCONCLUSIVE" in relations
     assert "NEW" in relations
+    assert "WITHDRAWAL" not in relations
+
+
+def test_explicit_retirement_evidence_is_required_for_withdrawal():
+    result = reconcile_claims(
+        ["The dashboard exposes CSV export."],
+        [],
+        retirement_evidence={0: "The current product specification explicitly removes CSV export."},
+    )
+    item = _single(result)
+    assert item["relation"] == "WITHDRAWAL"
+    assert item["score_kind"] == "explicit_retirement_evidence"
+    assert "explicitly removes CSV export" in item["rationale"][0]
+
+
+def test_retirement_evidence_validation_rejects_invalid_indices_and_empty_evidence():
+    import pytest
+    for evidence in ({True: "removed"}, {-1: "removed"}, {1: "removed"}, {0: ""}, {"bad": "removed"}, []):
+        with pytest.raises(ValueError, match="retirement_evidence"):
+            reconcile_claims(["A prior claim."], [], retirement_evidence=evidence)
 
 
 def test_invalid_parameters_rejected():
@@ -405,7 +425,7 @@ def test_supersession_cue_does_not_match_an_unrelated_claim():
         ["The database stores 24 users."],
         ["The catalog replaces the previous limit and supports 31 users."],
     )
-    assert {item["relation"] for item in result["transitions"]} == {"WITHDRAWAL", "NEW"}
+    assert {item["relation"] for item in result["transitions"]} == {"INCONCLUSIVE", "NEW"}
 
 
 
