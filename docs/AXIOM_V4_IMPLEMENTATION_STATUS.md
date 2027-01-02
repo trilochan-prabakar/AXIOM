@@ -167,3 +167,8 @@ Do not reopen or modify V1–V3 as part of V4 closeout. Do not merge or close PR
 ## Dataset audit manifest expansion (2027-01-02)
 
 The V4 dataset validator and content-addressed manifest now report source-group counts, canonical source-URL counts and unique normalized claim counts separately for development, calibration and test partitions, plus corpus-wide unique source-group and source-URL totals. These are structural audit counts: they make the composition and declared split separation visible in generated manifests, but do not prove semantic independence, source correctness, annotation quality or held-out generalization. Empty partitions are reported explicitly as zero rather than omitted.
+
+
+## Source-disjoint OpenSSL evaluation seed (2027-01-02)
+
+`data/v4_openssl_source_disjoint_test.jsonl` adds six provisional test-partition episodes derived from the official OpenSSL 3.0 Migration Guide. The seed covers low-level API deprecation, legacy-provider availability, FIPS-provider default state, engine-to-provider migration guidance, version-number format and license transition. All six are marked `ai_assisted_provisional`; they are not independently adjudicated gold labels. The test source group and source URL are distinct from the existing 49-episode development corpus. A regression test now validates the combined 55-episode corpus with split-disjointness enforcement, including source-group, source-URL and normalized-claim overlap checks. This establishes structural source separation for the declared source group and URL, not semantic independence or independent label correctness. The OpenSSL episodes still require manual source-by-source factual review and a separate model-family review before being treated as a sealed research test set.
