@@ -297,18 +297,18 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 | Researcher-authored pilot | 20 | 1.0000 | 1.0000 | 1.0000 |
 | NIST CSF source-derived cases | 4 | 1.0000 | 1.0000 | 1.0000 |
 | Kubernetes source-derived cases | 6 | 1.0000 | 1.0000 | 1.0000 |
-| Python release-history source-derived seed | 11 | 0.2963 | 0.2000 | 0.3636 |
+| Python release-history source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
 
-All 41 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python episodes are explicitly AI-assisted provisional single-pass labels. They have not received independent human annotation or adjudication. The Python seed currently exposes low-overlap API-removal matching errors, and a candidate-generation fix with regression tests is under CI validation. These figures are development diagnostics, not held-out generalization results.
+All 41 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python episodes are explicitly AI-assisted provisional single-pass labels. They have not received independent human annotation or adjudication. The Python API-removal cases initially exposed a low-overlap matching weakness; the implementation was corrected and regression-tested, and the revised development evaluation now matches all 11 provisional graphs. These figures are development diagnostics, not held-out generalization results.
 
 The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, 100% unaffected-content preservation, 100% changed-claim repair accuracy and zero unsupported introductions. It processes 10 proxy claims compared with 20 for the full-regeneration baseline. The simple claim-level fuzzy selective baseline also reaches 100% on all correctness metrics and processes the same 10 claims, so AXIOM shows no advantage over that baseline on this proxy.
 
 ### Engineering validation
 
-The latest completed full push workflow passed with **251 tests passed and one upstream Starlette TestClient deprecation warning**. It also completed the Python dataset evaluation, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
+The latest completed full push workflow passed with **254 tests passed and one upstream Starlette TestClient deprecation warning**. It also completed the Python dataset evaluation, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
 
-- [Push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402)
-- [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Push workflow #869](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277186345)
+- [PR workflow #870](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277190221)
 
 ### Research limitations
 
