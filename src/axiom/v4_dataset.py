@@ -136,6 +136,21 @@ def validate_examples(
         edges = row["gold"]
         _require(isinstance(edges, list) and edges,
                  f"{prefix}: gold must be a non-empty edge list")
+        if any(isinstance(edge, dict) and edge.get("relation") == "WITHDRAWAL" for edge in edges):
+            retirement = row.get("retirement_context")
+            _require(isinstance(retirement, dict),
+                     f"{prefix}: WITHDRAWAL requires explicit retirement_context")
+            for field in ("provenance", "evidence"):
+                value = retirement.get(field)
+                _require(isinstance(value, str) and value.strip(),
+                         f"{prefix}: retirement_context.{field} must be non-empty text")
+        elif row.get("retirement_context") is not None:
+            retirement = row["retirement_context"]
+            _require(isinstance(retirement, dict), f"{prefix}: retirement_context must be an object")
+            for field in ("provenance", "evidence"):
+                value = retirement.get(field)
+                _require(isinstance(value, str) and value.strip(),
+                         f"{prefix}: retirement_context.{field} must be non-empty text")
         seen_edges: set[tuple[tuple[int, ...], tuple[int, ...], str]] = set()
         for edge_number, edge in enumerate(edges, start=1):
             edge_prefix = f"{prefix}, edge {edge_number}"
