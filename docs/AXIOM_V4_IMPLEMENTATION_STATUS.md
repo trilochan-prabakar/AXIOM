@@ -19,7 +19,7 @@ This status separates implemented software from claims that still require resear
 | Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
 | API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
 | Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |
-| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, SHA-256 manifest utility, CLI validation command and 20-episode researcher-authored development pilot | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
+| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, mandatory HTTPS citation metadata for public-source-derived episodes, SHA-256 manifest utility, CLI validation command and 30-episode development corpus | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
 
 ## Persistence and API
 
@@ -61,6 +61,10 @@ Latest successful CI benchmark artifact:
 ## CI and engineering verification
 
 Latest successful workflow on v4-development: 169 tests passed; reproducible application demo, reference evaluation, V2 selective-maintenance benchmark, V4 benchmark generation/evaluation, V3 performance/evaluation checks, PostgreSQL backup/restore, Docker Compose validation and Docker image build all passed. One third-party Starlette/httpx deprecation warning remains; the Alembic path-separator warnings were removed.
+
+## Dataset provenance validation
+
+The JSONL validator now requires every `public_source_derived` episode to carry a source object with non-empty publisher, title, absolute HTTPS URL and precise locator fields. If source metadata is supplied for another provenance class, it is validated using the same shape. This is a structural traceability check only: it does not verify the source's continued availability, license compatibility, the accuracy of the derived claim, or the correctness of the researcher-assigned label.
 
 ## Researcher-authored pilot — scope and limitations
 
