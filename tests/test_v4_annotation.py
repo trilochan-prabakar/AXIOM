@@ -180,3 +180,35 @@ def test_annotation_validate_cli_checks_submission(tmp_path, monkeypatch, capsys
     result = json.loads(capsys.readouterr().out)
     assert result["structural_validation_passed"] is True
     assert result["episodes"] == 1
+
+
+def test_submission_rejects_wrong_annotator_and_modified_claim_context():
+    packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
+    wrong_annotator = _submission(packet, "reviewer-2")
+    with pytest.raises(V4DatasetValidationError, match="does not match packet"):
+        validate_annotation_submission(packet, wrong_annotator)
+
+    modified_context = _submission(packet, "reviewer-1")
+    modified_context[0]["previous"] = ["A different prior claim."]
+    with pytest.raises(V4DatasetValidationError, match="field previous was modified"):
+        validate_annotation_submission(packet, modified_context)
+
+
+def test_submission_rejects_non_object_rows_without_type_error():
+    packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
+
+    with pytest.raises(V4DatasetValidationError, match="submission rows must be objects"):
+        validate_annotation_submission(packet, [None])
+
+
+def test_packet_rejects_prepopulated_gold_and_mixed_annotators():
+    packet = build_annotation_packet([_episode(), _episode("ep-2")], annotator_id="reviewer-1")
+    packet[0]["gold"] = []
+
+    with pytest.raises(V4DatasetValidationError, match="must not contain gold"):
+        validate_annotation_submission(packet, _submission(packet, "reviewer-1"))
+
+    packet = build_annotation_packet([_episode(), _episode("ep-2")], annotator_id="reviewer-1")
+    packet[1]["annotator_id"] = "reviewer-2"
+    with pytest.raises(V4DatasetValidationError, match="exactly one annotator_id"):
+        validate_annotation_submission(packet, _submission(packet, "reviewer-1"))
