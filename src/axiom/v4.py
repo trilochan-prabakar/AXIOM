@@ -19,7 +19,7 @@ _TOKEN = re.compile(r"[A-Za-z0-9]+")
 _NUMBER = re.compile(
     r"(?P<cmp>at\s+least|no\s+fewer\s+than|more\s+than|greater\s+than|"
     r"over|at\s+most|no\s+more\s+than|less\s+than|under|up\s+to|exactly)?\s*"
-    r"(?P<value>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d+)?)\s*(?P<unit>%|percent|percentage|"
+    r"(?P<value>[+-]?(?:\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d+)?)\s*(?P<unit>%|percent|percentage|"
     r"milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
     r"kb|mb|gb|tb|bytes?|users?|requests?|items?|units?)?",
     re.IGNORECASE,
@@ -60,7 +60,7 @@ _MODALITY = re.compile(
 )
 _GEO = re.compile(
     r"\b(?:in|within|outside|across|throughout|near)\s+"
-    r"(?!the\s+(?:cloud|internet|region|country|city|office|workspace|environment|world|market|organization|company|department|site|area|location|zone|server|database|network|system|service|platform|team|users|customers|employees|function|framework|category|subcategory|namespace|version|api|field|object|controller|policy|identifier|component|section)\b|the\s+[A-Z][A-Za-z]+\s+(?:function|framework|category|subcategory|namespace|version|api|field|object|controller|policy|identifier|component|section)\b|(?:CSF|PR|ID|API|HTTP|TLS|JSON|YAML)\b|a\b|an\b|this\b|that\b|these\b|those\b|our\b|their\b|"
+    r"(?!the\s+(?:cloud|internet|region|country|city|office|workspace|environment|world|market|organization|company|department|site|area|location|zone|server|database|network|system|service|platform|team|users|customers|employees|function|framework|category|subcategory|namespace|version|api|field|object|controller|policy|identifier|component|section)\b|the\s+[A-Z][A-Za-z]+\s+(?:function|framework|category|subcategory|namespace|version|api|field|object|controller|policy|identifier|component|section)\b|(?:policy|namespace|function|framework|category|subcategory|version|api|field|object|controller|identifier|component|section|resource|selector|request|response)\b|(?:CSF|PR|ID|API|HTTP|TLS|JSON|YAML)\b|a\b|an\b|this\b|that\b|these\b|those\b|our\b|their\b|"
     r"local\b|remote\b|global\b|online\b|cloud\b|internet\b|production\b|"
     r"staging\b|test\b|server\b|database\b|network\b|system\b|service\b|"
     r"platform\b|region\b|country\b|city\b|office\b|workspace\b|environment\b|"
@@ -138,8 +138,11 @@ class V4Transition:
 
 
 def _canonical_numeric_value(raw: str) -> str:
-    """Normalize signed decimals and conventional thousands separators."""
+    """Normalize signed decimals, clock times and conventional thousands separators."""
     value = raw.strip()
+    if re.fullmatch(r"\d{1,2}:\d{2}", value):
+        hour, minute = value.split(":")
+        return f"{int(hour)}:{minute}"
     if "," in value:
         unsigned = value.lstrip("+-")
         if re.fullmatch(r"\d{1,3}(?:,\d{3})+", unsigned):
