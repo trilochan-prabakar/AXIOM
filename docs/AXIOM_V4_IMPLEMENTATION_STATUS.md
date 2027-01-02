@@ -238,3 +238,16 @@ Latest full CI for this artifact:
 - [Push workflow #1099](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310257342) — passed.
 - [PR workflow #1100](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310263390) — passed.
 - The older runs [#1098 cancelled](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310249061) and [push #1098 cancelled](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53310243888) were superseded by the newer successful runs.
+
+
+## First-pass source audit of the 16-episode test corpus (2027-01-02)
+
+A source-by-source review was completed against the cited official OpenSSL 3.0 Migration Guide, RFC 7234, RFC 9111, PostgreSQL 17 Release Notes and the PostgreSQL 16 predecessor documentation cited by the dataset. The audit records source support and wording fidelity for all 16 rows in [AXIOM V4 Source-disjoint Episode Source Audit](AXIOM_V4_SOURCE_DISJOINT_SOURCE_AUDIT.md). The paraphrased transitions are traceable to the cited primary sources; this is not independent label adjudication and all relation labels remain `ai_assisted_provisional`.
+
+Two precision corrections were applied to the data:
+- The PostgreSQL 17 `old_snapshot_threshold` episode now states that PostgreSQL 17 removes the server setting that previously enabled the described behavior, rather than asserting a broader removal of every underlying snapshot-age mechanism.
+- The RFC no-store episode now explicitly contrasts RFC 7234's existing storage/volatile-removal requirements with RFC 9111's additional prohibition on using the response to satisfy another request.
+
+The audit also records caveats for the FIPS-provider, legacy-engine and public/no-store episodes so that the paraphrases are not interpreted more broadly than their specifications. The source audit does not turn provisional labels into gold truth. A separate model-family review with predictions and existing labels hidden remains outstanding; same-model retrospective review is not independent validation.
+
+The dataset wording changes are in commits `492b611d354f7739e7123db1ebd9018822317b06` and `a787f3e85eeb1575cfa28adaa2fd1fe644e09efa`. Their initial workflow runs were cancelled by the branch's `cancel-in-progress` concurrency policy while successive commits arrived. A final workflow run on the resulting head is required before treating these changes as CI-verified.
