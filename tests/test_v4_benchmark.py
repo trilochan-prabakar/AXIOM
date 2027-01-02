@@ -98,8 +98,8 @@ def test_macro_f1_penalizes_predicted_only_relation_labels():
 
     examples = [{
         "id": "macro-unsupported-label",
-        "previous": ["A claim."],
-        "current": ["A claim."],
+        "previous": ["A claim.", "Another claim."],
+        "current": ["A claim.", "Another claim."],
         "gold": [{
             "source_indices": [0],
             "target_indices": [0],
@@ -113,8 +113,8 @@ def test_macro_f1_penalizes_predicted_only_relation_labels():
             "relation": "UNCHANGED",
         },
         {
-            "source_indices": [0],
-            "target_indices": [0],
+            "source_indices": [1],
+            "target_indices": [1],
             "relation": "CONTRADICTION",
         },
     ]]
