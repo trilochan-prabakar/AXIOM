@@ -394,7 +394,10 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         if left.text != right.text:
             return "INCONCLUSIVE", ("vague temporal duration language changes without a defined comparison boundary",), delta
     left_scope, right_scope = set(_qualifier_map(left).get("scope", ())), set(_qualifier_map(right).get("scope", ()))
-    if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and _jaccard(left.content_tokens, right.content_tokens) >= 0.80:
+    explicit_scope_contrast = bool(re.search(r"\b(?:whereas|previously|formerly|in contrast)\b", right.text, re.I))
+    if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and (
+        _jaccard(left.content_tokens, right.content_tokens) >= 0.80 or explicit_scope_contrast
+    ):
         return "CONTRADICTION", ("the same selector scope changes between selecting no items and all items",), delta
     if left.normalized_text == right.normalized_text:
         return "UNCHANGED", ("normalized wording is identical",), delta
