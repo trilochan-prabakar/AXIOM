@@ -422,7 +422,9 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         if item["before"] != item["after"]
     }
     assessment_changed = any(
-        item.get("before_status") != item.get("after_status") for item in delta
+        item.get("before_status") != item.get("after_status")
+        and not item.get("before") and not item.get("after")
+        for item in delta
     )
     if assessment_changed:
         rationale.append("qualifier assessment state changed; continuity is inconclusive until the qualifier is assessed")
