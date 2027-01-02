@@ -72,6 +72,9 @@ def validate_examples(
         "source_url": defaultdict(set),
     }
     split_claims: dict[str, set[str]] = defaultdict(set)
+    source_groups_by_split: dict[str, set[str]] = defaultdict(set)
+    source_urls_by_split: dict[str, set[str]] = defaultdict(set)
+    claims_by_split: dict[str, set[str]] = defaultdict(set)
     relation_counts: Counter[str] = Counter()
     provenance_counts: Counter[str] = Counter()
     annotation_counts: Counter[str] = Counter()
@@ -123,6 +126,7 @@ def validate_examples(
                 f"{'?' + parsed_source_url.query if parsed_source_url.query else ''}"
             )
             split_groups["source_url"][canonical_source_url].add(split)
+            source_urls_by_split[split].add(canonical_source_url)
 
         annotation_status = row["annotation_status"]
         _require(isinstance(annotation_status, str) and annotation_status in ANNOTATION_STATUSES,
@@ -134,6 +138,8 @@ def validate_examples(
             _require(isinstance(value, str) and value.strip(),
                      f"{prefix}: {field} must be a non-empty string")
             split_groups[field][value].add(split)
+            if field == "source_group":
+                source_groups_by_split[split].add(value)
 
         for field in ("previous", "current"):
             claims = row[field]
@@ -145,6 +151,7 @@ def validate_examples(
                 normalized_claim = " ".join(claim.casefold().split())
                 if normalized_claim:
                     split_claims[normalized_claim].add(split)
+                    claims_by_split[split].add(normalized_claim)
 
         edges = row["gold"]
         _require(isinstance(edges, list) and edges,
@@ -269,6 +276,17 @@ def validate_examples(
         "relation_edge_counts": dict(sorted(relation_counts.items())),
         "provenance_counts": dict(sorted(provenance_counts.items())),
         "annotation_status_counts": dict(sorted(annotation_counts.items())),
+        "source_group_counts_by_split": {
+            split: len(source_groups_by_split[split]) for split in sorted(SPLITS)
+        },
+        "source_url_counts_by_split": {
+            split: len(source_urls_by_split[split]) for split in sorted(SPLITS)
+        },
+        "unique_claim_counts_by_split": {
+            split: len(claims_by_split[split]) for split in sorted(SPLITS)
+        },
+        "unique_source_groups": len({group for groups in source_groups_by_split.values() for group in groups}),
+        "unique_source_urls": len({url for urls in source_urls_by_split.values() for url in urls}),
         "split_disjointness_checked": require_split_disjointness,
         "semantic_correctness_verified": False,
         "independent_annotation_verified": False,
