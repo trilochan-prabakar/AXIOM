@@ -115,6 +115,30 @@ def test_macro_f1_penalizes_predicted_only_relation_labels():
     assert metrics["macro_f1"] == 0.5
     assert metrics["per_relation"]["CONTRADICTION"]["f1"] == 0.0
 
+
+def test_openssl_source_disjoint_seed_is_reported_as_provisional_test_evaluation():
+    from pathlib import Path
+    from axiom.v4_dataset import load_jsonl
+
+    path = Path(__file__).parents[1] / "data" / "v4_openssl_source_disjoint_test.jsonl"
+    result = evaluate_examples(load_jsonl(path))
+
+    assert result["benchmark"] == "AXIOM V4 natural-language source-disjoint test seed"
+    assert result["benchmark_status"] == (
+        "source_disjoint_test_seed_provisional_labels_not_independent_gold"
+    )
+    assert result["examples"] == 6
+    assert result["split_counts"] == {
+        "development": 0, "calibration": 0, "test": 6
+    }
+    assert result["pooled_metrics_scope"] == (
+        "test_seed_metrics_diagnostic_only_provisional_labels"
+    )
+    assert result["annotation_status_counts"] == {"ai_assisted_provisional": 6}
+    assert result["split_metrics"]["test"]["examples"] == 6
+    assert "axiom_v4" in result["methods"]
+    assert len(result["example_diagnostics"]) == 6
+
 def test_natural_language_seed_is_not_reported_as_controlled_synthetic():
     from pathlib import Path
     from axiom.v4_dataset import load_jsonl
