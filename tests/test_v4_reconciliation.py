@@ -152,7 +152,23 @@ def test_explicit_source_decomposition_uses_all_distinct_targets():
         ],
     )
     splits = [item for item in result["transitions"] if item["relation"] == "SPLIT"]
-    assert splits, result["transitions"]
+    old_prop = represent_claim("In CSF 1.1, PR.IP contains subcategories.")
+    target_props = [
+        represent_claim(item) for item in (
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Govern function.",
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Identify function.",
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Protect function.",
+        )
+    ]
+    diagnostics = [
+        {
+            "tokens": item.content_tokens,
+            "jaccard": _jaccard(old_prop.content_tokens, item.content_tokens),
+            "explicit_cue": bool(_EXPLICIT_SPLIT_GROUP.search(item.text)),
+        }
+        for item in target_props
+    ]
+    assert splits, (result["transitions"], old_prop.content_tokens, diagnostics)
     split = splits[0]
     assert split["target_indices"] == (0, 1, 2) or split["target_indices"] == [0, 1, 2]
 
