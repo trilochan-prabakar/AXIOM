@@ -98,3 +98,51 @@ The new RFC invalidation case is one of the two exact graph matches. The artifac
 - [PR workflow #1083](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53308315746) — passed.
 
 The optional real-provider answer-maintenance experiment remains skipped because provider endpoint/model configuration is absent. No real-provider result is claimed.
+
+
+## Expanded four-source, 20-episode evaluation (2027-01-02)
+
+The latest combined artifact from [push workflow #1134](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316484724) was downloaded and inspected. It supersedes the 11- and 16-episode metric snapshots above for current reporting. The corpus contains 20 episodes: OpenSSL (6), IETF HTTP caching (5), PostgreSQL (5) and Go (4). Every label remains `ai_assisted_provisional`; the results below are diagnostic against provisional reference graphs, not independent-gold performance.
+
+| Metric | Result |
+|---|---:|
+| Exact episode-graph match | 5/20 (0.2500) |
+| Micro precision | 0.1852 |
+| Micro recall | 0.2500 |
+| Micro-F1 | 0.2128 |
+| Macro-F1 | 0.1292 |
+| Qualifier-sensitive recall | 0.2632 |
+| False-paraphrase rate | 1.0000 |
+| Split recall | 0.0000 |
+| Merge recall | 0.0000 |
+
+The 20-episode result is weaker than the preceding 16-episode snapshot (5/16 exact; micro-F1 0.2778; macro-F1 0.1667). The five exact matches are:
+
+- OpenSSL low-level API deprecation — FACTUAL_MODIFICATION.
+- RFC 9111 Location/Content-Location invalidation modality — POLARITY_OR_MODALITY_CHANGE.
+- PostgreSQL 17 session-authorization superuser semantics — FACTUAL_MODIFICATION.
+- PostgreSQL WAL filename boundary function semantics — FACTUAL_MODIFICATION.
+- PostgreSQL `pg_stat_bgwriter` counter removal — FACTUAL_MODIFICATION.
+
+The 15 mismatches, grouped by observed failure mode, are:
+
+| Failure mode | Episodes | Interpretation |
+|---|---:|---|
+| Candidate abstention / INCONCLUSIVE plus NEW | 6 | Candidate retrieval or similarity scoring fails to preserve lineage for the supplied paraphrases. |
+| Relation taxonomy disagreement on a matched pair | 7 | A candidate is linked, but the predicted relation differs from the provisional label. |
+| INCONCLUSIVE on a matched pair | 2 | The matcher finds a candidate but deliberately abstains on relation classification. |
+
+The seven matched-pair taxonomy disagreements include qualification versus refinement (OpenSSL engine/provider guidance), factual modification versus supersession (OpenSSL license transition), refinement versus paraphrase (RFC origin scope), factual modification versus modality change (PostgreSQL old_snapshot_threshold and Go PGO overhead), and factual modification versus paraphrase (PostgreSQL pg_stat_statements timing-column rename). These are not safely resolvable by changing thresholds alone: they require clause-level semantic representation and source-based adjudication of the reference taxonomy.
+
+The artifact's prediction inventory contains nine INCONCLUSIVE edges, seven NEW edges, four FACTUAL_MODIFICATION edges, three POLARITY_OR_MODALITY_CHANGE edges, two PARAPHRASE edges, one REFINEMENT edge and one SUPERSESSION edge. These are edge counts, not episode counts; an episode may emit more than one edge. The source-disjoint corpus contains no split or merge gold transitions, so its zero split/merge recall is not a meaningful test of those behaviors. It indicates absent coverage, not demonstrated failure on a representative split/merge sample.
+
+### Decision and non-tuning rule
+
+Do not tune the threshold or edit the provisional reference labels to improve this score. The dataset is too small, all labels are provisional, and the error mix combines candidate-retrieval failures with taxonomy ambiguity. A defensible next algorithm study would need a separate development set for clause-aware proposition decomposition and candidate retrieval, followed by a new untouched evaluation set. The current 20-episode corpus should remain frozen as a diagnostic snapshot; it must not become a tuning target.
+
+The baseline methods (exact-normalized, fuzzy-greedy, existing V2 lineage and hybrid exact+V2) each report zero micro-F1 on this 20-episode evaluator. This is not evidence of V4 superiority: the sample is provisional and the baseline comparison needs a fair, documented implementation review. The false-paraphrase rate of 1.0 remains a major warning.
+
+**Current disposition:** V4's implementation is CI-tested, but its source-disjoint research validation is weak and provisional. No publication-ready generalization or superiority claim is supported. The optional real-provider answer-maintenance experiment was not run because provider configuration was absent. A distinct model-family blind review and external independent reproduction are also not evidenced by this artifact.
+
+- [Push workflow #1134](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316484724) — passed; source-disjoint artifact inspected.
+- [PR workflow #1135](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316488484) — passed.
