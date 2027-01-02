@@ -64,6 +64,94 @@ def test_clause_scoped_modality_change_abstains_when_operator_scope_is_unresolve
     assert item["relation"] == "INCONCLUSIVE"
 
 
+def test_vague_temporal_terms_abstain_instead_of_being_treated_as_paraphrases():
+    item = _single(reconcile_claims(
+        ["The cache retains entries for a limited period."],
+        ["The cache retains entries for a short period."],
+    ))
+    assert item["relation"] == "INCONCLUSIVE"
+
+
+def test_enterprise_and_authenticated_population_are_scope_qualifiers():
+    enterprise = _single(reconcile_claims(
+        ["The service is available to customers."],
+        ["The service is available to enterprise customers."],
+    ))
+    authenticated = _single(reconcile_claims(
+        ["The rate limit is 100 requests per minute."],
+        ["The rate limit is 100 requests per minute for authenticated clients."],
+    ))
+    assert enterprise["relation"] == "QUALIFICATION"
+    assert authenticated["relation"] == "QUALIFICATION"
+
+
+def test_no_pods_to_all_pods_is_a_contradiction_not_polarity_marker_change():
+    item = _single(reconcile_claims(
+        ["An empty selector selects no pods."],
+        ["An empty selector selects all pods in the namespace."],
+    ))
+    assert item["relation"] == "CONTRADICTION"
+
+
+def test_authentication_requirement_reversal_is_a_contradiction():
+    item = _single(reconcile_claims(
+        ["The endpoint is publicly accessible without authentication."],
+        ["The endpoint requires authentication for every request."],
+    ))
+    assert item["relation"] == "CONTRADICTION"
+
+
+def test_explicit_value_change_language_is_factual_modification():
+    item = _single(reconcile_claims(
+        ["The default failurePolicy is Ignore."],
+        ["The default failurePolicy changed from Ignore to Fail."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
+
+
+def test_identifier_numbers_are_not_extracted_as_numeric_qualifiers():
+    for claim_text in (
+        "CSF 1.1 identifies the PR.AC category.",
+        "Kubernetes serves batch/v1beta1 APIs.",
+        "The PR.DS-3 subcategory moved to ID.AM-08.",
+        "The database encrypts data using AES-256.",
+    ):
+        claim = represent_claim(claim_text)
+        assert not any(item.kind == "numeric" for item in claim.qualifiers)
+
+
+def test_framework_and_namespace_references_are_not_geographic_qualifiers():
+    for claim_text in (
+        "The CSF 2.0 framework places the category in the Govern function.",
+        "An empty selector selects all pods in the namespace.",
+    ):
+        claim = represent_claim(claim_text)
+        assert not any(item.kind == "geographic" for item in claim.qualifiers)
+
+
+def test_source_explicit_supersession_cues_are_recognized():
+    for current in (
+        "The old field was renamed to the regarding field.",
+        "The old API stopped being served and migrated to the new API.",
+        "The prior category was moved to the revised and re-sequenced category.",
+    ):
+        item = _single(reconcile_claims(["The old field or API or category exists."], [current]))
+        assert item["relation"] == "SUPERSESSION"
+
+
+def test_explicit_source_decomposition_uses_all_distinct_targets():
+    result = reconcile_claims(
+        ["In CSF 1.1, PR.IP contains subcategories."],
+        [
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Govern function.",
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Identify function.",
+            "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Protect function.",
+        ],
+    )
+    split = next(item for item in result["transitions"] if item["relation"] == "SPLIT")
+    assert split["target_indices"] == (0, 1, 2) or split["target_indices"] == [0, 1, 2]
+
+
 def test_temporal_change_is_qualification():
     item = _single(reconcile_claims(
         ["Support is available until June."],
