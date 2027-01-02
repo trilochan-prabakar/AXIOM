@@ -77,7 +77,7 @@ _SUPERSESSION = re.compile(
     r"recommends? [\w.-]+ instead|replacements? for|directs? users? to|should use|stopped being served)\b", re.I,
 )
 _REMOVAL = re.compile(
-    r"\b(?:removes?|removed|removal|deprecated|retired|no longer served|stopped being served)\b",
+    r"\b(?:removes?|removed|removal|rejects?|rejected|rejection|deprecated|retired|no longer served|stopped being served)\b",
     re.I,
 )
 _VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)

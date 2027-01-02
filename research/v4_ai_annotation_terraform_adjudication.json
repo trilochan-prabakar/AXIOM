@@ -11,9 +11,9 @@
   "adjudicator": "ai-review-adjudicator",
   "adjudication_method": "separately prompted same-model synthesis after atomic claim normalization; source rows and provisional labels were already visible",
   "relation_counts": {
-    "FACTUAL_MODIFICATION": 2,
-    "POLARITY_OR_MODALITY_CHANGE": 4,
-    "SUPERSESSION": 2
+    "FACTUAL_MODIFICATION": 3,
+    "SUPERSESSION": 2,
+    "POLARITY_OR_MODALITY_CHANGE": 3
   },
   "episodes_detail": [
     {
@@ -29,7 +29,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The release notes state that once v4 writes the newer state schema, pinning v3 alone is insufficient and the pre-upgrade state backup must be restored. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes state that once the newer state schema is written, pinning provider v3 alone is insufficient and rollback requires restoring the pre-upgrade state backup. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-defaults-001",
@@ -39,12 +39,12 @@
       "target_indices": [
         0
       ],
-      "relation": "POLARITY_OR_MODALITY_CHANGE",
+      "relation": "FACTUAL_MODIFICATION",
       "adjudication_status": "provisional_ai_review_consensus",
-      "pass_a_relation": "POLARITY_OR_MODALITY_CHANGE",
-      "pass_b_relation": "POLARITY_OR_MODALITY_CHANGE",
+      "pass_a_relation": "FACTUAL_MODIFICATION",
+      "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The release notes explicitly state that omitted stabilization_window_seconds is no longer sent as 0 and that new autoscalers use a 300-second scale-down default. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The release notes state that new autoscalers use a 300-second scale-down window instead of 0 seconds when stabilization_window_seconds is omitted. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-beta-api-removal-001",
@@ -59,7 +59,7 @@
       "pass_a_relation": "SUPERSESSION",
       "pass_b_relation": "SUPERSESSION",
       "pass_agreement": true,
-      "rationale": "The v4 release notes explicitly mark the v2beta2 resource removed and identify the v2 resource as its replacement. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes mark the v2beta2 resource removed and identify the v2 resource as its replacement. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-null-label-values-001",
