@@ -114,7 +114,10 @@ def test_agreement_reports_perfect_agreement_and_kappa():
     result = compare_annotation_submissions(first, second)
 
     assert result["exact_graph_agreement"] == 1.0
-    assert result["cohens_kappa_nominal_episode_graph"] == 1.0
+    # Identical single-category marginals make expected agreement 1.0,
+    # so Cohen's kappa is mathematically undefined (0/0).
+    assert result["cohens_kappa_nominal_episode_graph"] is None
+    assert result["kappa_status"] == "undefined_perfect_marginal_agreement"
 
 
 def test_agreement_detects_disagreement_and_requires_distinct_annotators():
