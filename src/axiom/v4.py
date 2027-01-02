@@ -36,9 +36,11 @@ _TEMPORAL = re.compile(
     re.IGNORECASE,
 )
 _SCOPE = re.compile(
-    r"\b(?:only|exclusively|all|every|each|any|some|most|few|at\s+least|"
+    r"\b(?:only|exclusively|all|every|each|any|some|most|few|no|at\s+least|"
     r"at\s+most|no\s+more\s+than|no\s+fewer\s+than|except|excluding|"
-    r"including|within|outside)\b",
+    r"including|within|outside|enterprise|authenticated|unauthenticated|"
+    r"registered|guest|internal|external|consumer|commercial|government|"
+    r"public|private)\b",
     re.IGNORECASE,
 )
 _CONDITION = re.compile(
@@ -47,7 +49,7 @@ _CONDITION = re.compile(
     re.IGNORECASE,
 )
 _POLARITY = re.compile(
-    r"\b(?:not|no(?!\s+(?:more|fewer|less)\s+than)|never|neither|nor|cannot|can't|doesn't|don't|isn't|"
+    r"\b(?:not|never|neither|nor|cannot|can't|doesn't|don't|isn't|"
     r"aren't|wasn't|weren't|without|fail(?:s|ed)\s+to)\b",
     re.IGNORECASE,
 )
@@ -58,17 +60,27 @@ _MODALITY = re.compile(
 )
 _GEO = re.compile(
     r"\b(?:in|within|outside|across|throughout|near)\s+"
-    r"(?!the\s+(?:cloud|internet|region|country|city|office|workspace|environment|world|market|organization|company|department|site|area|location|zone|server|database|network|system|service|platform|team|users|customers|employees)\b|a\b|an\b|this\b|that\b|these\b|those\b|our\b|their\b|"
+    r"(?!the\s+(?:cloud|internet|region|country|city|office|workspace|environment|world|market|organization|company|department|site|area|location|zone|server|database|network|system|service|platform|team|users|customers|employees|function|framework|category|subcategory|namespace|version|api|field|object|controller|policy|identifier|component|section)\b|(?:CSF|PR|ID|API|HTTP|TLS|JSON|YAML)\b|a\b|an\b|this\b|that\b|these\b|those\b|our\b|their\b|"
     r"local\b|remote\b|global\b|online\b|cloud\b|internet\b|production\b|"
     r"staging\b|test\b|server\b|database\b|network\b|system\b|service\b|"
     r"platform\b|region\b|country\b|city\b|office\b|workspace\b|environment\b|"
     r"world\b|market\b|organization\b|company\b|department\b|site\b|area\b|"
-    r"location\b|zone\b|user\b|users\b|customer\b|customers\b|employee\b|employees\b|team\b|teams\b)"
+    r"location\b|zone\b|user\b|users\b|customer\b|customers\b|employee\b|employees\b|team\b|teams\b)
     r"([A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3}"
     r"(?:\s+(?:and|or)\s+[A-Z][A-Za-z]+(?:[ -][A-Z][A-Za-z]+){0,3})*)\b",
     re.IGNORECASE,
 )
-_SUPERSESSION = re.compile(r"\b(?:supersedes|superseded by|replaces|replaced by)\b", re.I)
+_SUPERSESSION = re.compile(
+    r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
+    r"renamed to|renamed from|moved to|moved from|migrates? to|migrated to|"
+    r"deprecated|retired|no longer served|stopped being served|removed|"
+    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into)\b", re.I,
+)
+_VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)
+_VAGUE_TEMPORAL = re.compile(r"\b(?:limited|short|brief|long|extended|temporary|permanent)\s+(?:period|time|duration)\b", re.I)
+_EXPLICIT_SPLIT_GROUP = re.compile(r"\b(?:decomposition|decomposed|split into|distributed across|replacement consists of|replaced by|together with)\b", re.I)
+_AUTH_NO_REQUIRED = re.compile(r"\b(?:publicly accessible|without authentication|unauthenticated|no authentication)\b", re.I)
+_AUTH_REQUIRED = re.compile(r"\b(?:requires? authentication|authentication required|authenticated requests?)\b", re.I)
 _CLAUSE_BOUNDARY = re.compile(r";|,\s*(?:but|although|whereas|while|however)\b|\b(?:but|although|whereas|while|however)\b", re.I)
 _STOP = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
@@ -142,6 +154,24 @@ def _canonical_numeric_value(raw: str) -> str:
     return sign + whole + (("." + fraction) if fraction else "")
 
 
+def _is_identifier_number(text: str, match: re.Match) -> bool:
+    """Exclude digits embedded in version, API-field and named-identifier tokens."""
+    before, after = text[:match.start()], text[match.end():]
+    if before and before[-1] in "._:/-":
+        return True
+    if after and after[0] in "._:/-":
+        return True
+    if before and before[-1].isalpha() and not before.endswith(" "):
+        return True
+    if after and after[0].isalpha() and not after.startswith(" "):
+        return True
+    if re.search(r"\b[A-Z]{2,}\s+$", before):
+        return True
+    if re.search(r"\b(?:version|api|identifier)\s+$", before, re.I):
+        return True
+    return False
+
+
 def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     found: list[V4Qualifier] = []
     temporal_spans = [(m.start(), m.end()) for m in _TEMPORAL.finditer(text)]
@@ -154,6 +184,8 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     )
     for kind, pattern in patterns:
         for match in pattern.finditer(text):
+            if kind == "numeric" and _is_identifier_number(text, match):
+                continue
             if kind == "numeric" and len(match.group("value").replace(",", "").replace("+", "").replace("-", "")) == 4 and 1000 <= float(_canonical_numeric_value(match.group("value"))) <= 2999:
                 if any(start <= match.start() and match.end() <= end for start, end in temporal_spans):
                     continue
@@ -173,8 +205,13 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
 
 def _canonical_token(token: str) -> str:
     """Apply a deliberately small, deterministic inflection normalization."""
-    irregular = {"supported": "support", "operated": "operate", "changed": "change",
-                 "managed": "manage", "provided": "provide", "created": "create"}
+    irregular = {
+        "supported": "support", "operated": "operate", "changed": "change",
+        "managed": "manage", "provided": "provide", "created": "create",
+        "retained": "store", "contains": "represent", "contained": "represent",
+        "represented": "represent", "identifies": "identify", "identified": "identify",
+        "specified": "specify", "specifies": "specify", "stores": "store",
+    }
     if token in irregular:
         return irregular[token]
     if token in {"news", "series", "species", "status", "analysis", "business"}:
@@ -227,6 +264,8 @@ def represent_claim(
         warnings.append("possible_unresolved_reference")
     if len(content) < 2:
         warnings.append("sparse_proposition_content")
+    if _VAGUE_TEMPORAL.search(text):
+        warnings.append("vague_temporal_qualifier")
     if _CLAUSE_BOUNDARY.search(text) and (polarity_hits or modality):
         warnings.append("polarity_or_modality_scope_unresolved")
     if subject is None or predicate is None or object_value is None:
@@ -288,9 +327,14 @@ def _pair_score(
 ) -> float:
     """Allow explicit supersession cues to survive low lexical similarity."""
     score = _similarity(previous, current)
+    if (
+        (_AUTH_NO_REQUIRED.search(previous.text) and _AUTH_REQUIRED.search(current.text))
+        or (_AUTH_REQUIRED.search(previous.text) and _AUTH_NO_REQUIRED.search(current.text))
+    ):
+        return max(score, min(1.0, threshold + 0.01))
     if _SUPERSESSION.search(current.text):
         overlap = _jaccard(set(previous.content_tokens), set(current.content_tokens))
-        if overlap >= 0.35:
+        if overlap >= 0.25:
             return max(score, min(1.0, threshold + 0.01))
     return score
 
@@ -321,6 +365,19 @@ def _qualifier_delta(left: V4Proposition, right: V4Proposition) -> tuple[dict, .
 def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> tuple[str, tuple[str, ...], tuple[dict, ...]]:
     delta = _qualifier_delta(left, right)
     rationale: list[str] = [f"candidate_similarity={score:.4f}"]
+    if (
+        (_AUTH_NO_REQUIRED.search(left.text) and _AUTH_REQUIRED.search(right.text))
+        or (_AUTH_REQUIRED.search(left.text) and _AUTH_NO_REQUIRED.search(right.text))
+    ):
+        return "CONTRADICTION", ("authentication requirement changes from public/unauthenticated to authenticated-only, or vice versa",), delta
+    if "vague_temporal_qualifier" in left.extraction_warnings or "vague_temporal_qualifier" in right.extraction_warnings:
+        if left.text != right.text:
+            return "INCONCLUSIVE", ("vague temporal duration language changes without a defined comparison boundary",), delta
+    left_scope, right_scope = set(_qualifier_map(left).get("scope", ())), set(_qualifier_map(right).get("scope", ()))
+    if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and set(left.content_tokens) == set(right.content_tokens):
+        return "CONTRADICTION", ("the same selector scope changes between selecting no items and all items",), delta
+    if _VALUE_CHANGE.search(right.text):
+        return "FACTUAL_MODIFICATION", ("source text explicitly states that an attribute value changed",), delta
     if left.normalized_text == right.normalized_text:
         return "UNCHANGED", ("normalized wording is identical",), delta
     scope_unresolved = (
@@ -358,7 +415,7 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         rationale.append("truth-condition-bearing qualifier changed")
         return "QUALIFICATION", tuple(rationale), delta
     old_tokens, new_tokens = set(left.content_tokens), set(right.content_tokens)
-    if old_tokens and old_tokens < new_tokens and _jaccard(old_tokens, new_tokens) >= 0.65:
+    if old_tokens and old_tokens < new_tokens and _jaccard(old_tokens, new_tokens) >= 0.55:
         rationale.append("target adds compatible lexical content")
         return "REFINEMENT", tuple(rationale), delta
     if score >= 0.45:
@@ -404,7 +461,7 @@ def _split_merge_candidates(
                     (_jaccard(old_tokens, tokens(current[index].text)) for index in group),
                     default=0.0,
                 )
-                if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+                if distinct and coverage >= 0.50 and coverage - best_single_coverage >= 0.05:
                     qualifying.append((coverage, coverage - best_single_coverage, tuple(group)))
             if qualifying:
                 best_group = max(qualifying, key=lambda item: (item[0], item[1], tuple(-i for i in item[2])))
@@ -444,7 +501,7 @@ def _split_merge_candidates(
                     (_jaccard(target_tokens, tokens(previous[index].text)) for index in group),
                     default=0.0,
                 )
-                if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+                if distinct and coverage >= 0.50 and coverage - best_single_coverage >= 0.05:
                     qualifying.append((coverage, coverage - best_single_coverage, tuple(group)))
             if qualifying:
                 best_group = max(qualifying, key=lambda item: (item[0], item[1], tuple(-i for i in item[2])))
@@ -695,7 +752,7 @@ def reconcile_claims(
         item.relation,
     ))
     return {
-        "algorithm": "axiom-v4-qualifier-sensitive-heuristic-0.3",
+        "algorithm": "axiom-v4-qualifier-sensitive-heuristic-0.4",
         "score_semantics": "heuristic_score_not_probability",
         "previous_count": len(previous),
         "current_count": len(current),
