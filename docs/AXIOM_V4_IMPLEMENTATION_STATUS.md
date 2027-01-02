@@ -88,7 +88,7 @@ export AXIOM_LLM_API_KEY="your-key-if-required"
 python scripts/run_v4_answer_maintenance_experiment.py --output artifacts/v4-answer-maintenance.json
 ```
 
-The harness is implemented and regression-tested, but a real-provider run has **not** yet been completed in this repository because no provider endpoint/model credentials are configured in the CI workflow. Its exact source-claim coverage is a surface metric, not semantic entailment. The selective path reuses unchanged prior claims and uses current source-claim text for changed targets; it does not ask a model to rewrite those claims. Do not report it as a completed full RAG quality or cost evaluation until a provider run, independent answer-quality assessment and repeatability checks are recorded.
+The harness now generates both a V4-selected-evidence answer and a full-regeneration answer through the configured provider, then extracts claims from each for comparison. Both paths make one answer-generation call per evaluated episode; the harness makes no generation-call-savings claim. Exact normalized source-claim coverage remains a surface metric, not semantic entailment, and the V4-selected evidence still uses current source-claim text for changed targets. A real-provider run has **not** yet been completed because provider configuration is absent. Do not report this as a completed end-to-end RAG quality, latency or cost evaluation until provider runs, independent answer-quality assessment and repeatability checks are recorded.
 
 ### Answer-maintenance proxy
 
