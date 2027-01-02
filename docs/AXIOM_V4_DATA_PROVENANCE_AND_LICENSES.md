@@ -1,0 +1,34 @@
+# AXIOM V4 — Dataset Provenance and Source-License Review
+
+**Review date:** 2027-01-02  
+**Scope:** The 21 public-source-derived development episodes in the NIST, Kubernetes, Python and HashiCorp Terraform provider seeds.  
+**Status:** Source license identified and attribution metadata recorded; this is a provenance review, not legal advice or a final legal clearance.
+
+## Source inventory
+
+| Dataset | Episodes | Primary source | Identified source terms | Handling |
+|---|---:|---|---|---|
+| NIST CSF 1.1-to-2.0 FAQ | 4 | [NIST Cybersecurity Framework FAQs](https://www.nist.gov/cyberframework/faqs) | NIST states website information is public information except material marked copyrighted; appropriate byline/photo/image credits are requested. | Transition statements are paraphrased; source URL and locator retained. Page-level third-party marks must still be checked before redistribution. |
+| Kubernetes API migration guide | 6 | [Kubernetes Deprecated API Migration Guide](https://kubernetes.io/docs/reference/using-api/deprecation-guide/) | Kubernetes documentation is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). | Claims are paraphrased; attribution and source links are retained. Any redistribution must provide appropriate credit, link the license and indicate modifications. |
+| Python 3.12/3.13 release notes | 11 | [Python 3.12 What's New](https://docs.python.org/3.12/whatsnew/3.12.html); [Python 3.13 What's New](https://docs.python.org/3.13/whatsnew/3.13.html) | Python documentation is licensed under the [Python Software Foundation License Version 2](https://docs.python.org/3/license.html). | Factual transitions are paraphrased; release URLs and section locators are retained. This review does not cover separately incorporated third-party material. |
+| Terraform Kubernetes provider release history | 8 | [v4.0.0-beta1](https://github.com/hashicorp/terraform-provider-kubernetes/releases/tag/v4.0.0-beta1), [v3.6.0](https://github.com/hashicorp/terraform-provider-kubernetes/releases/tag/v3.6.0), [v3.4.0](https://github.com/hashicorp/terraform-provider-kubernetes/releases/tag/v3.4.0) | The source repository's [LICENSE](https://github.com/hashicorp/terraform-provider-kubernetes/blob/main/LICENSE) identifies Mozilla Public License 2.0. | Release-note facts are paraphrased; exact release links and locators are retained; no provider source code is reproduced. |
+
+## Provenance controls
+
+Every public-source-derived episode carries:
+- publisher, title, canonical HTTPS URL and source locator;
+- a stable episode ID, source group and scenario family;
+- a development split assignment;
+- an annotation status and method;
+- a reuse-review status that describes the source terms and attribution handling.
+
+The dataset records are paraphrased factual transition statements, not copied source paragraphs. The source URLs and locators allow a reviewer to trace each claim back to the underlying release note or documentation section.
+
+## Remaining checks before external redistribution
+
+1. Inspect the exact NIST FAQ page for third-party material or copyright markings; the general NIST website policy is not a substitute for page-level review.
+2. Confirm that any future excerpt, figure, screenshot or substantial quotation complies with the source's specific license and attribution requirements.
+3. Preserve the source URL, title, locator, license and modification notice if the dataset is exported or published.
+4. Re-run provenance validation after any source or episode changes.
+
+This review identifies the applicable source terms and documents the dataset's paraphrase/attribution approach. It does not provide a legal opinion or guarantee that every element on every source page is free of third-party rights.
