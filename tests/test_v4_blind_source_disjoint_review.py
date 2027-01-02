@@ -12,11 +12,12 @@ def test_source_disjoint_blind_review_packet_excludes_existing_labels_and_predic
         "data/v4_openssl_source_disjoint_test.jsonl",
         "data/v4_ietf_http_caching_source_disjoint_test.jsonl",
         "data/v4_postgresql_source_disjoint_test.jsonl",
+        "data/v4_go_source_disjoint_test.jsonl",
     ]
     rows = [row for path in paths for row in load_jsonl(ROOT / path)]
     packet = build_blind_packet(rows)
 
-    assert len(packet["episodes"]) == 16
+    assert len(packet["episodes"]) == 20
     assert packet["blinding"] == {
         "provisional_gold_excluded": True,
         "gold_rationales_excluded": True,
