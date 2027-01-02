@@ -69,7 +69,9 @@ def validate_examples(
     split_groups: dict[str, dict[str, set[str]]] = {
         "source_group": defaultdict(set),
         "scenario_family": defaultdict(set),
+        "source_url": defaultdict(set),
     }
+    split_claims: dict[str, set[str]] = defaultdict(set)
     relation_counts: Counter[str] = Counter()
     provenance_counts: Counter[str] = Counter()
     annotation_counts: Counter[str] = Counter()
@@ -115,6 +117,12 @@ def validate_examples(
             parsed_source_url = urlsplit(source_metadata["url"])
             _require(parsed_source_url.scheme == "https" and bool(parsed_source_url.netloc),
                      f"{prefix}: source.url must be an absolute HTTPS URL")
+            canonical_source_url = (
+                f"https://{parsed_source_url.netloc.lower()}"
+                f"{parsed_source_url.path.rstrip('/') or '/'}"
+                f"{'?' + parsed_source_url.query if parsed_source_url.query else ''}"
+            )
+            split_groups["source_url"][canonical_source_url].add(split)
 
         annotation_status = row["annotation_status"]
         _require(isinstance(annotation_status, str) and annotation_status in ANNOTATION_STATUSES,
@@ -133,6 +141,10 @@ def validate_examples(
                      f"{prefix}: {field} must be a list")
             _require(all(isinstance(claim, str) and claim.strip() for claim in claims),
                      f"{prefix}: {field} must contain only non-empty strings")
+            for claim in claims:
+                normalized_claim = " ".join(claim.casefold().split())
+                if normalized_claim:
+                    split_claims[normalized_claim].add(split)
 
         edges = row["gold"]
         _require(isinstance(edges, list) and edges,
@@ -243,6 +255,13 @@ def validate_examples(
             overlaps = sorted(group for group, partitions in groups.items() if len(partitions) > 1)
             _require(not overlaps,
                      f"split leakage: {field} appears in multiple partitions: {', '.join(overlaps)}")
+        overlapping_claims = sorted(
+            claim for claim, partitions in split_claims.items() if len(partitions) > 1
+        )
+        _require(
+            not overlapping_claims,
+            "split leakage: normalized claim text appears in multiple partitions",
+        )
 
     return {
         "episodes": len(rows),
