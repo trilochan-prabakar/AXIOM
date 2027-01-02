@@ -71,13 +71,13 @@ _GEO = re.compile(
     re.IGNORECASE,
 )
 _SUPERSESSION = re.compile(
-    r"\\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
-    r"renamed to|renamed from|moved to|moves? [\\w.-]+ to|moved from|migrates? to|migrated to|"
-    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\\w.-]+ into|"
-    r"recommends? [\\w.-]+ instead|replacements? for|directs? users? to|should use)\\b", re.I,
+    r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
+    r"renamed to|renamed from|moved to|moves? [\w.-]+ to|moved from|migrates? to|migrated to|"
+    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\w.-]+ into|"
+    r"recommends? [\w.-]+ instead|replacements? for|directs? users? to|should use)\b", re.I,
 )
 _REMOVAL = re.compile(
-    r"\\b(?:removes?|removed|removal|deprecated|retired|no longer served|stopped being served)\\b",
+    r"\b(?:removes?|removed|removal|deprecated|retired|no longer served|stopped being served)\b",
     re.I,
 )
 _VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)
