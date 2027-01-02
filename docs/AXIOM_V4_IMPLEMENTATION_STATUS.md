@@ -124,7 +124,7 @@ The 29 public-source-derived episodes now carry explicit reuse-review metadata. 
 
 ## CI and reproducibility
 
-The latest full CI workflows for head commit `2af3a7983614c4dd7621c845cbfbc4f515784c92` passed:
+The latest full CI workflows for head commit `5c67679ea554d0c19a10b6a54ed070494c448ebd` passed:
 
 - [Push workflow #1007](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53286560249) — **passed; 260 tests passed, 1 warning**.
 - [PR workflow #1008](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53286564361) — **passed; full workflow, including Docker image build and combined 49-episode evaluation**.
