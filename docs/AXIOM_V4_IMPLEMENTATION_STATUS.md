@@ -184,3 +184,16 @@ The six-episode OpenSSL seed and five-episode IETF HTTP caching seed are now eva
 The 11-episode OpenSSL/RFC 9111 source-disjoint seed has been evaluated as a diagnostic. Its current V4 exact graph match is 1/11, micro-F1 0.0769 and macro-F1 0.0476 against AI-assisted provisional labels. The evaluation exposed RFC document identifiers being extracted as numeric claim qualifiers, low candidate recall for several paraphrased technical claims, unresolved clause-scope cases and relation-taxonomy disagreements. These findings are documented in [AXIOM V4 source-disjoint error analysis](AXIOM_V4_SOURCE_DISJOINT_ERROR_ANALYSIS.md). The result is not a held-out generalization claim; the labels are not independent gold truth. Do not tune the system or relabel examples solely to improve this score.
 
 The post-fix CI artifact for the 11-episode source-disjoint test seed was inspected after the RFC identifier correction. It reports 1/11 exact graph matches, micro-F1 0.0769, macro-F1 0.0625 and false-paraphrase rate 1.0000 against AI-assisted provisional labels. RFC numbers are no longer extracted as numeric claim qualifiers, but the overall diagnostic remains weak and does not establish generalization or superiority. See [the corrected source-disjoint error analysis](AXIOM_V4_SOURCE_DISJOINT_ERROR_ANALYSIS.md). Latest passing CI: [push #1075](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53307175735) and [PR #1076](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53307178943).
+
+
+## Normative-requirement correction and final CI snapshot (2027-01-02)
+
+The RFC 9111 Location/Content-Location invalidation transition is now explicitly classified as `POLARITY_OR_MODALITY_CHANGE`: the prior requirement to invalidate is removed while invalidation remains permitted. A focused regression test covers the exact source-derived pair.
+
+The corrected CI artifact from push workflow #1082 reports, on the 11-episode provisional source-disjoint test seed: exact graph match 2/11 (18.18%), micro-F1 0.1538, macro-F1 0.1875, false-paraphrase rate 1.0000, qualifier-sensitive recall 0.2000, and split/merge recall 0.0000. This is an improvement over the prior 1/11 exact match and 0.0769 micro-F1, but remains a weak diagnostic; ten episode graphs still disagree with provisional labels. The seed is not independent gold and these metrics are not generalization evidence.
+
+Latest CI for the correction:
+- [Push workflow #1082](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53308310252) — passed.
+- [PR workflow #1083](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53308315746) — passed.
+
+**V4 engineering closeout:** algorithm 0.4 and the current regression suite are CI-verified. **V4 research closeout:** explicitly provisional, not publication-ready. The 600-episode collection target, independent model-family review, larger source-disjoint AI-adjudicated holdout, real-provider answer-maintenance run, fair broader baselines and external reproduction remain incomplete. These are evidence limitations, not hidden completed tasks. Freeze the current implementation rather than continuing to tune against the provisional 11-case seed. V5 can begin as a separate version after this V4 engineering freeze; preserve V4 and do not represent the research limitations as resolved.
