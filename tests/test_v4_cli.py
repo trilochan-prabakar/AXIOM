@@ -19,7 +19,7 @@ def test_v4_reconcile_cli_reads_json_and_emits_decision(tmp_path, monkeypatch, c
     main()
 
     output = json.loads(capsys.readouterr().out)
-    assert output["algorithm"] == "axiom-v4-qualifier-sensitive-heuristic-0.3"
+    assert output["algorithm"] == "axiom-v4-qualifier-sensitive-heuristic-0.4"
     assert output["transitions"][0]["relation"] == "FACTUAL_MODIFICATION"
 
 
