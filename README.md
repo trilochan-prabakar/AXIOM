@@ -81,6 +81,7 @@ V4 is an additive research layer on the existing AXIOM platform. Its current imp
 - Typed heuristic proposition representations with numeric, temporal, geographic, scope and conditional qualifier cues.
 - Separate persistent claim-lineage, proposition-version and answer-occurrence records.
 - Deterministic candidate scoring, global one-to-one assignment, transition classification and explicit inconclusive outcomes.
+- Conservative withdrawal semantics: a missing current claim is INCONCLUSIVE unless explicit per-claim retirement evidence is supplied; unresolved clause-scoped polarity or modality changes also abstain.
 - Heuristic split/merge transitions with multi-endpoint persistence.
 - Append-only reconciliation, source-evidence transition and repair ledgers.
 - Version-specific evidence correspondence and stale-support marking.
@@ -89,7 +90,17 @@ V4 is an additive research layer on the existing AXIOM platform. Its current imp
 
 ### V4 commands
 
-Reconcile two claim arrays from a JSON input:
+Reconcile two claim arrays from a JSON input. For an explicit withdrawal, include a per-previous-claim evidence map; omission alone is not enough:
+
+```json
+{
+  "previous": ["The dashboard exposes CSV export."],
+  "current": [],
+  "retirement_evidence": {
+    "0": "The current product specification explicitly removes CSV export."
+  }
+}
+```
 
 ```bash
 axiom --db axiom.db v4-reconcile --input claim-versions.json
