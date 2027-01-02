@@ -249,6 +249,7 @@ class V4ReconciliationRequest(StrictRequest):
     previous_answer_version_id: int | None = Field(default=None, gt=0)
     threshold: float = Field(default=0.48, ge=0.0, le=1.0)
     ambiguity_margin: float = Field(default=0.04, ge=0.0, le=1.0)
+    retirement_evidence: dict[str, str] | None = None
 
 
 class V4RepairProposalRequest(StrictRequest):
@@ -1225,6 +1226,7 @@ def v3_v4_reconcile(
             request.previous_answer_version_id,
             threshold=request.threshold,
             ambiguity_margin=request.ambiguity_margin,
+            retirement_evidence=request.retirement_evidence,
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
