@@ -57,6 +57,19 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 
 The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 pilot episodes and 10 public-source-derived episodes are development-only. Their scores must not be described as independent generalization performance.
 
+### Controlled-fixture baseline comparison
+
+| Method | Micro-F1 | Macro-F1 | False-paraphrase rate | Qualifier-sensitive recall |
+|---|---:|---:|---:|---:|
+| Exact normalized | 0.1961 | 0.1313 | 0.000 | 0.000 |
+| Fuzzy greedy | 0.2000 | 0.1039 | 1.000 | 0.000 |
+| Existing V2 lineage | 0.3684 | 0.3939 | 1.000 | 0.000 |
+| Hybrid exact + V2 | 0.3684 | 0.3939 | 1.000 | 0.000 |
+| AXIOM V4 | 1.0000 | 1.0000 | 0.000 | 1.000 |
+
+These are results on the same controlled synthetic fixture and must not be interpreted as real-world superiority or generalization.
+
+
 ### Answer-maintenance proxy
 
 The separate five-episode source-evolution proxy reports:
@@ -70,7 +83,7 @@ The separate five-episode source-evolution proxy reports:
 | Claims processed (proxy) | 10 |
 | Full-regeneration proxy claims processed | 20 |
 
-This is explicitly a synthetic source-evolution proxy, not full LLM-generated RAG regeneration or production end-to-end repair.
+This is explicitly a synthetic source-evolution proxy, not full LLM-generated RAG regeneration or production end-to-end repair. The simple claim-level fuzzy selective baseline also reaches 100% on all four correctness metrics and processes the same 10 proxy claims. AXIOM therefore shows fewer proxy operations than full regeneration, but no correctness or efficiency advantage over the simple fuzzy selective baseline on this fixture.
 
 ### AI-assisted annotation
 
