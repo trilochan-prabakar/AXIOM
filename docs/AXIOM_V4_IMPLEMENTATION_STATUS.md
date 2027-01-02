@@ -162,3 +162,8 @@ These 11 labels remain explicitly marked `ai_assisted_provisional`. They now hav
 **Research validation: provisional, not publication-ready.**
 
 Do not reopen or modify V1–V3 as part of V4 closeout. Do not merge or close PR #3, remove its draft status, force-push, or create a release tag without explicit authorization. Keep the current V4 implementation additive and preserve all source, answer, evidence and audit history.
+
+
+## Dataset audit manifest expansion (2027-01-02)
+
+The V4 dataset validator and content-addressed manifest now report source-group counts, canonical source-URL counts and unique normalized claim counts separately for development, calibration and test partitions, plus corpus-wide unique source-group and source-URL totals. These are structural audit counts: they make the composition and declared split separation visible in generated manifests, but do not prove semantic independence, source correctness, annotation quality or held-out generalization. Empty partitions are reported explicitly as zero rather than omitted.
