@@ -92,21 +92,56 @@ This work studies structural alignment and significant semantic change in versio
 
 The foundational RAG work already identifies provenance and knowledge updating as open challenges. Source-grounded answers and retrieval provenance alone are not novel contributions.
 
+### 10. LedgerRAG — Governance-Driven Agentic Chain of Retrieval for Dynamic Knowledge Scenarios
+
+- Authors: Siwei Wang, Yangsen Zhang, Yalong Guo and Jing Kang.
+- Venue: *Electronics* 15(7), 1376 (published 26 March 2026).
+- Paper: https://www.mdpi.com/2079-9292/15/7/1376
+- DOI: https://doi.org/10.3390/electronics15071376
+
+LedgerRAG maintains an explicit claim-level evidence ledger and uses coverage, temporal validity, authority and conflict signals to control retrieval, refresh and stopping. Evidence entries associate claims with evidence text, timestamps, authority, stance and relevance; ledger changes are retained in an audit log. Its evaluation covers regulatory change, cross-source conflict and streaming updates.
+
+**Overlap:** this is a close and direct comparator for claim-level evidence state, dynamic RAG, temporal drift, conflict governance and auditable evidence control. AXIOM must not claim claim-level evidence ledgers, dynamic evidence refresh, conflict handling or auditable RAG as novel.
+
+**AXIOM V4 scope distinction:** the reviewed LedgerRAG formulation centers on evidence-state governance and adaptive retrieval for current answers. AXIOM V4's proposed research object is the transition between claim occurrences in successive persistent answer versions, with separate claim-lineage, proposition-version and answer-occurrence identities and a typed qualifier-sensitive transition graph. The LedgerRAG paper does not establish that same three-layer identity model or the same explicit split/merge claim-transition taxonomy. This is a paper-level formulation comparison, not proof that LedgerRAG could not be extended to represent those structures.
+
+### 11. MEMOREPAIR — Barrier-First Cascade Repair in Agentic Memory
+
+- Authors: Yang Zhao, Chengxiao Dai, Mengying Kou and Yue Xiu.
+- arXiv: https://arxiv.org/abs/2605.07242
+
+MEMOREPAIR formalizes cascade updates in persistent agent memory. After a source deletion, correction or interface migration, it withdraws affected descendants before repair, constructs successor artifacts from retained support and repaired predecessors, and republishes only validated predecessor-closed successors. Its repair-selection problem is reduced to maximum-weight predecessor closure and solved using an s-t min-cut.
+
+**Overlap:** dependency/influence provenance, invalidation propagation, stale derived-state withdrawal, support-aware repair and validated successor publication. This is direct prior art for the safety contract around cascading repair.
+
+**AXIOM V4 scope distinction:** MEMOREPAIR's stated unit is the derived artifact in an agent-memory dependency cascade; AXIOM V4's stated unit is a claim occurrence/proposition lineage across persistent answer revisions and the semantic/qualifier transition between those revisions. The distinction does not make AXIOM's repair workflow novel. AXIOM must show that claim-transition classification adds measurable value beyond dependency-aware invalidation and repair.
+
+### 12. ChronoMem — Version Control and Semantic Rollback for Large Language Model Agent Memory
+
+- Authors: Yongye Su, Wujiang Xu, Chaoji Zuo and Elisa Bertino.
+- arXiv: https://arxiv.org/abs/2607.27773
+
+ChronoMem introduces whole-memory snapshots, structured version histories and natural-language semantic rollback for persistent LLM-agent memory. Its evaluation tests whether an agent can answer and summarize as if later updates had not occurred.
+
+**Overlap:** persistent memory version histories, correction handling, historical state selection and rollback-consistent downstream behavior.
+
+**AXIOM V4 scope distinction:** ChronoMem's central operation is selecting and restoring a prior global memory state. AXIOM V4's proposed operation is reconciling individual claim occurrences across successive answer versions without treating the entire memory state as the unit of rollback. The reviewed paper does not establish AXIOM's qualifier-sensitive claim-transition taxonomy or its three-layer claim identity model. This is a paper-level comparison, not an exhaustive implementation comparison.
+
 ## Feature-level comparison
 
 “Not central in reviewed formulation” means the cited work's inspected problem statement and implementation materials do not make that feature its central task. It does **not** prove the feature is absent from every component or artifact.
 
-| Dimension | ERASE | VersionRAG | EvoLog | Memory Descendant Repair | Faulty Memories Repair | AXIOM V4 |
-|---|---|---|---|---|---|---|
-| Evolving source/document versions | Yes | Yes | Yes | Source facts in memory lifecycle | Diagnosed faulty memory state | Yes |
-| Explicit update/change history | Fact edits | Version and Change graph | Add/Replace/Delete/Restore logs | Correction lifecycle | Fault-to-descendant tracing | Source/evidence transition ledgers |
-| Persistent claim/answer lineage | Not central | Not central | Not central in reviewed formulation | Persistent memory descendants | Claim/action/answer trace | Explicit claim lineage and answer occurrences |
-| Qualifier-sensitive claim transition taxonomy | Not central | Not central | Not central | Not central | Not central | Implemented heuristically |
-| Split/merge answer-claim transitions | Not central | Not central | Not central | Not central | Not central | Implemented heuristically |
-| Evidence-support provenance | Fact/source links | Document/version/content/change | Source passages and applicability | Material-support provenance and certificates | Independent-support checks | AND/OR support groups and evidence correspondence |
-| Source active/inactive validity state | Not central | Version-specific filtering | Active-source set and query-scope validity filter | Memory state validity | Fault-state diagnosis | Version-specific evidence transitions and stale-support states; no global active-source set |
-| Selective revalidation/repair | Fact editing | Version-aware retrieval | Retrieval filtering | Selective memory repair | Selective replay | Claim-level revalidation and repair proposal path |
-| End-to-end RAG answer-version evaluation | Evolving QA | Version-aware QA | Dynamic RAG | Agent memory lifecycle | Agent execution recovery | Not yet; current answer-maintenance score is a synthetic proxy |
+| Dimension | ERASE | VersionRAG | EvoLog | LedgerRAG | Memory Descendant Repair | Faulty Memories Repair | MEMOREPAIR | ChronoMem | AXIOM V4 |
+|---|---|---|---|---|---|---|---|---|---|
+| Evolving source/document versions | Yes | Yes | Yes | Yes | Source facts in memory lifecycle | Diagnosed faulty memory state | Source/artifact corrections | Memory snapshots | Yes |
+| Explicit update/change history | Fact edits | Version and Change graph | Add/Replace/Delete/Restore logs | Append-oriented evidence ledger | Correction lifecycle | Fault-to-descendant tracing | Repair-event and successor history | Snapshot/version history | Source/evidence transition ledgers |
+| Persistent claim/answer lineage | Not central | Not central | Not central in reviewed formulation | Claim-level evidence state; answer-claim lineage not established | Persistent memory descendants | Claim/action/answer trace | Derived artifact dependency graph | Whole-memory history | Explicit claim lineage and answer occurrences |
+| Qualifier-sensitive claim transition taxonomy | Not central | Not established in inspected modules | Not central | Not established in reviewed formulation | Not central | Not central | Not central to stated repair contract | Not central to rollback task | Implemented heuristically |
+| Split/merge answer-claim transitions | Not central | Not established in inspected modules | Not central | Not established in reviewed formulation | Not central | Not central | Not central | Not central | Implemented heuristically |
+| Evidence-support provenance | Fact/source links | Document/version/content/change | Source passages and applicability | Claim-level evidence ledger with stance, time and authority | Material-support provenance and certificates | Independent-support checks | Retained support and influence dependencies | Memory snapshots | AND/OR support groups and evidence correspondence |
+| Source active/inactive validity state | Not central | Version-specific filtering | Active-source set and query-scope validity filter | Temporal validity and supersession signals | Memory state validity | Fault-state diagnosis | Withdrawal barrier and validated republishing | Historical snapshot selection | Version-specific evidence transitions and stale-support states; no global active-source set |
+| Selective revalidation/repair | Fact editing | Version-aware retrieval | Retrieval filtering | Triggered evidence refresh and retrieval | Selective memory repair | Selective replay | Barrier-first cascade repair | Global semantic rollback | Claim-level revalidation and repair proposal path |
+| End-to-end RAG answer-version evaluation | Evolving QA | Version-aware QA | Dynamic RAG | Dynamic knowledge governance benchmark | Memory repair | Agent recovery | Agent-memory repair benchmarks | Post-exposure rollback evaluation | Not yet; current answer-maintenance score is a synthetic proxy |
 
 ## AXIOM V4 implementation and evaluation boundary
 
@@ -135,7 +170,10 @@ Do not claim that AXIOM is the first system to track evolving knowledge, preserv
 2. EvoLog's paper method and experiments reviewed; no public repository surfaced in the scoped GitHub search. Recheck if a released implementation appears.
 3. Compare the support certificates and material-support graph in *When Does a Memory Descendant Need Repair?* with AXIOM's AND/OR support groups and stale-support revalidation.
 4. Compare the memory-to-action graph and independent-support checks in *From Faulty Memories to Corrected Actions* with AXIOM's repair proposal and answer-occurrence lineage.
-5. Search additional work on proposition tracking, temporal knowledge graphs, claim revision, fact lineage, source-version provenance and RAG answer maintenance.
+5. Compare LedgerRAG's claim-level evidence ledger and temporal/conflict governance directly with AXIOM's version-specific evidence correspondence and claim-transition model.
+6. Compare MEMOREPAIR's barrier-first cascade withdrawal and predecessor-closed publication contract with AXIOM's repair proposal/commit path.
+7. Compare ChronoMem's whole-memory semantic rollback with AXIOM's per-claim revision reconciliation; do not conflate global rollback with claim-level transition classification.
+8. Search additional work on proposition tracking, temporal knowledge graphs, claim revision, fact lineage, source-version provenance and RAG answer maintenance.
 6. Record exact feature evidence, versions, dates and code paths before final paper contribution claims.
 
 ## Threats to validity and publication boundary
