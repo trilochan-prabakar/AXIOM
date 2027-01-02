@@ -709,6 +709,9 @@ class AXIOMV4:
                     raise ValueError("source versions must belong to the same document")
                 if previous_version.version_number >= current_version.version_number:
                     raise ValueError("previous source version must precede current source version")
+                source_document = session.get(Document, previous_version.document_id)
+                if source_document is None or source_document.workspace_id != run.workspace_id:
+                    raise ValueError("source document and reconciliation run must belong to the same workspace")
 
                 existing = list(session.scalars(
                     select(V4EvidenceTransition).where(
