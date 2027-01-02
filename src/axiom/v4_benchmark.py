@@ -355,12 +355,53 @@ def _llm_judge_baseline(previous: list[str], current: list[str], threshold: floa
     return result
 
 
+def _validate_prediction_graph(example: dict, predicted: list[dict], example_index: int) -> None:
+    """Reject malformed prediction graphs before set-based metric calculation."""
+    if not isinstance(predicted, list):
+        raise ValueError(f"prediction graph {example_index} must be a list")
+    previous, current = example.get("previous"), example.get("current")
+    if not isinstance(previous, list) or not isinstance(current, list):
+        raise ValueError(f"example {example_index} requires previous/current claim lists")
+    seen_edges: set[tuple[tuple[int, ...], tuple[int, ...], str]] = set()
+    seen_sources: set[int] = set()
+    seen_targets: set[int] = set()
+    for edge_index, item in enumerate(predicted):
+        if not isinstance(item, dict):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} must be an object")
+        if not all(key in item for key in ("source_indices", "target_indices", "relation")):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} is missing required fields")
+        source, target, relation = item["source_indices"], item["target_indices"], item["relation"]
+        if not isinstance(source, list) or not isinstance(target, list):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} endpoints must be lists")
+        if not all(type(index) is int for index in source + target):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} endpoint indices must be integers")
+        if len(source) != len(set(source)) or len(target) != len(set(target)):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} contains duplicate endpoint indices")
+        if any(index < 0 or index >= len(previous) for index in source):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} has an out-of-range source index")
+        if any(index < 0 or index >= len(current) for index in target):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} has an out-of-range target index")
+        if seen_sources.intersection(source):
+            raise ValueError(f"prediction graph {example_index} reuses a source endpoint across transitions")
+        if seen_targets.intersection(target):
+            raise ValueError(f"prediction graph {example_index} reuses a target endpoint across transitions")
+        if not isinstance(relation, str) or not relation:
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} has an invalid relation")
+        key = (tuple(source), tuple(target), relation)
+        if key in seen_edges:
+            raise ValueError(f"prediction graph {example_index} contains a duplicate transition edge")
+        seen_edges.add(key)
+        seen_sources.update(source)
+        seen_targets.update(target)
+
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     if len(examples) != len(predictions):
         raise ValueError(
             "benchmark scoring requires one prediction graph per example "
             f"(got {len(predictions)} predictions for {len(examples)} examples)"
         )
+    for index, (example, predicted) in enumerate(zip(examples, predictions)):
+        _validate_prediction_graph(example, predicted, index)
     labels = sorted({edge["relation"] for example in examples for edge in example["gold"]} |
                     {edge["relation"] for items in predictions for edge in items})
     counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in labels}
