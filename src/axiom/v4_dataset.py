@@ -38,6 +38,7 @@ ANNOTATION_STATUSES = {
     "researcher_labelled",
     "independently_annotated",
     "adjudicated",
+    "ai_assisted_provisional",
 }
 
 
