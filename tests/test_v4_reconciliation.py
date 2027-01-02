@@ -137,7 +137,7 @@ def test_source_explicit_supersession_cues_are_recognized():
     )
     for previous, current in cases:
         item = _single(reconcile_claims([previous], [current]))
-        assert item["relation"] == "SUPERSESSION"
+        assert item["relation"] == "SUPERSESSION", (previous, current, item)
 
 
 def test_explicit_source_decomposition_uses_all_distinct_targets():
@@ -149,7 +149,9 @@ def test_explicit_source_decomposition_uses_all_distinct_targets():
             "The CSF 2.0 decomposition of PR.IP places its former subcategories in the Protect function.",
         ],
     )
-    split = next(item for item in result["transitions"] if item["relation"] == "SPLIT")
+    splits = [item for item in result["transitions"] if item["relation"] == "SPLIT"]
+    assert splits, result["transitions"]
+    split = splits[0]
     assert split["target_indices"] == (0, 1, 2) or split["target_indices"] == [0, 1, 2]
 
 
