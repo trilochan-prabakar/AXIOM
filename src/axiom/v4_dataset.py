@@ -144,6 +144,21 @@ def validate_examples(
                 value = retirement.get(field)
                 _require(isinstance(value, str) and value.strip(),
                          f"{prefix}: retirement_context.{field} must be non-empty text")
+            retirement_indices = retirement.get("source_indices")
+            _require(isinstance(retirement_indices, list) and bool(retirement_indices),
+                     f"{prefix}: retirement_context.source_indices must be a non-empty list")
+            _require(all(type(index) is int for index in retirement_indices),
+                     f"{prefix}: retirement_context.source_indices must contain integers")
+            _require(len(retirement_indices) == len(set(retirement_indices)),
+                     f"{prefix}: retirement_context.source_indices contains duplicates")
+            _require(all(0 <= index < len(row["previous"]) for index in retirement_indices),
+                     f"{prefix}: retirement_context.source_indices contains an out-of-range index")
+            withdrawal_sources = {
+                index for edge in edges if isinstance(edge, dict) and edge.get("relation") == "WITHDRAWAL"
+                for index in edge.get("source_indices", []) if type(index) is int
+            }
+            _require(withdrawal_sources <= set(retirement_indices),
+                     f"{prefix}: retirement_context does not cover every WITHDRAWAL source")
         elif row.get("retirement_context") is not None:
             retirement = row["retirement_context"]
             _require(isinstance(retirement, dict), f"{prefix}: retirement_context must be an object")
@@ -151,6 +166,13 @@ def validate_examples(
                 value = retirement.get(field)
                 _require(isinstance(value, str) and value.strip(),
                          f"{prefix}: retirement_context.{field} must be non-empty text")
+            retirement_indices = retirement.get("source_indices")
+            _require(isinstance(retirement_indices, list) and bool(retirement_indices),
+                     f"{prefix}: retirement_context.source_indices must be a non-empty list")
+            _require(all(type(index) is int and 0 <= index < len(row["previous"]) for index in retirement_indices),
+                     f"{prefix}: retirement_context.source_indices contains an invalid index")
+            _require(len(retirement_indices) == len(set(retirement_indices)),
+                     f"{prefix}: retirement_context.source_indices contains duplicates")
         seen_edges: set[tuple[tuple[int, ...], tuple[int, ...], str]] = set()
         for edge_number, edge in enumerate(edges, start=1):
             edge_prefix = f"{prefix}, edge {edge_number}"
