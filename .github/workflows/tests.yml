@@ -69,6 +69,8 @@ jobs:
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_kubernetes_source_seed.jsonl --output /tmp/axiom-v4-kubernetes-evaluation.json
       - name: Validate V4 Python source-derived development dataset
         run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_python_source_seed.jsonl --manifest-output /tmp/axiom-v4-python-manifest.json
+      - name: Validate V4 AI annotation and adjudication evidence
+        run: python scripts/validate_v4_ai_annotation_records.py
       - name: Evaluate V4 Python source-derived development dataset
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_python_source_seed.jsonl --output /tmp/axiom-v4-python-evaluation.json
       - name: Publish V4 benchmark and development-corpus evaluation artifacts
