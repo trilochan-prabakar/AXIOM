@@ -385,8 +385,23 @@ def _validate_prediction_graph(example: dict, predicted: list[dict], example_ind
             raise ValueError(f"prediction graph {example_index} reuses a source endpoint across transitions")
         if seen_targets.intersection(target):
             raise ValueError(f"prediction graph {example_index} reuses a target endpoint across transitions")
-        if not isinstance(relation, str) or not relation:
-            raise ValueError(f"prediction graph {example_index}, edge {edge_index} has an invalid relation")
+        from .v4_dataset import CANONICAL_RELATIONS
+        if not isinstance(relation, str) or relation not in CANONICAL_RELATIONS:
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} has an unsupported relation")
+        if relation == "NEW":
+            if source or not target:
+                raise ValueError(f"prediction graph {example_index}, edge {edge_index}: NEW requires no sources and at least one target")
+        elif relation == "WITHDRAWAL":
+            if not source or target:
+                raise ValueError(f"prediction graph {example_index}, edge {edge_index}: WITHDRAWAL requires sources and no targets")
+        elif relation == "SPLIT":
+            if len(source) != 1 or len(target) < 2:
+                raise ValueError(f"prediction graph {example_index}, edge {edge_index}: SPLIT requires one source and at least two targets")
+        elif relation == "MERGE":
+            if len(source) < 2 or len(target) != 1:
+                raise ValueError(f"prediction graph {example_index}, edge {edge_index}: MERGE requires at least two sources and one target")
+        elif len(source) != 1 or len(target) != 1:
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index}: one-to-one relation requires exactly one endpoint per side")
         key = (tuple(source), tuple(target), relation)
         if key in seen_edges:
             raise ValueError(f"prediction graph {example_index} contains a duplicate transition edge")
