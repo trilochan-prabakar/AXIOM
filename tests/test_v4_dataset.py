@@ -54,22 +54,27 @@ def test_dataset_validator_accepts_provisional_ai_assisted_annotation_status():
 
 
 def test_dataset_validator_accepts_valid_disjoint_episodes():
-    rows = [
-        _episode("dev-1", source_group="source-dev", scenario_family="family-dev"),
-        _episode(
-            "cal-1",
-            split="calibration",
-            source_group="source-cal",
-            scenario_family="family-cal",
-        ),
-        _episode(
-            "test-1",
-            split="test",
-            source_group="source-test",
-            scenario_family="family-test",
-            relation="FACTUAL_MODIFICATION",
-        ),
-    ]
+    development = _episode(
+        "dev-1", source_group="source-dev", scenario_family="family-dev"
+    )
+    calibration = _episode(
+        "cal-1",
+        split="calibration",
+        source_group="source-cal",
+        scenario_family="family-cal",
+    )
+    calibration["previous"] = ["The API accepts requests for 30 seconds."]
+    calibration["current"] = ["Requests are accepted by the API for 30 seconds."]
+    test = _episode(
+        "test-1",
+        split="test",
+        source_group="source-test",
+        scenario_family="family-test",
+        relation="FACTUAL_MODIFICATION",
+    )
+    test["previous"] = ["The cache stores entries for 10 minutes."]
+    test["current"] = ["The cache stores entries for 20 minutes."]
+    rows = [development, calibration, test]
 
     result = validate_examples(rows)
 
@@ -246,15 +251,18 @@ def test_dataset_validator_rejects_unknown_label_and_duplicate_ids():
 
 def test_dataset_manifest_is_content_addressed_and_loads_jsonl(tmp_path):
     path = tmp_path / "pilot.jsonl"
-    rows = [
-        _episode("dev", source_group="source-dev", scenario_family="family-dev"),
-        _episode(
-            "test",
-            split="test",
-            source_group="source-test",
-            scenario_family="family-test",
-        ),
-    ]
+    development = _episode(
+        "dev", source_group="source-dev", scenario_family="family-dev"
+    )
+    test = _episode(
+        "test",
+        split="test",
+        source_group="source-test",
+        scenario_family="family-test",
+    )
+    test["previous"] = ["The cache stores entries for 10 minutes."]
+    test["current"] = ["The cache stores entries for 10 minutes."]
+    rows = [development, test]
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
     assert len(load_jsonl(path)) == 2
