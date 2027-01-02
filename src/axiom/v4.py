@@ -74,7 +74,7 @@ _SUPERSESSION = re.compile(
     r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
     r"renamed to|renamed from|moved to|moves? [\w.-]+ to|moved from|migrates? to|migrated to|"
     r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\w.-]+ into|"
-    r"recommends? [\w.-]+ instead|replacements? for|directs? users? to|should use)\b", re.I,
+    r"recommends? [\w.-]+ instead|replacements? for|directs? users? to|should use|stopped being served)\b", re.I,
 )
 _REMOVAL = re.compile(
     r"\b(?:removes?|removed|removal|deprecated|retired|no longer served|stopped being served)\b",
@@ -369,7 +369,12 @@ def _named_anchor_tokens(text: str) -> set[str]:
     return {
         token.lower()
         for token in _TOKEN.findall(text)
-        if len(token) >= 3 and not token.isdigit() and token.lower() not in generic
+        if (
+            len(token) >= 3
+            and not token.isdigit()
+            and token.lower() not in generic
+            and token.lower() not in _STOP
+        )
     }
 
 
@@ -448,12 +453,12 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
             rationale.append("same proposition and qualifiers with reversed polarity")
             return "CONTRADICTION", tuple(rationale), delta
         return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
-    if left.modality != right.modality:
-        rationale.append("modality markers changed")
-        return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
     if _SUPERSESSION.search(right.text):
         rationale.append("explicit supersession or replacement cue in target claim")
         return "SUPERSESSION", tuple(rationale), delta
+    if left.modality != right.modality:
+        rationale.append("modality markers changed")
+        return "POLARITY_OR_MODALITY_CHANGE", tuple(rationale), delta
     if _REMOVAL.search(right.text):
         rationale.append("explicit removal or deprecation status change in target claim")
         return "FACTUAL_MODIFICATION", tuple(rationale), delta
