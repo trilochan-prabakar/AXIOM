@@ -371,8 +371,8 @@ def _validate_prediction_graph(example: dict, predicted: list[dict], example_ind
         if not all(key in item for key in ("source_indices", "target_indices", "relation")):
             raise ValueError(f"prediction graph {example_index}, edge {edge_index} is missing required fields")
         source, target, relation = item["source_indices"], item["target_indices"], item["relation"]
-        if not isinstance(source, list) or not isinstance(target, list):
-            raise ValueError(f"prediction graph {example_index}, edge {edge_index} endpoints must be lists")
+        if not isinstance(source, (list, tuple)) or not isinstance(target, (list, tuple)):
+            raise ValueError(f"prediction graph {example_index}, edge {edge_index} endpoints must be sequences")
         if not all(type(index) is int for index in source + target):
             raise ValueError(f"prediction graph {example_index}, edge {edge_index} endpoint indices must be integers")
         if len(source) != len(set(source)) or len(target) != len(set(target)):
