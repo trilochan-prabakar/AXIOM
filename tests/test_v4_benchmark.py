@@ -28,7 +28,7 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
     }
     assert maintenance["methods"]["full_regeneration_proxy"]["exact_answer_match"] == 1.0
     assert maintenance["methods"]["axiom_v4_selective"]["unaffected_content_preservation"] == 1.0
-    assert maintenance["methods"]["axiom_v4_selective"]["exact_answer_match"] == 1.0
+    assert maintenance["methods"]["axiom_v4_selective"]["exact_answer_match"] == 1.0, maintenance["debug_examples"]
     assert maintenance["methods"]["axiom_v4_selective"]["changed_claim_repair_accuracy"] == 1.0
     assert maintenance["methods"]["axiom_v4_selective"]["unsupported_introduction_rate"] == 0.0
     assert maintenance["methods"]["axiom_v4_selective"]["claims_processed_proxy"] == 10
