@@ -312,6 +312,6 @@ The latest completed full push workflow passed with **254 tests passed and one u
 
 ### Research limitations
 
-The current scores establish regression consistency only on the available development corpora. The 600-episode collection target, AI-adjudicated source-disjoint sealed natural-language test set, full generated-RAG answer-maintenance evaluation and external independent reproduction remain outstanding. Human annotation is not required; AI outputs must retain model/prompt provenance and must not be represented as human ground truth. Heuristic scores are not calibrated probabilities.
+The current scores establish regression consistency only on the available development corpora. The 600-episode collection target, AI-adjudicated source-disjoint sealed natural-language test set, real-provider answer-maintenance experiment run and external independent reproduction remain outstanding. A provider-backed experiment harness is implemented and regression-tested but still requires a configured endpoint/model. Human annotation is not required; AI outputs must retain model/prompt provenance and must not be represented as human ground truth. Heuristic scores are not calibrated probabilities.
 
 PR [#3](https://github.com/trilochan-prabakar/AXIOM/pull/3) remains open and draft. V1–V3 are preserved; V4 has not been merged or released.
