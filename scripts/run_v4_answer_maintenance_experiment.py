@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from datetime import datetime, timezone
 import os
 from collections import Counter
 from pathlib import Path
@@ -138,6 +139,7 @@ def run(rows: list[dict], *, threshold: float, limit: int | None) -> dict:
 
     return {
         "report_version": "1.0",
+        "run_timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "experiment": "real_provider_answer_maintenance_development_evaluation",
         "prompt_version": PROMPT_VERSION,
         "provider_base_host": urlsplit(os.environ["AXIOM_LLM_BASE_URL"]).netloc,
@@ -182,6 +184,10 @@ def main() -> None:
     paths = args.input or DEFAULT_INPUTS
     rows = read_rows(paths)
     report = run(rows, threshold=args.threshold, limit=args.limit)
+    report["input_manifest"] = [
+        {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "bytes": path.stat().st_size}
+        for path in paths
+    ]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
