@@ -91,7 +91,7 @@ Canonical labels:
 8. SUPERSESSION — a later proposition replaces an earlier proposition in context.
 9. SPLIT — one prior proposition maps to multiple current propositions.
 10. MERGE — multiple prior propositions map to one current proposition.
-11. WITHDRAWAL — prior proposition has no supported continuation in the current state.
+11. WITHDRAWAL — explicit retirement evidence establishes that the prior proposition has been removed from the current state; absence from the current claim set alone is INCONCLUSIVE.
 12. NEW — current proposition has no prior lineage.
 13. INCONCLUSIVE — available information does not justify a safe assignment.
 
@@ -104,7 +104,7 @@ Internal subtypes may exist, but the mapping to this canonical taxonomy must be 
 3. Treat similarity as candidate evidence, never authoritative identity.
 4. Classify qualifier changes before accepting a similarity-based paraphrase. A high lexical score must not override a material qualifier difference.
 5. Use global matching for one-to-one assignments. Detect split and merge separately using multi-endpoint evidence; do not force them into one-to-one links.
-6. Abstain when the best candidate is below a calibrated threshold, alternatives are within the ambiguity margin, qualifier extraction is unresolved, or evidence conflicts.
+6. Abstain when the best candidate is below a calibrated threshold, alternatives are within the ambiguity margin, qualifier extraction or operator scope is unresolved, or evidence conflicts. Treat omission from a later answer as INCONCLUSIVE unless explicit retirement evidence is supplied for the prior claim.
 7. Preserve lineage identity only when proposition continuity is supported. Create new proposition versions for material changes and new lineages for genuinely new or structurally transformed targets where identity cannot safely be inherited.
 8. Preserve every transition and rationale.
 
@@ -144,7 +144,7 @@ These are intended contributions, not automatically validated contributions.
 
 Cover exact and syntactic paraphrases; semantic paraphrases; numeric/unit changes; temporal/geographic changes; scope expansion/restriction; conditional changes; polarity/modality; contradiction/supersession; split/merge/replacement/withdrawal/new claims; evidence modification/replacement/withdrawal; AND/OR support; sequential source and answer versions; ambiguous and adversarial negatives.
 
-Each item must include prior/current claims, source-version context, typed ground truth, evidence links, annotation rationale and ambiguity status. Define annotation guidelines and adjudicate ambiguous cases independently where practical. Keep training/calibration/test separate by source and template family where feasible; never tune thresholds on held-out test.
+Each item must include prior/current claims, source-version context, typed ground truth, evidence links, annotation rationale and ambiguity status. WITHDRAWAL items must carry explicit retirement context and its provenance; claim-set absence alone cannot support a withdrawal label. Define annotation guidelines and adjudicate ambiguous cases independently where practical. Keep training/calibration/test separate by source and template family where feasible; never tune thresholds on held-out test.
 
 The current 85-item template fixture is a regression/development dataset only. Its service-entity splits reuse template families, so its split metrics are diagnostic, not leakage-resistant held-out generalization evidence.
 
