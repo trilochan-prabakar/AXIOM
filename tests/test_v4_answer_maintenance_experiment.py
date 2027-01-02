@@ -25,7 +25,11 @@ def test_run_records_provider_outputs_and_generation_call_comparison(monkeypatch
 
     def fake_generate(question, evidence):
         generated.append(evidence)
-        return "prior generated answer" if len(generated) == 1 else "regenerated current answer"
+        return {
+            1: "prior generated answer",
+            2: "selectively maintained answer",
+            3: "regenerated current answer",
+        }[len(generated)]
 
     def fake_extract(question, answer):
         if answer == "prior generated answer":
@@ -47,8 +51,11 @@ def test_run_records_provider_outputs_and_generation_call_comparison(monkeypatch
 
     assert report["episodes_evaluated"] == 1
     assert report["aggregate_metrics"]["full_regeneration_answer_generation_calls"] == 1
-    assert report["aggregate_metrics"]["v4_selective_answer_generation_calls"] == 0
-    assert report["episodes"][0]["v4_selective_claims"] == [
+    assert report["aggregate_metrics"]["v4_selective_answer_generation_calls"] == 1
+    assert report["aggregate_metrics"]["generation_calls_saved_by_selective_path"] == 0
+    assert len(generated) == 3
+    assert report["episodes"][0]["v4_selective_answer"] == "selectively maintained answer"
+    assert report["episodes"][0]["v4_selective_answer_claims"] == [
         "The gateway supports 20 users.", "The gateway uses TLS 1.2."
     ]
     assert report["model"] == "test-model"
