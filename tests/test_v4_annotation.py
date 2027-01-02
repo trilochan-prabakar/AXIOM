@@ -194,6 +194,19 @@ def test_submission_rejects_wrong_annotator_and_modified_claim_context():
         validate_annotation_submission(packet, modified_context)
 
 
+def test_submission_cannot_modify_retirement_context():
+    episode = _episode()
+    episode["retirement_context"] = {
+        "provenance": "researcher_authored_episode_context",
+        "evidence": "The current specification removes the feature.",
+    }
+    packet = build_annotation_packet([episode], annotator_id="reviewer-1")
+    submission = _submission(packet, "reviewer-1")
+    submission[0]["retirement_context"]["evidence"] = "changed"
+    with pytest.raises(V4DatasetValidationError, match="field retirement_context was modified"):
+        validate_annotation_submission(packet, submission)
+
+
 def test_submission_rejects_non_object_rows_without_type_error():
     packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
 
