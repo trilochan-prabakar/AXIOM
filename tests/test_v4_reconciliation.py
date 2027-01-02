@@ -685,3 +685,15 @@ def test_plain_removal_is_factual_modification_not_supersession():
         ["Python 3.13 removes locale.resetlocale()."],
     ))
     assert item["relation"] == "FACTUAL_MODIFICATION"
+
+
+def test_removing_cache_invalidation_requirement_while_permitting_it_is_modality_change():
+    item = _single(reconcile_claims(
+        ["After a successful response to an unsafe request, RFC 7234 requires a cache to invalidate URI references in the Location and Content-Location response fields when present."],
+        ["RFC 9111 no longer requires a cache to invalidate the Location and Content-Location URI references after an unsafe request, although it still permits that invalidation."],
+    ))
+    assert item["relation"] == "POLARITY_OR_MODALITY_CHANGE"
+    assert any(
+        "prior normative requirement is removed" in rationale
+        for rationale in item["rationale"]
+    )
