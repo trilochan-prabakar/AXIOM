@@ -398,22 +398,34 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        combined = set(token for index in candidates for token in tokens(previous[index].text))
-        distinct = all(_jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
-                       for pos, a in enumerate(candidates) for b in candidates[pos + 1:])
-        coverage = _jaccard(tokens(new.text), combined)
-        best_single_coverage = max(
-            (_jaccard(tokens(new.text), tokens(previous[index].text)) for index in candidates),
-            default=0.0,
-        )
-        # A merge must add complementary source coverage beyond the strongest
-        # individual predecessor, not merely share generic subject tokens.
-        if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+        target_tokens = set(tokens(new.text))
+        best_group = None
+        from itertools import combinations
+        for group_size in range(2, len(candidates) + 1):
+            qualifying = []
+            for group in combinations(candidates, group_size):
+                combined = set(token for index in group for token in tokens(previous[index].text))
+                distinct = all(
+                    _jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
+                    for pos, a in enumerate(group) for b in group[pos + 1:]
+                )
+                coverage = _jaccard(target_tokens, combined)
+                best_single_coverage = max(
+                    (_jaccard(target_tokens, tokens(previous[index].text)) for index in group),
+                    default=0.0,
+                )
+                if distinct and coverage >= 0.72 and coverage - best_single_coverage >= 0.10:
+                    qualifying.append((coverage, coverage - best_single_coverage, tuple(group)))
+            if qualifying:
+                best_group = max(qualifying, key=lambda item: (item[0], item[1], tuple(-i for i in item[2])))
+                break
+        if best_group is not None:
+            coverage, _, group = best_group
             transitions.append(V4Transition(
-                tuple(candidates), (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
-                ("target proposition combines content from multiple prior propositions",),
+                group, (new_index,), "MERGE", round(coverage, 4), "heuristic_score",
+                ("smallest qualifying predecessor group jointly covers target proposition content",),
             ))
-            used_old.update(candidates)
+            used_old.update(group)
             used_new.add(new_index)
     return transitions, used_old, used_new
 
