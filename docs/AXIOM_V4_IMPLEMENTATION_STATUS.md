@@ -197,3 +197,12 @@ Latest CI for the correction:
 - [PR workflow #1083](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53308315746) — passed.
 
 **V4 engineering closeout:** algorithm 0.4 and the current regression suite are CI-verified. **V4 research closeout:** explicitly provisional, not publication-ready. The 600-episode collection target, independent model-family review, larger source-disjoint AI-adjudicated holdout, real-provider answer-maintenance run, fair broader baselines and external reproduction remain incomplete. These are evidence limitations, not hidden completed tasks. Freeze the current implementation rather than continuing to tune against the provisional 11-case seed. V5 can begin as a separate version after this V4 engineering freeze; preserve V4 and do not represent the research limitations as resolved.
+
+
+## PostgreSQL source-disjoint test expansion (2027-01-02)
+
+`data/v4_postgresql_source_disjoint_test.jsonl` adds five AI-assisted provisional episodes from PostgreSQL 16-to-17 versioned documentation. The cases cover removal of `old_snapshot_threshold`, changed superuser-status timing for `SET SESSION AUTHORIZATION`, renamed `pg_stat_statements` timing columns, WAL filename boundary semantics and removal of redundant `pg_stat_bgwriter` fields. The prior `old_snapshot_threshold` behavior is directly supported by PostgreSQL 16 resource-configuration documentation; the current removal and compatibility descriptions are grounded in PostgreSQL 17 migration notes. Each episode retains versioned source URLs and section locators.
+
+The PostgreSQL source group is separate from the 49-episode development corpus and the existing OpenSSL/IETF source groups. The combined provisional source-disjoint test corpus therefore increases from 11 to 16 episodes across three source groups. The dataset remains diagnostic: all five new labels are `ai_assisted_provisional`, source facts and relation labels still require independent review, and no score from this seed is evidence of generalization. The new CI steps validate and evaluate the PostgreSQL seed, include it in the combined test-only corpus and check structural disjointness against the 49-episode development corpus. No algorithm threshold or behavior was changed to fit these provisional labels.
+
+Source provenance and reuse notes are recorded in [AXIOM V4 Dataset Provenance and Source-License Review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md).
