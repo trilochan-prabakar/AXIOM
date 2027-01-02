@@ -296,7 +296,7 @@ def test_score_accepts_mixed_list_and_tuple_endpoint_sequences():
         "target_indices": [0],
         "relation": "FACTUAL_MODIFICATION",
     }]
-    assert _scores([example], [prediction])["examples"] == 1
+    assert _scores([example], [prediction])["micro_f1"] == 0.0
 
 
 def test_score_accepts_one_sided_inconclusive_abstentions():
