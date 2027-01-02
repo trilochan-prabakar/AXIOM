@@ -91,6 +91,14 @@ jobs:
         run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_ietf_http_caching_source_disjoint_test.jsonl --manifest-output /tmp/axiom-v4-ietf-test-manifest.json
       - name: Evaluate V4 IETF HTTP caching source-disjoint test dataset
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_ietf_http_caching_source_disjoint_test.jsonl --output /tmp/axiom-v4-ietf-test-evaluation.json
+      - name: Assemble combined V4 source-disjoint test corpus
+        run: cat data/v4_openssl_source_disjoint_test.jsonl data/v4_ietf_http_caching_source_disjoint_test.jsonl > /tmp/axiom-v4-source-disjoint-test.jsonl
+      - name: Validate combined V4 source-disjoint test corpus
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input /tmp/axiom-v4-source-disjoint-test.jsonl --manifest-output /tmp/axiom-v4-source-disjoint-test-manifest.json
+      - name: Evaluate combined V4 source-disjoint test corpus
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input /tmp/axiom-v4-source-disjoint-test.jsonl --output /tmp/axiom-v4-source-disjoint-test-evaluation.json
+      - name: Validate combined V4 development and test corpus
+        run: cat /tmp/axiom-v4-natural-language-development.jsonl /tmp/axiom-v4-source-disjoint-test.jsonl > /tmp/axiom-v4-full-development-plus-test.jsonl && axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input /tmp/axiom-v4-full-development-plus-test.jsonl --manifest-output /tmp/axiom-v4-full-development-plus-test-manifest.json
       - name: Publish V4 benchmark and development-corpus evaluation artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -114,6 +122,9 @@ jobs:
             /tmp/axiom-v4-openssl-test-evaluation.json
             /tmp/axiom-v4-ietf-test-manifest.json
             /tmp/axiom-v4-ietf-test-evaluation.json
+            /tmp/axiom-v4-source-disjoint-test-manifest.json
+            /tmp/axiom-v4-source-disjoint-test-evaluation.json
+            /tmp/axiom-v4-full-development-plus-test-manifest.json
           if-no-files-found: error
       - name: Run optional provider-backed V4 answer-maintenance experiment
         if: ${{ vars.AXIOM_LLM_BASE_URL != '' && vars.AXIOM_LLM_MODEL != '' }}
