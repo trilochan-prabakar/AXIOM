@@ -20,7 +20,7 @@ The current V4 run reports:
 | Macro F1 | 0.0476 |
 | False-paraphrase rate | 0.0000 |
 
-These results do **not** support a generalization claim. The baseline outputs are also weak on this seed; the fuzzy and V2-derived baselines produce false paraphrase links, while exact matching produces no useful links. The seed is too small and provisional to establish comparative superiority.
+These results do **not** support a generalization claim. The baseline outputs are also weak on this seed: exact matching produces only unmatched NEW/WITHDRAWAL outcomes, while fuzzy and V2-derived baselines produce false paraphrase links. AXIOM V4 has one exact graph match, but its macro-F1 is only 0.0625 and it still produces false paraphrase, NEW and INCONCLUSIVE outcomes. The seed is too small and provisional to establish comparative superiority.
 
 ## Per-episode diagnostic
 
@@ -64,3 +64,9 @@ Both passed. The optional provider-backed answer-maintenance experiment was skip
 ## Follow-up correction after the recorded run
 
 The evaluation artifact above predates a targeted correction. The numeric extractor now treats an integer immediately following the `RFC` document prefix as an identifier rather than a claim-level numeric qualifier. A regression test covers RFC 7234/RFC 9111 extraction and ensures the host-to-origin case is not classified as a numeric factual modification. This change is committed in `c685dc3` with its regression test in `b885000`. The reported 11-case metrics above remain the pre-fix artifact metrics; a new CI evaluation is required before reporting revised metrics or claiming that the issue is resolved end-to-end.
+
+## Post-fix CI artifact verification
+
+The subsequent CI artifact from push workflow #1075 was downloaded and inspected after the RFC identifier correction. The source-disjoint test metrics are: exact episode-graph match 1/11 (0.0909), micro precision 0.0667, micro recall 0.0909, micro-F1 0.0769, macro-F1 0.0625 and false-paraphrase rate 1.0000. The RFC document numbers are no longer emitted as numeric qualifier deltas. The RFC location-invalidation modality case is now predicted as QUALIFICATION rather than the earlier erroneous FACTUAL_MODIFICATION; the origin-boundary case is predicted PARAPHRASE rather than numeric FACTUAL_MODIFICATION. These remain disagreements with provisional labels and require source-based adjudication. The artifact confirms the targeted extraction correction, not broad performance improvement.
+
+The 11 episode predictions after the correction are recorded in the CI artifact. One exact graph match is the OpenSSL low-level API deprecation episode. The other ten remain disagreements, primarily INCONCLUSIVE/NEW outcomes or relation-taxonomy differences. The exact artifact is attached to the passing [push workflow #1075](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53307175735); the [PR workflow #1076](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53307178943) also passed.
