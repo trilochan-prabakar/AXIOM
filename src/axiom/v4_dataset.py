@@ -10,6 +10,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 CANONICAL_RELATIONS = {
     "UNCHANGED",
@@ -98,6 +99,21 @@ def validate_examples(
         _require(isinstance(provenance, str) and provenance in PROVENANCE_CLASSES,
                  f"{prefix}: unsupported provenance class {provenance!r}")
         provenance_counts[provenance] += 1
+
+        source_metadata = row.get("source")
+        if provenance == "public_source_derived":
+            _require(isinstance(source_metadata, dict),
+                     f"{prefix}: public_source_derived episodes require source metadata")
+        if source_metadata is not None:
+            _require(isinstance(source_metadata, dict),
+                     f"{prefix}: source metadata must be an object")
+            for source_field in ("publisher", "title", "url", "locator"):
+                source_value = source_metadata.get(source_field)
+                _require(isinstance(source_value, str) and source_value.strip(),
+                         f"{prefix}: source.{source_field} must be a non-empty string")
+            parsed_source_url = urlsplit(source_metadata["url"])
+            _require(parsed_source_url.scheme == "https" and bool(parsed_source_url.netloc),
+                     f"{prefix}: source.url must be an absolute HTTPS URL")
 
         annotation_status = row["annotation_status"]
         _require(isinstance(annotation_status, str) and annotation_status in ANNOTATION_STATUSES,
