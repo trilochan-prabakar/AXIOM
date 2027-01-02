@@ -83,8 +83,19 @@ def test_dataset_validator_accepts_structural_endpoint_shapes(relation, source, 
         row["current"].append("The service also retains audit records.")
     if relation == "MERGE":
         row["previous"].append("The service retains audit records.")
+    if relation == "WITHDRAWAL":
+        row["retirement_context"] = {
+            "provenance": "researcher_authored_episode_context",
+            "evidence": "The current specification explicitly removes the prior feature.",
+        }
 
     assert validate_examples([row])["relation_edge_counts"] == {relation: 1}
+
+
+def test_dataset_validator_rejects_withdrawal_without_explicit_retirement_context():
+    row = _episode(relation="WITHDRAWAL", source_indices=[0], target_indices=[])
+    with pytest.raises(V4DatasetValidationError, match="requires explicit retirement_context"):
+        validate_examples([row])
 
 
 def test_dataset_validator_rejects_out_of_range_endpoints():
