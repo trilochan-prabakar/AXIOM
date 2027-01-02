@@ -227,7 +227,7 @@ The repository includes `scripts/run_v4_answer_maintenance_experiment.py` for a 
 
 The provider is configured through `AXIOM_LLM_BASE_URL`, `AXIOM_LLM_MODEL` and optionally `AXIOM_LLM_API_KEY`. The script intentionally does not commit credentials or run paid/provider-dependent calls in ordinary CI. It skips episodes with an empty previous or current claim side and reports those skips.
 
-This harness is a development experiment, not a completed result. Exact normalized source-claim coverage is a surface metric, not semantic entailment; the selective path reuses unchanged prior answer claims and takes changed targets from current source-claim text. A real-provider run, independent quality assessment, multiple-run variance analysis and a source-disjoint held-out experiment are still required before making end-to-end performance claims.
+This harness is a development experiment, not a completed result. Both V4-selected-evidence maintenance and full regeneration now invoke the provider to generate an answer, so each path incurs one answer-generation call per episode; no generation-call savings are claimed. Exact normalized source-claim coverage is a surface metric, not semantic entailment. The V4-selected evidence retains prior answer claims for UNCHANGED/PARAPHRASE transitions and uses current source-claim text for changed targets. A real-provider run, independent answer-quality assessment, multiple-run variance analysis and a source-disjoint held-out experiment are still required before making end-to-end performance claims.
 
 ## 12. Quality gates
 
