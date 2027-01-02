@@ -251,3 +251,32 @@ Two precision corrections were applied to the data:
 The audit also records caveats for the FIPS-provider, legacy-engine and public/no-store episodes so that the paraphrases are not interpreted more broadly than their specifications. The source audit does not turn provisional labels into gold truth. A separate model-family review with predictions and existing labels hidden remains outstanding; same-model retrospective review is not independent validation.
 
 The dataset wording changes are in commits `492b611d354f7739e7123db1ebd9018822317b06` and `a787f3e85eeb1575cfa28adaa2fd1fe644e09efa`. The resulting head, `07dd77ea5b2ddd1b58fde904ed7eb0c672fda578`, was subsequently verified by both full workflows: [push #1109](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53313509952) and [PR #1110](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53313516153). Both completed successfully, including the V4 dataset validation/evaluation steps and Docker build. The optional provider-backed answer-maintenance experiment was skipped because provider configuration was absent; it remains outstanding.
+
+
+## Combined 20-episode source-disjoint evaluation — latest CI artifact (2027-01-02)
+
+The artifact `axiom-v4-development-evaluations.zip` from [push workflow #1134](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316484724) was downloaded and inspected. The combined test-only corpus contains 20 episodes across four source groups: OpenSSL (6), IETF HTTP caching (5), PostgreSQL (5) and Go (4). All 20 labels are marked `ai_assisted_provisional`; source disjointness does not make these labels independent gold truth.
+
+The AXIOM V4 result on this 20-episode provisional seed is:
+
+| Metric | Result |
+|---|---:|
+| Exact episode graph match | 5/20 (0.2500) |
+| Micro precision | 0.1852 |
+| Micro recall | 0.2500 |
+| Micro-F1 | 0.2128 |
+| Macro-F1 | 0.1292 |
+| Qualifier-sensitive recall | 0.2632 |
+| False-paraphrase rate | 1.0000 |
+| Split recall | 0.0000 |
+| Merge recall | 0.0000 |
+
+These results are weaker than the earlier 16-episode snapshot (5/16 exact, micro-F1 0.2778, macro-F1 0.1667). The added Go cases did not improve the pooled diagnostic. The exact-normalized, fuzzy-greedy, existing-V2 and hybrid baselines each report zero micro-F1 on this evaluator/corpus; this does not establish V4 superiority because the corpus is small and provisional, and the baseline failure requires separate investigation. The false-paraphrase rate of 1.0 and zero split/merge recall are serious limitations. Do not claim that V4 is validated for source-evolution generalization, nor tune against these provisional labels.
+
+**Current V4 disposition:** the implementation and CI regression suite are engineering-verified, but research validation is incomplete and the observed source-disjoint diagnostic is weak. The 20-episode evaluation is now the controlling recorded result; earlier 16-episode metrics are historical only. Independent label adjudication, larger sealed evaluation, split/merge coverage, cross-model review, fair baseline investigation, external reproduction and the provider-backed answer-maintenance experiment remain uncompleted. The provider experiment was skipped in CI because repository provider configuration is absent. No evidence in this artifact supports a claim that the end-to-end generated-answer experiment ran.
+
+Latest CI:
+- [Push workflow #1134](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316484724) — passed.
+- [PR workflow #1135](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316488484) — passed.
+
+This update supersedes earlier descriptions of the combined 16-episode corpus as the latest evaluation. It does not change the implementation, labels, thresholds or PR state.
