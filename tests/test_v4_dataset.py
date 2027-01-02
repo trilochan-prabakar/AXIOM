@@ -110,6 +110,27 @@ def test_dataset_validator_rejects_withdrawal_without_explicit_retirement_contex
         validate_examples([row])
 
 
+def test_dataset_validator_rejects_endpoint_reuse_across_transitions():
+    row = _episode()
+    row["previous"].append("The service stores audit logs.")
+    row["current"].append("The service stores audit logs.")
+    row["gold"].append({
+        "source_indices": [0],
+        "target_indices": [1],
+        "relation": "PARAPHRASE",
+        "rationale": "A second edge incorrectly reuses the first source endpoint.",
+    })
+    with pytest.raises(V4DatasetValidationError, match="source endpoint is assigned to more than one transition"):
+        validate_examples([row])
+
+
+def test_dataset_validator_rejects_uncovered_claim_endpoints():
+    row = _episode()
+    row["previous"].append("The service stores audit logs.")
+    with pytest.raises(V4DatasetValidationError, match="cover every previous claim exactly once"):
+        validate_examples([row])
+
+
 def test_dataset_validator_rejects_out_of_range_endpoints():
     row = _episode(target_indices=[2])
 
