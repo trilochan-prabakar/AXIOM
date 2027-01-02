@@ -99,6 +99,10 @@ The two passes agree on **30/30 episode graphs (100%; nominal Cohen's kappa 1.0)
 
 Episode p14 is labelled WITHDRAWAL only because it now contains explicit researcher-supplied `retirement_context` mapped to previous claim index 0. This context is not independently sourced evidence. The reconciler requires explicit retirement evidence before emitting WITHDRAWAL; absence from the current claim array alone yields INCONCLUSIVE.
 
+### Supplemental Python release-history seed (2027-01-02)
+
+`data/v4_python_source_seed.jsonl` adds 11 official Python 3.12/3.13 release-history episodes. These are marked `annotation_status: "ai_assisted_provisional"` and `annotation_method: "assistant_authored_source_derived_transition_label_single_pass"`. They are not part of the earlier 30-episode two-pass consistency pilot. No two-pass agreement or adjudication is claimed for these 11 episodes. They remain development-only and must be independently annotated before they can contribute to human reliability or held-out test claims.
+
 ### Reporting rule
 
 Use terms such as **AI-assisted review agreement**, **same-model consistency**, or **provisional AI-review consensus**. Do not use “independent annotators”, “human inter-annotator reliability”, “independent gold labels”, or “sealed test performance” for this pilot. All 30 episodes remain development-only.
