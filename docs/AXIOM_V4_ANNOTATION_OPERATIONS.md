@@ -1,0 +1,47 @@
+# AXIOM V4 — Blind Annotation Operations
+
+This document describes the annotation utilities added to support independent human review. The utilities do not create independent labels and do not prove that annotators worked independently.
+
+## 1. Build a blind packet
+
+Use the Python API:
+
+```python
+from axiom.v4_dataset import load_jsonl
+from axiom.v4_annotation import build_annotation_packet
+import json
+
+rows = load_jsonl("data/v4_public_source_seed.jsonl")
+packet = build_annotation_packet(rows, annotator_id="annotator-A")
+with open("annotation-A.json", "w", encoding="utf-8") as output:
+    json.dump(packet, output, ensure_ascii=False, indent=2)
+```
+
+The packet is sorted by episode ID, includes a SHA-256 digest of the source episode, and excludes gold transition edges and rationales. Create a separate packet for each annotator. Do not share completed annotations or model predictions before initial labels are locked.
+
+## 2. Complete annotations
+
+For each packet row, fill `gold` with one or more transition edges using the canonical taxonomy and a non-empty rationale. Preserve all endpoint indices. Add `qualifier_assessments` entries where applicable:
+
+- `side`: `previous` or `current`;
+- `claim_index`: zero-based claim index;
+- `family`: numeric, temporal, geographic, scope, condition, polarity, modality, or entity_relation;
+- `status`: OBSERVED, EXPLICITLY_ABSENT, or UNASSESSED;
+- `span`: exact supporting text span, required for OBSERVED;
+- `value`: optional normalized value.
+
+An unmentioned qualifier is not automatically EXPLICITLY_ABSENT. Use UNASSESSED when the available text does not support a safe decision.
+
+## 3. Validate and compare submissions
+
+`validate_annotation_submission(packet, submission)` checks packet hashes, episode coverage, annotator identity, qualifier field structure, transition taxonomy and endpoint shapes.
+
+`compare_annotation_submissions(first, second)` reports exact transition-graph agreement and nominal Cohen's kappa at the episode-graph level. Kappa may be undefined when expected agreement is 1. This statistic is not a substitute for reporting per-class disagreement, adjudication, annotator qualifications or confidence intervals.
+
+## 4. Adjudication and evidence retention
+
+Keep both raw submissions immutable. A third reviewer or documented consensus procedure should resolve disagreements after independent annotation. Preserve original labels, adjudicated labels, disagreement categories and rationale. Do not overwrite raw annotations with adjudicated results.
+
+## 5. Current limitation
+
+The existing 30 episodes are development-only and researcher-labelled. They are not a substitute for independent calibration or sealed test annotation. Do not move these episodes into calibration or test after seeing model behavior. New source groups and scenario families must be collected for held-out partitions.
