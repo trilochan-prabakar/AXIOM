@@ -376,7 +376,9 @@ def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
         recall = tp / (tp + fn) if tp + fn else 0.0
         f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
         values.update({"precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4)})
-        if tp + fn:
+        # Include predicted-only relation labels in macro-F1. Excluding them
+        # would let a method emit unsupported relation types without penalty.
+        if tp + fn or tp + fp:
             f1s.append(f1)
     total_tp = sum(value["tp"] for value in counts.values())
     total_fp = sum(value["fp"] for value in counts.values())
