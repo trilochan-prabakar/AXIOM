@@ -27,7 +27,7 @@ This is an engineering and development-evaluation result, not a publication-read
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
 | Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split-group integrity checks. |
-| AI-first annotation and adjudication | Protocol adopted; tooling extended | Two blind AI passes plus a separately prompted AI adjudication pass; model provenance and same-model dependence must be recorded. |
+| AI-first annotation and adjudication | Development-corpus review evidence recorded; independent validation pending | Two same-model, non-blind review passes cover all 41 episodes; the original 30 have a provisional consensus file and the 11 Python episodes have a separate AI synthesis record. CI validates coverage and provenance. |
 
 ## Algorithm 0.4 hardening
 
@@ -96,7 +96,7 @@ This is explicitly a synthetic source-evolution proxy, not full LLM-generated RA
 - Agreement: 30/30 exact episode-graph agreement; nominal Cohen's kappa 1.0.
 - Adjudication record: `research/v4_ai_annotation_adjudication.json`.
 
-Both passes were produced by the same assistant model in a shared workflow after the model had inspected the repository labels. They are not independent human annotators, statistically independent model samples or blinded evaluation. The original researcher labels remain the dataset labels. Episode p14 carries explicit researcher-supplied retirement context; this does not independently verify the removal event.
+Both passes were produced by the same assistant model in a shared workflow after the model had inspected the repository labels. They are not independent human annotators, statistically independent model samples or blinded evaluation. The original researcher labels remain the dataset labels. Episode p14 carries explicit researcher-supplied retirement context; this does not independently verify the removal event. The 11 Python episodes now also have two recorded pass rows and a separate provisional AI adjudication record in `research/v4_ai_annotation_python_adjudication.json`. `scripts/validate_v4_ai_annotation_records.py` checks complete 41/41 pass coverage, graph agreement, partitioned adjudication coverage and provenance disclosure in CI.
 
 ## CI and reproducibility
 
@@ -118,7 +118,7 @@ The single pytest warning is from the installed Starlette TestClient integration
 
 A new 11-episode dataset, `data/v4_python_source_seed.jsonl`, covers official Python 3.12 and 3.13 release-history transitions: `distutils`, `asynchat`, `asyncore`, `imp`, `configparser` API removals, PEP 594 module removals, `2to3`/`lib2to3`, `tkinter.tix`, `locale.resetlocale`, and legacy `typing` namespaces. The sources are the official Python documentation pages for [Python 3.12](https://docs.python.org/3.12/whatsnew/3.12.html) and [Python 3.13](https://docs.python.org/3.13/whatsnew/3.13.html).
 
-These 11 labels are explicitly marked `ai_assisted_provisional` with `annotation_method` metadata. They were authored as a single provisional pass and have **not** received the two-pass consistency review, independent human annotation or adjudication. They remain development-only. The initial CI evaluation exposed low-overlap API-removal matching errors. The algorithm was corrected to use exact shared named-identifier anchors only when an explicit removal/replacement cue exists, preserve explicit replacement evidence when clause-scope warnings are present, and avoid generic-word anchors. Removal-only changes map to FACTUAL_MODIFICATION; explicit replacement cues map to SUPERSESSION. The revised CI evaluation reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match across all 11 Python episodes**. These remain AI-assisted provisional development labels, not independent gold truth or held-out generalization evidence.
+These 11 labels remain explicitly marked `ai_assisted_provisional`. They now have two recorded same-model review passes and a separate AI adjudication synthesis record. This review was retrospective and non-blind: the assistant had already seen the source rows and existing labels. It is not independent human annotation, cross-model agreement or ground truth. The initial CI evaluation exposed low-overlap API-removal matching errors. The algorithm was corrected to use exact shared named-identifier anchors only when an explicit removal/replacement cue exists, preserve explicit replacement evidence when clause-scope warnings are present, and avoid generic-word anchors. Removal-only changes map to FACTUAL_MODIFICATION; explicit replacement cues map to SUPERSESSION. The revised CI evaluation reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match across all 11 Python episodes**. These remain provisional development-label scores, not independent gold truth or held-out generalization evidence.
 
 ## Research-validity limitations and remaining work
 
