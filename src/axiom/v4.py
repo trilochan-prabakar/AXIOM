@@ -476,7 +476,13 @@ def _split_merge_candidates(
             continue
         candidates = [
             index for index, score in enumerate(matrix[old_index])
-            if score >= max(0.25, threshold * 0.55) and index not in used_new
+            if index not in used_new and (
+                score >= max(0.25, threshold * 0.55)
+                or (
+                    _EXPLICIT_SPLIT_GROUP.search(current[index].text)
+                    and _jaccard(old.content_tokens, current[index].content_tokens) >= 0.20
+                )
+            )
         ]
         if len(candidates) < 2:
             continue
