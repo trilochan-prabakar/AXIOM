@@ -356,6 +356,11 @@ def _llm_judge_baseline(previous: list[str], current: list[str], threshold: floa
 
 
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
+    if len(examples) != len(predictions):
+        raise ValueError(
+            "benchmark scoring requires one prediction graph per example "
+            f"(got {len(predictions)} predictions for {len(examples)} examples)"
+        )
     labels = sorted({edge["relation"] for example in examples for edge in example["gold"]} |
                     {edge["relation"] for items in predictions for edge in items})
     counts = {label: {"tp": 0, "fp": 0, "fn": 0} for label in labels}
