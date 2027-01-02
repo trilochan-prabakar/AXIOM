@@ -1,4 +1,4 @@
-from axiom.v4 import reconcile_claims, represent_claim
+from axiom.v4 import _classify_pair, _qualifier_delta, reconcile_claims, represent_claim
 
 
 def _single(result):
@@ -182,6 +182,41 @@ def test_proposition_representation_preserves_structured_arguments_and_unknowns(
     assert statuses["numeric"] == "OBSERVED"
     assert statuses["temporal"] == "EXPLICITLY_ABSENT"
     assert statuses["geographic"] == "UNASSESSED"
+
+
+def test_qualifier_assessment_status_change_is_preserved_in_delta():
+    before = represent_claim(
+        "The service is available.",
+        qualifier_status={"temporal": "UNASSESSED"},
+    )
+    after = represent_claim(
+        "The service is available.",
+        qualifier_status={"temporal": "EXPLICITLY_ABSENT"},
+    )
+    delta = _qualifier_delta(before, after)
+    assert delta == ({
+        "kind": "temporal",
+        "before": (),
+        "after": (),
+        "before_status": "UNASSESSED",
+        "after_status": "EXPLICITLY_ABSENT",
+    },)
+
+
+def test_qualifier_assessment_change_is_not_misreported_as_semantic_qualification():
+    before = represent_claim(
+        "The service is available.",
+        qualifier_status={"temporal": "UNASSESSED"},
+    )
+    after = represent_claim(
+        "The service is available to registered users.",
+        qualifier_status={"temporal": "EXPLICITLY_ABSENT"},
+    )
+    relation, rationale, delta = _classify_pair(before, after, 0.8)
+    assert relation == "INCONCLUSIVE"
+    assert delta[0]["before_status"] == "UNASSESSED"
+    assert delta[0]["after_status"] == "EXPLICITLY_ABSENT"
+    assert any("assessment state" in item for item in rationale)
 
 
 def test_observed_qualifier_cannot_be_marked_absent():
