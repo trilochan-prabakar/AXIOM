@@ -26,7 +26,7 @@ This is an engineering and development-evaluation result, not a publication-read
 | Selective revalidation/repair | Complete | Proposal path with evidence checks, current-source checks and audit records. |
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
-| Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split-group integrity checks. |
+| Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split integrity checks across declared source groups, scenario families, canonical source URLs and normalized claim text. |
 | AI-first annotation and adjudication | Development-corpus review evidence recorded; independent validation pending | Two same-model, non-blind review passes cover all 49 episodes; the original 30 have a provisional consensus file, the 11 Python episodes and eight Terraform episodes have separate AI synthesis records. CI validates coverage and provenance. |
 
 ## Algorithm 0.4 hardening
