@@ -158,8 +158,8 @@ def validate_examples(
                 for index in (edge.get("source_indices") if isinstance(edge.get("source_indices"), list) else [])
                 if type(index) is int
             }
-            _require(withdrawal_sources <= set(retirement_indices),
-                     f"{prefix}: retirement_context does not cover every WITHDRAWAL source")
+            _require(withdrawal_sources == set(retirement_indices),
+                     f"{prefix}: retirement_context source_indices must exactly match WITHDRAWAL sources")
         elif row.get("retirement_context") is not None:
             retirement = row["retirement_context"]
             _require(isinstance(retirement, dict), f"{prefix}: retirement_context must be an object")
@@ -175,6 +175,8 @@ def validate_examples(
             _require(len(retirement_indices) == len(set(retirement_indices)),
                      f"{prefix}: retirement_context.source_indices contains duplicates")
         seen_edges: set[tuple[tuple[int, ...], tuple[int, ...], str]] = set()
+        seen_source_endpoints: set[int] = set()
+        seen_target_endpoints: set[int] = set()
         for edge_number, edge in enumerate(edges, start=1):
             edge_prefix = f"{prefix}, edge {edge_number}"
             _require(isinstance(edge, dict), f"{edge_prefix}: edge must be an object")
@@ -194,6 +196,12 @@ def validate_examples(
                      f"{edge_prefix}: source index out of range")
             _require(all(0 <= index < len(row["current"]) for index in target),
                      f"{edge_prefix}: target index out of range")
+            _require(not (seen_source_endpoints & set(source)),
+                     f"{edge_prefix}: source endpoint is assigned to more than one transition")
+            _require(not (seen_target_endpoints & set(target)),
+                     f"{edge_prefix}: target endpoint is assigned to more than one transition")
+            seen_source_endpoints.update(source)
+            seen_target_endpoints.update(target)
             _require(isinstance(relation, str) and relation in CANONICAL_RELATIONS,
                      f"{edge_prefix}: unsupported relation {relation!r}")
             _require(isinstance(rationale, str) and rationale.strip(),
@@ -223,6 +231,11 @@ def validate_examples(
             _require(key not in seen_edges, f"{edge_prefix}: duplicate transition edge")
             seen_edges.add(key)
             relation_counts[relation] += 1
+
+        _require(seen_source_endpoints == set(range(len(row["previous"]))),
+                 f"{prefix}: gold graph must cover every previous claim exactly once")
+        _require(seen_target_endpoints == set(range(len(row["current"]))),
+                 f"{prefix}: gold graph must cover every current claim exactly once")
 
     if require_split_disjointness:
         for field, groups in split_groups.items():
