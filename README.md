@@ -121,7 +121,7 @@ Validate the natural-language pilot dataset and write a content-addressed manife
 axiom --db axiom.db v4-dataset-validate --input data/v4_researcher_pilot.jsonl --manifest-output /tmp/axiom-v4-pilot-manifest.json
 ```
 
-The 20-episode pilot is researcher-authored and researcher-labelled, and is for schema/regression development only. Two additional development-only source seeds provide traceable public-source examples: four episodes from NIST's CSF 1.1-to-2.0 transition FAQ (`data/v4_public_source_seed.jsonl`) and six episodes from the Kubernetes Deprecated API Migration Guide (`data/v4_kubernetes_source_seed.jsonl`). All source-derived gold labels are researcher-labelled, not independently annotated or adjudicated; none of these datasets is a held-out evaluation set. See the [V4 benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md), [blind annotation operations](docs/AXIOM_V4_ANNOTATION_OPERATIONS.md) and [related-work audit](docs/AXIOM_V4_RELATED_WORK_AUDIT.md) and [implementation status](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md).
+The 20-episode pilot is researcher-authored and researcher-labelled, and is for schema/regression development only. Two additional development-only source seeds provide traceable public-source examples: four episodes from NIST's CSF 1.1-to-2.0 transition FAQ (`data/v4_public_source_seed.jsonl`) and six episodes from the Kubernetes Deprecated API Migration Guide (`data/v4_kubernetes_source_seed.jsonl`). All source-derived gold labels are researcher-labelled, not independently annotated or adjudicated; none of these datasets is a held-out evaluation set. See the [V4 benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md), [annotation operations](docs/AXIOM_V4_ANNOTATION_OPERATIONS.md) and [related-work audit](docs/AXIOM_V4_RELATED_WORK_AUDIT.md) and [implementation status](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md).
 
 ### V4 API
 
@@ -306,8 +306,8 @@ The 30 natural-language episodes are all development-only. Two separately phrase
 
 The full CI workflow passed with **250 tests passed and one upstream Starlette TestClient deprecation warning**. The workflow also completed V4 benchmark and source-derived dataset evaluations, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
 
-- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
-- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
+- [PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
 ### Research limitations
 
