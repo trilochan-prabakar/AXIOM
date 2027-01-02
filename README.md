@@ -268,5 +268,7 @@ No open-source license has been selected. Until one is added, standard copyright
 - [Implementation status and reproducibility](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md)
 - [NLI calibration procedure](docs/NLI_CALIBRATION.md)
 - [Natural-language benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md)
+- [AI-assisted review agreement and limitations](research/v4_ai_annotation_agreement.json)
+- [Provisional AI adjudication](research/v4_ai_annotation_adjudication.json)
 
 The V4 development benchmark is synthetic and diagnostic; consult the implementation-status document before interpreting any metric.
