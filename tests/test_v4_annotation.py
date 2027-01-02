@@ -198,6 +198,7 @@ def test_submission_cannot_modify_retirement_context():
     episode = _episode()
     episode["retirement_context"] = {
         "provenance": "researcher_authored_episode_context",
+        "source_indices": [0],
         "evidence": "The current specification removes the feature.",
     }
     packet = build_annotation_packet([episode], annotator_id="reviewer-1")
