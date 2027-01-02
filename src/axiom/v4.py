@@ -536,6 +536,7 @@ def reconcile_claims(
     *,
     threshold: float = 0.48,
     ambiguity_margin: float = 0.04,
+    retirement_evidence: dict[int | str, str] | None = None,
 ) -> dict:
     """Reconcile two ordered claim sets with explicit qualifier checks and abstention.
 
@@ -553,6 +554,24 @@ def reconcile_claims(
             raise ValueError(f"{name} must be a finite number between 0 and 1")
     previous = [represent_claim(text) for text in previous_claims]
     current = [represent_claim(text) for text in current_claims]
+    explicit_retirements: dict[int, str] = {}
+    if retirement_evidence is not None:
+        if not isinstance(retirement_evidence, dict):
+            raise ValueError("retirement_evidence must be an object mapping previous claim indices to evidence")
+        for raw_index, evidence in retirement_evidence.items():
+            if type(raw_index) is int:
+                index = raw_index
+            elif isinstance(raw_index, str) and raw_index.isdecimal():
+                index = int(raw_index)
+            else:
+                raise ValueError("retirement_evidence keys must be non-negative integer claim indices")
+            if not 0 <= index < len(previous):
+                raise ValueError(f"retirement_evidence index {index} is out of range")
+            if not isinstance(evidence, str) or not evidence.strip():
+                raise ValueError(f"retirement_evidence for claim {index} must be non-empty text")
+            if index in explicit_retirements:
+                raise ValueError(f"duplicate retirement_evidence index {index}")
+            explicit_retirements[index] = evidence.strip()
     transitions, used_old, used_new = _split_merge_candidates(previous, current, threshold)
     old_indices = [index for index in range(len(previous)) if index not in used_old]
     new_indices = [index for index in range(len(current)) if index not in used_new]
@@ -624,10 +643,16 @@ def reconcile_claims(
                 ("plausible successor is already assigned to another predecessor; refusing a duplicate one-to-one link",),
             ))
             used_old.add(old_index)
+        elif old_index in explicit_retirements:
+            transitions.append(V4Transition(
+                (old_index,), (), "WITHDRAWAL", 1.0, "explicit_retirement_evidence",
+                ("explicit retirement evidence supplied: " + explicit_retirements[old_index],),
+            ))
+            used_old.add(old_index)
         else:
             transitions.append(V4Transition(
-                (old_index,), (), "WITHDRAWAL", 1.0, "rule",
-                ("no plausible unassigned successor candidate was identified",),
+                (old_index,), (), "INCONCLUSIVE", 0.0, "absence_is_not_evidence",
+                ("no plausible successor appears in the supplied current claim set, but omission alone does not establish withdrawal",),
             ))
             used_old.add(old_index)
     for new_index in range(len(current)):
@@ -663,6 +688,7 @@ def reconcile_claims(
         "score_semantics": "heuristic_score_not_probability",
         "previous_count": len(previous),
         "current_count": len(current),
+        "retirement_evidence_supplied": {str(index): evidence for index, evidence in sorted(explicit_retirements.items())},
         "transitions": [asdict(item) for item in transitions],
         "previous_representations": [asdict(item) for item in previous],
         "current_representations": [asdict(item) for item in current],
