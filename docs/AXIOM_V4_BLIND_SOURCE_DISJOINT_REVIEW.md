@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The 16-episode OpenSSL, IETF HTTP caching and PostgreSQL source-disjoint corpus has provisional labels. The source audit checked whether the paraphrased claims are supported by the cited primary sources; it did not independently adjudicate the transition taxonomy. This packet creates a clean review input for a distinct model family.
+The 20-episode OpenSSL, IETF HTTP caching, PostgreSQL and Go source-disjoint corpus has provisional labels. The source audit checked whether the paraphrased claims are supported by the cited primary sources; it did not independently adjudicate the transition taxonomy. This packet creates a clean review input for a distinct model family.
 
 ## Export
 
@@ -26,4 +26,4 @@ The default output is `artifacts/v4_source_disjoint_blind_review_packet.json`. T
 
 ## Current limitation
 
-This repository contains the deterministic blinded packet exporter and tests, not a completed distinct-provider annotation. No independent model-family result is claimed until a genuinely separate provider/model executes the review and its raw output is retained. Do not tune V4 against this 16-episode provisional set.
+This repository contains the deterministic blinded packet exporter and tests, not a completed distinct-provider annotation. No independent model-family result is claimed until a genuinely separate provider/model executes the review and its raw output is retained. Do not tune V4 against this 20-episode provisional set.
