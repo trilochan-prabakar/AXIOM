@@ -74,6 +74,21 @@ The 85-example controlled fixture has 51 development, 17 calibration and 17 test
 These are results on the same controlled synthetic fixture and must not be interpreted as real-world superiority or generalization.
 
 
+### Real-provider answer-maintenance experiment harness
+
+A runnable end-to-end experiment harness is now available at `scripts/run_v4_answer_maintenance_experiment.py`. It uses the configured OpenAI-compatible provider to generate a prior answer from prior-version evidence, extracts the prior answer's atomic claims, reconciles those claims against the current source-derived claims with V4, and compares the selective claim set with a separately generated full-regeneration answer. It preserves per-episode raw answers, extracted claims, transition graphs, model identifier, provider host, prompt version and SHA-256 hashes of the input datasets.
+
+Run it with a configured provider:
+
+```bash
+export AXIOM_LLM_BASE_URL="https://your-openai-compatible-provider/v1"
+export AXIOM_LLM_MODEL="your-model-id"
+export AXIOM_LLM_API_KEY="your-key-if-required"
+python scripts/run_v4_answer_maintenance_experiment.py --output artifacts/v4-answer-maintenance.json
+```
+
+The harness is implemented and regression-tested, but a real-provider run has **not** yet been completed in this repository because no provider endpoint/model credentials are configured in the CI workflow. Its exact source-claim coverage is a surface metric, not semantic entailment. The selective path reuses unchanged prior claims and uses current source-claim text for changed targets; it does not ask a model to rewrite those claims. Do not report it as a completed full RAG quality or cost evaluation until a provider run, independent answer-quality assessment and repeatability checks are recorded.
+
 ### Answer-maintenance proxy
 
 The separate five-episode source-evolution proxy reports:
@@ -100,10 +115,10 @@ Both passes were produced by the same assistant model in a shared workflow after
 
 ## CI and reproducibility
 
-The full CI workflow passed:
+The latest full PR CI workflow passed:
 
-- [Push workflow #869](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277186345) — **passed; 254 tests passed, 1 warning**.
-- [PR workflow #870](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277190221) — **passed**.
+- [PR workflow #911](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53279762395) — **passed; 255 tests passed, 1 warning**.
+- [Earlier push workflow #869](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277186345) — **passed; 254 tests passed**.
 - [Earlier push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402) — **passed; 251 tests passed, 1 warning**.
 - [Earlier push workflow #843](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275237271) — **passed; 251 tests passed, 1 warning**.
 - [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
