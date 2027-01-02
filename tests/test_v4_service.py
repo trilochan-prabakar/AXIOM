@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from axiom.database import make_engine, make_session_factory
