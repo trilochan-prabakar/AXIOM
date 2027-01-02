@@ -7,6 +7,7 @@ ambiguous and does not use text similarity as proof of semantic identity.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
@@ -452,12 +453,24 @@ def _maximum_weight_matching(
     scores: list[list[float]], threshold: float
 ) -> list[tuple[int, int]]:
     """Return a maximum-weight one-to-one assignment using the Hungarian method."""
+    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0:
+        raise ValueError("threshold must be a finite number between 0 and 1")
     row_count = len(scores)
-    column_count = len(scores[0]) if row_count else 0
-    if not row_count or not column_count:
+    if not row_count:
         return []
+    if any(not isinstance(row, (list, tuple)) for row in scores):
+        raise ValueError("score matrix rows must be sequences")
+    column_count = len(scores[0])
     if any(len(row) != column_count for row in scores):
         raise ValueError("score matrix must be rectangular")
+    if any(
+        not isinstance(score, (int, float)) or isinstance(score, bool)
+        or not math.isfinite(score) or not 0.0 <= score <= 1.0
+        for row in scores for score in row
+    ):
+        raise ValueError("score matrix values must be finite numbers between 0 and 1")
+    if not column_count:
+        return []
     size = max(row_count, column_count)
     costs = [
         [
