@@ -307,8 +307,30 @@ def test_score_accepts_one_sided_inconclusive_abstentions():
         {"source_indices": [0], "target_indices": [], "relation": "INCONCLUSIVE"},
         {"source_indices": [], "target_indices": [0], "relation": "INCONCLUSIVE"},
         {"source_indices": [1], "target_indices": [1], "relation": "INCONCLUSIVE"},
+        {"source_indices": [], "target_indices": [1], "relation": "INCONCLUSIVE"},
     ]
     assert _scores([example], [prediction])["micro_f1"] == 0.0
+
+
+def test_score_rejects_prediction_graphs_with_unaccounted_endpoints():
+    import pytest
+    from axiom.v4_benchmark import _scores
+
+    missing_source = {
+        "previous": ["A.", "B."], "current": ["C."], "gold": [],
+    }
+    with pytest.raises(ValueError, match="does not account for every source endpoint"):
+        _scores([missing_source], [[{
+            "source_indices": [0], "target_indices": [0], "relation": "PARAPHRASE",
+        }]])
+
+    missing_target = {
+        "previous": ["A."], "current": ["B.", "C."], "gold": [],
+    }
+    with pytest.raises(ValueError, match="does not account for every target endpoint"):
+        _scores([missing_target], [[{
+            "source_indices": [0], "target_indices": [0], "relation": "PARAPHRASE",
+        }]])
 
 
 def test_score_rejects_empty_inconclusive_transition():
