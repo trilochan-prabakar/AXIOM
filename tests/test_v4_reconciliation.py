@@ -406,3 +406,24 @@ def test_supersession_cue_does_not_match_an_unrelated_claim():
         ["The catalog replaces the previous limit and supports 31 users."],
     )
     assert {item["relation"] for item in result["transitions"]} == {"WITHDRAWAL", "NEW"}
+
+
+
+def test_reconcile_rejects_non_numeric_boolean_and_non_finite_thresholds():
+    import pytest
+
+    for threshold in (True, False, "0.5", None, float("nan"), float("inf"), -0.1, 1.1):
+        with pytest.raises(ValueError, match="threshold"):
+            reconcile_claims(["A claim exists."], ["A claim exists."], threshold=threshold)
+
+
+def test_reconcile_rejects_non_numeric_boolean_and_non_finite_ambiguity_margins():
+    import pytest
+
+    for margin in (True, False, "0.04", None, float("nan"), float("inf"), -0.1, 1.1):
+        with pytest.raises(ValueError, match="ambiguity_margin"):
+            reconcile_claims(
+                ["A claim exists."],
+                ["A claim exists."],
+                ambiguity_margin=margin,
+            )

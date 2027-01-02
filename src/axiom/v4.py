@@ -543,10 +543,14 @@ def reconcile_claims(
     Structural split/merge detection is conservative and remains a research
     heuristic pending benchmark evaluation.
     """
-    if not 0.0 <= threshold <= 1.0:
-        raise ValueError("threshold must be between 0 and 1")
-    if not 0.0 <= ambiguity_margin <= 1.0:
-        raise ValueError("ambiguity_margin must be between 0 and 1")
+    for name, value in (("threshold", threshold), ("ambiguity_margin", ambiguity_margin)):
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or not 0.0 <= value <= 1.0
+        ):
+            raise ValueError(f"{name} must be a finite number between 0 and 1")
     previous = [represent_claim(text) for text in previous_claims]
     current = [represent_claim(text) for text in current_claims]
     transitions, used_old, used_new = _split_merge_candidates(previous, current, threshold)
