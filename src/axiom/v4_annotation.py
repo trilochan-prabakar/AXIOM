@@ -50,6 +50,7 @@ def build_annotation_packet(
             "source_group": row["source_group"],
             "scenario_family": row["scenario_family"],
             "source": row.get("source"),
+            "retirement_context": row.get("retirement_context"),
             "previous": row["previous"],
             "current": row["current"],
             "qualifier_assessments": [],
@@ -123,7 +124,7 @@ def validate_annotation_submission(
         if annotator != source["annotator_id"]:
             raise V4DatasetValidationError(f"{episode_id}: annotator_id does not match packet")
         annotators.add(annotator)
-        for field in ("source_group", "scenario_family", "split", "provenance", "previous", "current", "source"):
+        for field in ("source_group", "scenario_family", "split", "provenance", "previous", "current", "source", "retirement_context"):
             if row.get(field) != source.get(field):
                 raise V4DatasetValidationError(f"{episode_id}: packet field {field} was modified")
         qualifiers = row.get("qualifier_assessments", [])
@@ -155,6 +156,7 @@ def validate_annotation_submission(
             "provenance": source["provenance"],
             "source_group": source["source_group"],
             "scenario_family": source["scenario_family"],
+            "retirement_context": source.get("retirement_context"),
             "annotation_status": "independently_annotated",
             "previous": source["previous"],
             "current": source["current"],
