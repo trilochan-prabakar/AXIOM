@@ -3,13 +3,13 @@
   "dataset": "AXIOM V4 Terraform Kubernetes provider v4.0.0-beta1 source-derived development seed",
   "status": "provisional_ai_review_consensus",
   "episodes": 8,
-  "annotation_method": "same-assistant-model; retrospective non-blind source-derived review; guideline v1; 2027-01-02; source release notes and prior claim context visible",
+  "annotation_method": "same-assistant-model; retrospective non-blind source-derived review; guideline v1; 2027-01-02; source release notes and prior claim context visible; claim text atomized after initial diagnostic evaluation",
   "passes": [
     "ai-review-pass-A",
     "ai-review-pass-B"
   ],
   "adjudicator": "ai-review-adjudicator",
-  "adjudication_method": "separately prompted same-model synthesis of the two retrospective passes; source rows and provisional labels were already visible",
+  "adjudication_method": "separately prompted same-model synthesis after atomic-claim cleanup; source rows and provisional labels were already visible",
   "relation_counts": {
     "FACTUAL_MODIFICATION": 7,
     "SUPERSESSION": 1
@@ -28,7 +28,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The release notes explicitly state that v4 writes a newer state schema and that restoring the pre-upgrade backup is required for rollback. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes state that v4 writes a newer state schema and that restoring the pre-upgrade backup is required for rollback. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-defaults-001",
@@ -43,7 +43,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The release notes describe the changed omission semantics and the 300-second default for new autoscalers. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The release notes explicitly state that omitted stabilization_window_seconds is no longer sent as 0 and that new autoscalers use a 300-second scale-down default. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hpa-beta-api-removal-001",
@@ -88,7 +88,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The v3.6 and v4 release notes state that out-of-range values are now rejected instead of silently wrapping and give the user-defined maximum. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v3.6 release notes state that out-of-range values are now rejected instead of silently wrapping. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-role-name-generate-name-001",
@@ -118,7 +118,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The v4 release notes explicitly state the rejected historical state and the documented migration procedure. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The v4 release notes explicitly state the rejected historical state and document consolidation to the one active parameters object. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     },
     {
       "episode_id": "tfk8s-v4-hcl-block-object-syntax-001",
@@ -133,7 +133,7 @@
       "pass_a_relation": "FACTUAL_MODIFICATION",
       "pass_b_relation": "FACTUAL_MODIFICATION",
       "pass_agreement": true,
-      "rationale": "The release notes describe the migration from blocks to object arguments and the resulting index-path changes. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
+      "rationale": "The release notes describe the migration from nested blocks to object arguments for these fields. Both same-model retrospective review passes agree; this is internal consistency evidence, not independent ground truth."
     }
   ],
   "limitations": [
