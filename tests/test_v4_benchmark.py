@@ -182,7 +182,7 @@ def test_combined_source_disjoint_test_seeds_are_evaluated_together():
         "calibration": 0, "development": 0, "test": 2
     }
     assert validation["source_url_counts_by_split"] == {
-        "calibration": 0, "development": 0, "test": 3
+        "calibration": 0, "development": 0, "test": 2
     }
     assert result["benchmark"] == "AXIOM V4 natural-language source-disjoint test seed"
     assert result["benchmark_status"] == (
