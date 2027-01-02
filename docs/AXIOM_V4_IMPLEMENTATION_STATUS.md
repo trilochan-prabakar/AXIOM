@@ -19,7 +19,7 @@ This status separates implemented software from claims that still require resear
 | Answer repair | Latest-source candidate extraction, calibrated NLI gate, editor approval, immutable answer version and lineage reconciliation | Implemented gated prototype |
 | API | Workspace-scoped V4 reconciliation, evidence, source-transition and repair endpoints | Implemented |
 | Benchmark | Exact, fuzzy, V2, hybrid, optional NLI/embedding/LLM and answer-maintenance proxy | Implemented; development diagnostics only |
-| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, mandatory HTTPS citation metadata for public-source-derived episodes, SHA-256 manifest utility, CLI validation command, 30-episode development corpus, blind annotation packet export, submission validation and episode-graph agreement utilities | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
+| Natural-language dataset tooling | Versioned annotation protocol, strict JSONL episode validation, endpoint checks, source/template split-leakage checks, mandatory HTTPS citation metadata for public-source-derived episodes, SHA-256 manifest utility, CLI validation command, 30-episode development corpus, blind annotation packet export, submission validation, episode-graph agreement utilities and CLI commands for export/validation/agreement | Pilot is structurally validated; semantic correctness, independent annotation and generalization are not established |
 
 ## Persistence and API
 
