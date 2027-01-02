@@ -18,7 +18,7 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 _NUMBER = re.compile(
     r"(?P<cmp>at\s+least|no\s+fewer\s+than|more\s+than|greater\s+than|"
     r"over|at\s+most|no\s+more\s+than|less\s+than|under|up\s+to|exactly)?\s*"
-    r"(?P<value>\d+(?:[.,]\d+)?)\s*(?P<unit>%|percent|percentage|"
+    r"(?P<value>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d+)?)\s*(?P<unit>%|percent|percentage|"
     r"milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|"
     r"kb|mb|gb|tb|bytes?|users?|requests?|items?|units?)?",
     re.IGNORECASE,
@@ -122,6 +122,24 @@ class V4Transition:
     qualifier_delta: tuple[dict, ...] = ()
 
 
+def _canonical_numeric_value(raw: str) -> str:
+    """Normalize signed decimals and conventional thousands separators."""
+    value = raw.strip()
+    if "," in value:
+        unsigned = value.lstrip("+-")
+        if re.fullmatch(r"\d{1,3}(?:,\d{3})+", unsigned):
+            value = value.replace(",", "")
+        else:
+            value = value.replace(",", ".")
+    sign = ""
+    if value.startswith(("+", "-")):
+        sign, value = value[0], value[1:]
+    whole, dot, fraction = value.partition(".")
+    whole = whole.lstrip("0") or "0"
+    fraction = fraction.rstrip("0")
+    return sign + whole + (("." + fraction) if fraction else "")
+
+
 def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     found: list[V4Qualifier] = []
     temporal_spans = [(m.start(), m.end()) for m in _TEMPORAL.finditer(text)]
@@ -134,7 +152,7 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     )
     for kind, pattern in patterns:
         for match in pattern.finditer(text):
-            if kind == "numeric" and len(match.group("value").replace(",", "")) == 4 and 1000 <= float(match.group("value").replace(",", ".")) <= 2999:
+            if kind == "numeric" and len(match.group("value").replace(",", "").replace("+", "").replace("-", "")) == 4 and 1000 <= float(_canonical_numeric_value(match.group("value"))) <= 2999:
                 if any(start <= match.start() and match.end() <= end for start, end in temporal_spans):
                     continue
             value = " ".join(match.group(0).lower().split())
@@ -142,7 +160,7 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
                 value = " ".join(
                     part for part in (
                         (match.group("cmp") or "").lower(),
-                        match.group("value").replace(",", "."),
+                        _canonical_numeric_value(match.group("value")),
                         (match.group("unit") or "").lower(),
                     ) if part
                 )
