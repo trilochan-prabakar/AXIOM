@@ -8,9 +8,9 @@
 
 ## Executive status
 
-The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#869) passed with **254 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed now reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match** after the low-overlap API-removal candidate-generation and classification correction. These are development-only results on AI-assisted provisional labels, not independent gold truth.
+The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#869) passed with **254 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match** after the low-overlap API-removal correction. The eight-episode Terraform Kubernetes provider seed has been added and is awaiting its first CI evaluation. All natural-language corpora are development-only; AI-assisted provisional labels are not independent gold truth.
 
-This is an engineering and development-evaluation result, not a publication-ready research validation. The original 30 natural-language episodes are all development-only and researcher-labelled; the new 11-episode Python release-history seed is development-only and AI-assisted provisional. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
+This is an engineering and development-evaluation result, not a publication-ready research validation. The 49 natural-language episodes are all development-only: 30 researcher-labelled pilot/source cases, 11 AI-assisted provisional Python release-history cases and eight AI-assisted provisional Terraform provider release-note cases. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
 
 ## Implemented system
 
@@ -57,9 +57,9 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 | Researcher-authored pilot | 20 | 1.000 | 1.000 | 1.000 |
 | NIST CSF 1.1-to-2.0 source-derived seed | 4 | 1.000 | 1.000 | 1.000 |
 | Kubernetes deprecation source-derived seed | 6 | 1.000 | 1.000 | 1.000 |
-| Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
+| Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |\n| Terraform Kubernetes provider v4.0.0-beta1 seed | 8 | Pending CI | Pending CI | Pending CI |
 
-The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes and the 10 original NIST/Kubernetes source-derived episodes are development-only. An additional 11 Python release-history episodes have been added as AI-assisted provisional development labels; they are not independent annotations. Their revised development scores must not be described as independent generalization performance.
+The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes, 10 NIST/Kubernetes source-derived episodes, 11 Python release-history episodes and eight Terraform provider release-note episodes are development-only. The Python and Terraform episodes are AI-assisted provisional labels; they are not independent annotations. Their development scores must not be described as independent generalization performance.
 
 ### Controlled-fixture baseline comparison
 
@@ -106,7 +106,7 @@ This is explicitly a synthetic source-evolution proxy, not full LLM-generated RA
 
 ### AI-first annotation and adjudication
 
-- Corpus: 30 development episodes (20 researcher-authored, four NIST source-derived, six Kubernetes source-derived).
+- Corpus: 49 development episodes (20 researcher-authored, four NIST source-derived, six Kubernetes source-derived, 11 Python and eight Terraform AI-assisted provisional).
 - Review passes: `research/v4_ai_annotation_pass_a.jsonl` and `research/v4_ai_annotation_pass_b.jsonl`.
 - Agreement: 30/30 exact episode-graph agreement; nominal Cohen's kappa 1.0.
 - Adjudication record: `research/v4_ai_annotation_adjudication.json`.
