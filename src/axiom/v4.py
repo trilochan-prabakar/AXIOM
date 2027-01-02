@@ -300,7 +300,7 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
     delta = _qualifier_delta(left, right)
     rationale: list[str] = [f"candidate_similarity={score:.4f}"]
     if left.normalized_text == right.normalized_text:
-        return "UNCHANGED", ("normalized wording is identical",), ()
+        return "UNCHANGED", ("normalized wording is identical",), delta
     if left.polarity != right.polarity:
         rationale.append("polarity marker changed")
         if set(left.content_tokens) == set(right.content_tokens) and not delta and left.modality == right.modality:
