@@ -110,7 +110,7 @@ Validate the natural-language pilot dataset and write a content-addressed manife
 axiom --db axiom.db v4-dataset-validate --input data/v4_researcher_pilot.jsonl --manifest-output /tmp/axiom-v4-pilot-manifest.json
 ```
 
-The 20-episode pilot is researcher-authored and researcher-labelled, and is for schema/regression development only. Two additional development-only source seeds provide traceable public-source examples: four episodes from NIST's CSF 1.1-to-2.0 transition FAQ (`data/v4_public_source_seed.jsonl`) and six episodes from the Kubernetes Deprecated API Migration Guide (`data/v4_kubernetes_source_seed.jsonl`). All source-derived gold labels are researcher-labelled, not independently annotated or adjudicated; none of these datasets is a held-out evaluation set. See the [V4 benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md) and [implementation status](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md).
+The 20-episode pilot is researcher-authored and researcher-labelled, and is for schema/regression development only. Two additional development-only source seeds provide traceable public-source examples: four episodes from NIST's CSF 1.1-to-2.0 transition FAQ (`data/v4_public_source_seed.jsonl`) and six episodes from the Kubernetes Deprecated API Migration Guide (`data/v4_kubernetes_source_seed.jsonl`). All source-derived gold labels are researcher-labelled, not independently annotated or adjudicated; none of these datasets is a held-out evaluation set. See the [V4 benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md), [blind annotation operations](docs/AXIOM_V4_ANNOTATION_OPERATIONS.md) and [implementation status](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md).
 
 ### V4 API
 
