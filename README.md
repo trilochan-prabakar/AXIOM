@@ -283,3 +283,34 @@ No open-source license has been selected. Until one is added, standard copyright
 - [Provisional AI adjudication](research/v4_ai_annotation_adjudication.json)
 
 The V4 development benchmark is synthetic and diagnostic; consult the implementation-status document before interpreting any metric.
+
+
+## AXIOM V4 — current engineering status
+
+The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuristic-0.4`. The reconciliation layer tracks answer occurrences separately from proposition versions and persistent claim lineages; it supports qualifier-aware transitions, ambiguity abstention, split/merge edges, explicit withdrawal evidence, evidence-support groups and selective revalidation.
+
+### Current development evaluation
+
+| Dataset | Episodes | Exact transition-graph match |
+|---|---:|---:|
+| Controlled synthetic fixture | 85 | 100% |
+| Researcher-authored pilot | 20 | 100% |
+| NIST CSF source-derived cases | 4 | 100% |
+| Kubernetes source-derived cases | 6 | 100% |
+
+The separate five-episode synthetic answer-maintenance proxy reports 100% exact answer match, 100% unaffected-content preservation, 100% changed-claim repair accuracy and zero unsupported introductions. It processes 10 proxy claims compared with 20 for the full-regeneration baseline.
+
+The 30 natural-language episodes are all development-only. Two separately phrased AI-assisted review passes agree on 30/30 episode graphs, but both were produced by the same assistant model after it had inspected the researcher labels and implementation. This is a consistency check, not independent human annotation or independent ground truth. The 85-example synthetic fixture has development/calibration/test partitions but is reported as diagnostic, not as a held-out generalization result.
+
+### Engineering validation
+
+The full CI workflow passed with **246 tests passed and one upstream Starlette TestClient deprecation warning**. The workflow also completed V4 benchmark and source-derived dataset evaluations, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
+
+- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271385033)
+- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53271380462)
+
+### Research limitations
+
+The current scores establish regression consistency on the available development corpus. They do not establish performance on a sealed natural-language test set. The 600-episode collection target, independent annotation, full generated-RAG answer-maintenance evaluation and external independent reproduction remain outstanding. Heuristic scores are not calibrated probabilities.
+
+PR [#3](https://github.com/trilochan-prabakar/AXIOM/pull/3) remains open and draft. V1–V3 are preserved; V4 has not been merged or released.
