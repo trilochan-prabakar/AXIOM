@@ -54,6 +54,8 @@ For each packet row, fill `gold` with one or more transition edges using the can
 
 An unmentioned qualifier is not automatically EXPLICITLY_ABSENT. Use UNASSESSED when the available text does not support a safe decision.
 
+For WITHDRAWAL, claim-set absence is insufficient. The episode must include a retirement_context object with non-empty provenance and evidence fields. Packets preserve this context and submissions may not modify it. If explicit retirement evidence is unavailable, label the transition INCONCLUSIVE rather than WITHDRAWAL.
+
 ## 4. Validate and compare submissions
 
 `validate_annotation_submission(packet, submission)` checks packet hashes, episode coverage, annotator identity, qualifier field structure, transition taxonomy and endpoint shapes.
@@ -78,4 +80,4 @@ A separate AI-assisted review was recorded for the existing 30-episode developme
 - `research/v4_ai_annotation_agreement.json` — exact graph agreement and nominal Cohen's kappa.
 - `research/v4_ai_annotation_adjudication.json` — provisional consensus record.
 
-Both passes agree on all 30 episode graphs (100% exact agreement; nominal Cohen's kappa 1.0). This is **not** independent human inter-annotator reliability: both passes were produced by the same assistant model in a shared workflow, and the model had already inspected the researcher-labelled repository data. The agreement is an internal consistency check only. Original researcher labels remain unchanged. The records are not blinded, not a sealed evaluation, and do not establish semantic correctness. The p14 WITHDRAWAL judgement depends on removal context that is not represented in its claim arrays; this remains a data-context limitation.
+Both passes agree on all 30 episode graphs (100% exact agreement; nominal Cohen's kappa 1.0). This is **not** independent human inter-annotator reliability: both passes were produced by the same assistant model in a shared workflow, and the model had already inspected the researcher-labelled repository data. The agreement is an internal consistency check only. Original researcher labels remain unchanged. The records are not blinded, not a sealed evaluation, and do not establish semantic correctness. The p14 episode now carries an explicit retirement_context field identifying the removal context as researcher-supplied. It is not independently sourced evidence. The reconciler requires explicit retirement evidence before emitting WITHDRAWAL; omission alone yields INCONCLUSIVE.
