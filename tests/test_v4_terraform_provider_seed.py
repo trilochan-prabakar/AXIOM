@@ -26,6 +26,6 @@ def test_terraform_provider_source_seed_has_exact_transition_graphs():
             for edge in episode["gold"]
         )
         if actual_graph != expected_graph:
-            mismatches.append({"episode_id": episode["id"], "expected": expected_graph, "actual": actual_graph})
+            mismatches.append({"episode_id": episode["id"], "expected": expected_graph, "actual": actual_graph, "predicted": predicted})
 
     assert not mismatches, f"Terraform provider transition mismatches: {mismatches}"
