@@ -211,6 +211,40 @@ This work builds a typed memory-to-action dependency graph, checks independent t
 
 These are adjacent work on provenance-preserving evolving memory and temporal/causal consistency in RAG. They reinforce that temporal evolution, provenance and change-aware retrieval are not individually novel. The present document does not assert a full implementation-level comparison with these systems.
 
+#### LedgerRAG — Governance-Driven Agentic Chain of Retrieval for Dynamic Knowledge Scenarios
+
+**Source:** Wang et al., *Electronics* 15(7), 1376 (26 March 2026).  
+Paper: https://www.mdpi.com/2079-9292/15/7/1376  
+DOI: https://doi.org/10.3390/electronics15071376
+
+LedgerRAG maintains a claim-level evidence ledger. It uses evidence coverage, temporal validity, source authority and conflict signals to trigger retrieval, refresh and stopping decisions. Ledger entries include evidence text and metadata such as timestamp, authority, stance and relevance; ledger deltas are retained in an audit log. The paper evaluates regulatory change, cross-source conflict and streaming updates.
+
+**Overlap:** this is a close comparator for claim-level evidence state, dynamic RAG governance, temporal validity, conflict handling and auditability. These are not novel AXIOM contributions in isolation.
+
+**AXIOM V4 scope distinction:** the paper's central object is the evolving claim–evidence ledger that governs retrieval and current-answer generation. AXIOM V4's proposed object is the transition between claim occurrences in successive persistent answer versions, explicitly separating claim lineage, proposition version and answer occurrence and assigning typed qualifier-sensitive transitions, including split and merge. The reviewed paper does not establish this same identity model or transition graph. This is a paper-level scope distinction, not proof that LedgerRAG could not be extended to include it.
+
+#### MEMOREPAIR — Barrier-First Cascade Repair in Agentic Memory
+
+**Source:** Zhao et al., arXiv:2605.07242.  
+Paper: https://arxiv.org/abs/2605.07242
+
+MEMOREPAIR formalizes cascade updates in persistent agent memory. After source deletion, correction or interface migration, it withdraws affected descendants before repair, constructs successors from retained support and repaired predecessors, and republishes only validated predecessor-closed successors. Its fixed repair-cost selection problem is reduced to maximum-weight predecessor closure and solved with an s-t min-cut.
+
+**Overlap:** dependency/influence provenance, invalidation propagation, stale derived-state withdrawal, support-aware repair and validated successor publication are direct prior art for cascading repair.
+
+**AXIOM V4 scope distinction:** MEMOREPAIR's unit is the derived artifact in an agent-memory dependency cascade; AXIOM V4's unit is the claim occurrence/proposition lineage across answer revisions and the qualifier-sensitive semantic transition between them. This does not make AXIOM's repair workflow novel. AXIOM must show that claim-transition classification adds measurable value beyond dependency-aware invalidation and repair.
+
+#### ChronoMem — Version Control and Semantic Rollback for Large Language Model Agent Memory
+
+**Source:** Su et al., arXiv:2607.27773.  
+Paper: https://arxiv.org/abs/2607.27773
+
+ChronoMem adds whole-memory snapshots, structured version histories and natural-language semantic rollback to persistent LLM-agent memory. Its post-exposure evaluation tests whether an agent can answer and summarize as if later updates had not occurred.
+
+**Overlap:** persistent memory version histories, correction handling, historical state selection and rollback-consistent downstream behavior.
+
+**AXIOM V4 scope distinction:** ChronoMem's central operation is selecting and restoring a prior global memory state. AXIOM V4's proposed operation reconciles individual claim occurrences across successive answer versions rather than rolling back the whole memory state. The reviewed paper does not establish the same qualifier-sensitive claim-transition taxonomy or three-layer claim identity model. This is a paper-level comparison, not an exhaustive implementation comparison.
+
 ### 5.2 GitHub software comparators
 
 #### Sovereign Black Ice
@@ -273,19 +307,19 @@ Legend:
 - **Not established** = not demonstrated in the inspected material; not proof of absence.
 - **Heuristic prototype** = implemented, but not empirically validated to the required standard.
 
-| Capability / research unit | AXIOM V4 | ERASE | VersionRAG | EvoLog | Memory Descendant Repair | Faulty Memories Repair | Sovereign Black Ice | RAGBrain | raglineage | Stale-Aware RAG |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Source/document evolution | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| Historical provenance/change records | Yes | Fact edits | Version/change graph | Evolution log | Dependency/support history | Memory/action trace | Yes, per README | Bi-temporal facts | Lineage graph | Version metadata |
-| Persistent answer or memory history | Yes | Knowledge-base state | Not central in inspected modules | Not central in reviewed formulation | Yes, persistent memory | Yes, answer/trace state | Yes, per README | Yes, fact/system-time replay | Answer audit | Not central |
-| Claim lineage distinct from proposition version and occurrence | Yes | Not established | Not established in inspected modules | Not central | Related memory lineage, different model | Related trace dependencies | Not established from README | Fact identity/history | Chunk lineage | Not established |
-| Qualifier-sensitive claim transition taxonomy | Heuristic prototype | Not central | Not established in inspected modules | Not central | Not central to stated task | Not central to stated task | Claim comparison documented; exact taxonomy not established | Temporal fact changes, not same taxonomy established | Not central | Not central |
-| Split/merge answer-claim transitions | Heuristic prototype | Not established | Not established in inspected modules | Not central | Not central | Not central | Not established from README | Not established | Not established | Not established |
-| Explicit ambiguity abstention / withdrawal evidence semantics | Implemented in prototype | Different edit decisions | Not established | Source applicability rules | Different repair decisions | Fault/support decisions | Not established from README | Temporal validity controls | Not established | Cascade verification |
-| Version-specific evidence support | Yes | Fact/source association | Document/version/content graph | Passage/source applicability | Material-support provenance | Independent support checks | Evidence-linked answers per README | Fact provenance | Source lineage | Current authoritative replacement |
-| AND/OR support groups | Yes | Not established | Not established | Not established | Support certificates / material support | Independent support check | Not established from README | Not established | Not established | Not established |
-| Selective revalidation/repair | Yes | Knowledge-base editing | Version-aware retrieval | Retrieval filtering | Selective memory repair | Selective execution replay | Impact analysis/review | Temporal filtering/replay | Incremental rebuild | Chunk replacement |
-| Full generated persistent-answer maintenance evaluation | Not completed | Evolving QA evaluated | VersionQA evaluated | Dynamic RAG evaluated | Memory repair evaluated | Agent recovery evaluated | Not established here | Benchmarks described | Not established here | Project benchmark plan |
+| Capability / research unit | AXIOM V4 | ERASE | VersionRAG | EvoLog | LedgerRAG | Memory Descendant Repair | Faulty Memories Repair | MEMOREPAIR | ChronoMem | Sovereign Black Ice | RAGBrain | raglineage | Stale-Aware RAG |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Source/document evolution | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Source/artifact corrections | Memory snapshots | Yes | Yes | Yes | Yes |
+| Historical provenance/change records | Yes | Fact edits | Version/change graph | Evolution log | Append-oriented evidence ledger | Dependency/support history | Memory/action trace | Repair-event/successor history | Snapshot/version history | Yes, per README | Bi-temporal facts | Lineage graph | Version metadata |
+| Persistent answer or memory history | Yes | Knowledge-base state | Not central in inspected modules | Not central in reviewed formulation | Claim-level evidence state; answer-claim lineage not established | Yes, persistent memory | Yes, answer/trace state | Derived artifact dependency graph | Whole-memory history | Yes, per README | Yes, fact/system-time replay | Answer audit | Not central |
+| Claim lineage distinct from proposition version and occurrence | Yes | Not established | Not established in inspected modules | Not central | Not established in reviewed formulation | Related memory lineage, different model | Related trace dependencies | Not central to stated repair contract | Not central to rollback task | Not established from README | Fact identity/history | Chunk lineage | Not established |
+| Qualifier-sensitive claim transition taxonomy | Heuristic prototype | Not central | Not established in inspected modules | Not central | Not established in reviewed formulation | Not central | Not central to stated task | Not central | Not central | Claim comparison documented; exact taxonomy not established | Temporal fact changes, not same taxonomy established | Not central | Not central |
+| Split/merge answer-claim transitions | Heuristic prototype | Not established | Not established in inspected modules | Not central | Not established in reviewed formulation | Not central | Not central | Not central | Not central | Not established from README | Not established | Not established | Not established |
+| Explicit ambiguity abstention / withdrawal evidence semantics | Implemented in prototype | Different edit decisions | Not established | Source applicability rules | Temporal/conflict triggers, different semantics | Different repair decisions | Fault/support decisions | Withdrawal barrier/validated publication | Rollback selection | Not established from README | Temporal validity controls | Not established | Cascade verification |
+| Version-specific evidence support | Yes | Fact/source association | Document/version/content graph | Passage/source applicability | Claim-level evidence ledger with stance/time/authority | Material-support provenance | Independent support checks | Retained support and influence dependencies | Memory snapshots | Evidence-linked answers per README | Fact provenance | Source lineage | Current authoritative replacement |
+| AND/OR support groups | Yes | Not established | Not established | Not established | Evidence sets, different representation | Support certificates/material support | Independent support check | Retained support dependencies | Not established | Not established from README | Not established | Not established | Not established |
+| Selective revalidation/repair | Yes | Knowledge-base editing | Version-aware retrieval | Retrieval filtering | Triggered evidence refresh/retrieval | Selective memory repair | Selective execution replay | Barrier-first cascade repair | Global semantic rollback | Impact analysis/review | Temporal filtering/replay | Incremental rebuild | Chunk replacement |
+| Full generated persistent-answer maintenance evaluation | Not completed | Evolving QA evaluated | VersionQA evaluated | Dynamic RAG evaluated | Dynamic knowledge governance benchmark | Memory repair evaluated | Agent recovery evaluated | Agent-memory repair benchmarks | Post-exposure rollback evaluation | Not established here | Benchmarks described | Not established here | Project benchmark plan |
 
 This matrix is a research map, not a claim that every system was run under identical conditions. The systems solve overlapping but non-identical tasks; their published scores must not be ranked as if they were directly comparable.
 
@@ -364,7 +398,7 @@ The project protocol explicitly accepts AI-first annotation; human annotators ar
 8. **Synthetic answer proxy:** the available proxy is not a generated-RAG quality evaluation.
 9. **No provider-backed run:** the full answer-maintenance harness has not been run against a real configured provider.
 10. **No external reproduction:** no independent third-party reproduction is recorded.
-11. **Prior-art incompleteness:** some software comparisons are README-level and some research comparisons need direct method/code-level follow-up.
+11. **Prior-art incompleteness:** LedgerRAG, MEMOREPAIR and ChronoMem are now included as close paper-level comparators; no source-code audit or matched experimental comparison has been completed for them. Some other software comparisons remain README-level.
 12. **No calibrated confidence claim:** heuristic candidate scores must not be presented as calibrated probabilities.
 
 ## 8. Research closeout requirements
@@ -419,7 +453,7 @@ The following items are not required to call the engineering implementation froz
 ### Priority 6 — Complete direct prior-art review
 
 - Compare AXIOM's support groups and stale-support semantics directly with material-support provenance/certificates in *When Does a Memory Descendant Need Repair?*
-- Compare repair proposal/commit behavior with the memory-to-action dependency graph and independent-support checks in *From Faulty Memories to Corrected Actions*.
+- Compare repair proposal/commit behavior with the memory-to-action dependency graph and independent-support checks in *From Faulty Memories to Corrected Actions*.\n- Compare AXIOM's claim-transition layer with LedgerRAG's claim-level evidence ledger; distinguish answer-revision lineage from evidence-ledger governance.\n- Compare AXIOM's repair semantics with MEMOREPAIR's barrier-first withdrawal and predecessor-closed successor publication.\n- Compare AXIOM's per-claim revision reconciliation with ChronoMem's whole-memory semantic rollback.
 - Expand the VersionRAG review to datasets and evaluation scripts.
 - Inspect Sovereign Black Ice, RAGBrain, raglineage, Stale-Aware RAG and KBVC source schemas and tests before asserting feature absence.
 - Recheck the literature and public repositories immediately before paper submission.
@@ -480,7 +514,7 @@ The following items are not required to call the engineering implementation froz
 - Stuhlmann et al., [Version-Aware Retrieval-Augmented Generation for Evolving Documents](https://arxiv.org/abs/2510.08109)
 - Ren et al., [EvoLog: Tracking Knowledge Evolution with Logs for RAG](https://arxiv.org/abs/2612.30707)
 - Chae et al., [When Does a Memory Descendant Need Repair?](https://arxiv.org/abs/2611.35443)
-- Yu et al., [From Faulty Memories to Corrected Actions](https://arxiv.org/abs/2608.10502)
+- Wang et al., [LedgerRAG: Governance-Driven Agentic Chain of Retrieval for Dynamic Knowledge Scenarios](https://www.mdpi.com/2079-9292/15/7/1376)\n- Zhao et al., [MEMOREPAIR: Barrier-First Cascade Repair in Agentic Memory](https://arxiv.org/abs/2605.07242)\n- Su et al., [ChronoMem: Version Control and Semantic Rollback for LLM Agent Memory](https://arxiv.org/abs/2607.27773)\n- Yu et al., [From Faulty Memories to Corrected Actions](https://arxiv.org/abs/2608.10502)
 - [MHG-Mem](https://arxiv.org/abs/2610.29995)
 - [Entity-Event RAG](https://aclanthology.org/2026.eacl-long.90/)
 
