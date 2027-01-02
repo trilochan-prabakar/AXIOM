@@ -69,6 +69,7 @@ _GEO = re.compile(
     re.IGNORECASE,
 )
 _SUPERSESSION = re.compile(r"\b(?:supersedes|superseded by|replaces|replaced by)\b", re.I)
+_CLAUSE_BOUNDARY = re.compile(r";|,\s*(?:but|although|whereas|while|however)\b|\b(?:but|although|whereas|while|however)\b", re.I)
 _STOP = {
     "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
     "of", "to", "for", "and", "or", "but", "in", "on", "at", "by", "with",
@@ -226,6 +227,8 @@ def represent_claim(
         warnings.append("possible_unresolved_reference")
     if len(content) < 2:
         warnings.append("sparse_proposition_content")
+    if _CLAUSE_BOUNDARY.search(text) and (polarity_hits or modality):
+        warnings.append("polarity_or_modality_scope_unresolved")
     if subject is None or predicate is None or object_value is None:
         warnings.append("structured_arguments_not_extracted")
     qualifier_kinds = ("numeric", "temporal", "geographic", "scope", "condition")
@@ -320,6 +323,14 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
     rationale: list[str] = [f"candidate_similarity={score:.4f}"]
     if left.normalized_text == right.normalized_text:
         return "UNCHANGED", ("normalized wording is identical",), delta
+    scope_unresolved = (
+        "polarity_or_modality_scope_unresolved" in left.extraction_warnings
+        or "polarity_or_modality_scope_unresolved" in right.extraction_warnings
+    )
+    if scope_unresolved and (left.polarity != right.polarity or left.modality != right.modality):
+        return "INCONCLUSIVE", (
+            "polarity or modality changes in a multi-clause claim whose operator scope is not resolved",
+        ), delta
     if left.polarity != right.polarity:
         rationale.append("polarity marker changed")
         if set(left.content_tokens) == set(right.content_tokens) and not delta and left.modality == right.modality:
