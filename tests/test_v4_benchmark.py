@@ -38,6 +38,16 @@ def test_benchmark_evaluator_reports_fair_baseline_metrics():
         assert "per_relation" in metrics
 
 
+def test_researcher_pilot_withdrawal_context_reaches_reconciler():
+    from pathlib import Path
+    from axiom.v4_dataset import load_jsonl
+
+    path = Path(__file__).parents[1] / "data" / "v4_researcher_pilot.jsonl"
+    episode = next(row for row in load_jsonl(path) if row["id"] == "p14")
+    report = evaluate_examples([episode])
+    assert report["methods"]["axiom_v4"]["per_relation"]["WITHDRAWAL"]["f1"] == 1.0
+
+
 def test_llm_judge_baseline_is_explicitly_opt_in_and_reported(monkeypatch):
     from axiom import v4_benchmark
 
