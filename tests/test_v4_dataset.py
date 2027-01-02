@@ -347,6 +347,34 @@ def test_openssl_source_disjoint_test_seed_is_separate_from_development_corpus()
     }
     assert summary["split_disjointness_checked"] is True
 
+
+def test_ietf_http_caching_source_disjoint_seed_is_separate_from_development_and_openssl():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    dataset_paths = [
+        "data/v4_researcher_pilot.jsonl",
+        "data/v4_public_source_seed.jsonl",
+        "data/v4_kubernetes_source_seed.jsonl",
+        "data/v4_python_source_seed.jsonl",
+        "data/v4_terraform_provider_seed.jsonl",
+        "data/v4_openssl_source_disjoint_test.jsonl",
+        "data/v4_ietf_http_caching_source_disjoint_test.jsonl",
+    ]
+    rows = [row for relative in dataset_paths for row in load_jsonl(root / relative)]
+    summary = validate_examples(rows)
+
+    ietf_rows = [row for row in rows if row["id"].startswith("rfc9111-")]
+    assert len(ietf_rows) == 5
+    assert all(row["split"] == "test" for row in ietf_rows)
+    assert all(row["annotation_status"] == "ai_assisted_provisional" for row in ietf_rows)
+    assert {row["source_group"] for row in ietf_rows} == {
+        "ietf-http-caching-rfc7234-to-rfc9111"
+    }
+    assert summary["split_counts"]["development"] == 49
+    assert summary["split_counts"]["test"] == 11
+    assert summary["split_disjointness_checked"] is True
+
 def test_dataset_loader_reports_malformed_json_line(tmp_path):
     path = tmp_path / "broken.jsonl"
     path.write_text('{"id":"ok"}\n{broken}\n', encoding="utf-8")
