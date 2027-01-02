@@ -128,11 +128,11 @@ The 15 mismatches, grouped by observed failure mode, are:
 
 | Failure mode | Episodes | Interpretation |
 |---|---:|---|
-| Candidate abstention / INCONCLUSIVE plus NEW | 6 | Candidate retrieval or similarity scoring fails to preserve lineage for the supplied paraphrases. |
-| Relation taxonomy disagreement on a matched pair | 7 | A candidate is linked, but the predicted relation differs from the provisional label. |
+| Candidate abstention / INCONCLUSIVE plus NEW | 7 | Candidate retrieval or similarity scoring fails to preserve lineage for the supplied paraphrases. |
+| Relation taxonomy disagreement on a matched pair | 6 | A candidate is linked, but the predicted relation differs from the provisional label. |
 | INCONCLUSIVE on a matched pair | 2 | The matcher finds a candidate but deliberately abstains on relation classification. |
 
-The seven matched-pair taxonomy disagreements include qualification versus refinement (OpenSSL engine/provider guidance), factual modification versus supersession (OpenSSL license transition), refinement versus paraphrase (RFC origin scope), factual modification versus modality change (PostgreSQL old_snapshot_threshold and Go PGO overhead), and factual modification versus paraphrase (PostgreSQL pg_stat_statements timing-column rename). These are not safely resolvable by changing thresholds alone: they require clause-level semantic representation and source-based adjudication of the reference taxonomy.
+The six matched-pair taxonomy disagreements include qualification versus refinement (OpenSSL engine/provider guidance), factual modification versus supersession (OpenSSL license transition), refinement versus paraphrase (RFC origin scope), factual modification versus modality change (PostgreSQL old_snapshot_threshold and Go PGO overhead), and factual modification versus paraphrase (PostgreSQL pg_stat_statements timing-column rename). These are not safely resolvable by changing thresholds alone: they require clause-level semantic representation and source-based adjudication of the reference taxonomy.
 
 The artifact's prediction inventory contains nine INCONCLUSIVE edges, seven NEW edges, four FACTUAL_MODIFICATION edges, three POLARITY_OR_MODALITY_CHANGE edges, two PARAPHRASE edges, one REFINEMENT edge and one SUPERSESSION edge. These are edge counts, not episode counts; an episode may emit more than one edge. The source-disjoint corpus contains no split or merge gold transitions, so its zero split/merge recall is not a meaningful test of those behaviors. It indicates absent coverage, not demonstrated failure on a representative split/merge sample.
 
