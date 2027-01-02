@@ -262,3 +262,14 @@ The final report must discuss source-selection bias, domain coverage, annotator 
 7. Obtain independent model-family AI review where available and seal a source-disjoint test partition. **Not complete.**
 
 No performance or novelty conclusion should be drawn from protocol completion alone.
+
+
+## 13. Structural split-audit reporting
+
+Every generated dataset manifest must report, separately for development, calibration and test:
+
+- the number of distinct declared source groups;
+- the number of distinct canonical source URLs;
+- the number of distinct case-folded, whitespace-normalized claim strings.
+
+The manifest also reports corpus-wide unique source-group and source-URL totals. A zero count means the partition contains no values of that kind; it must not be interpreted as a successful held-out evaluation. These counts complement the validator's cross-partition overlap rejection for declared source groups, scenario families, canonical source URLs and normalized claim text. They do not establish semantic source independence, detect every paraphrase/template overlap, validate source facts or establish label correctness.
