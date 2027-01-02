@@ -133,6 +133,22 @@ def test_protocol_versions_are_numeric_qualifiers_but_embedded_identifiers_are_n
         assert not any(item.kind == "numeric" for item in claim.qualifiers)
 
 
+def test_rfc_document_numbers_are_identifiers_not_numeric_claim_qualifiers():
+    for claim_text in (
+        "RFC 7234 defines the Warning response header field.",
+        "RFC 9111 obsoletes the Warning response header field.",
+    ):
+        claim = represent_claim(claim_text)
+        assert not any(item.kind == "numeric" for item in claim.qualifiers)
+
+    item = _single(reconcile_claims(
+        ["RFC 7234 prohibits invalidating a Location URI when its host differs."],
+        ["RFC 9111 prohibits invalidating a Location URI when its origin differs."],
+    ))
+    assert item["relation"] != "FACTUAL_MODIFICATION"
+    assert not any(delta["kind"] == "numeric" for delta in item["qualifier_delta"])
+
+
 def test_tls_protocol_version_change_is_a_factual_modification():
     item = _single(reconcile_claims(
         ["The service uses TLS 1.2."],
