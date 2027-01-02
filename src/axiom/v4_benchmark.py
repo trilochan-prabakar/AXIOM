@@ -580,6 +580,8 @@ def _maintenance_metrics(rows: list[dict]) -> dict:
         )["transitions"]
         debug_examples.append({
             "id": row["id"],
+            "previous_answer": row["previous_answer"],
+            "current_source_claims": row["current_source_claims"],
             "transitions": transitions,
             "axiom_v4_answer": predicted,
             "gold_answer": row["gold_answer"],
