@@ -1,89 +1,142 @@
 # AXIOM V4 — Related-Work and Scope Audit
 
 **Audit date:** 2027-01-02  
-**Status:** Preliminary source-verified literature map; not a claim of exhaustive systematic review.
+**Status:** Updated source-verified adjacent-work map; not an exhaustive systematic review.  
+**Purpose:** Bound AXIOM V4's contribution against work on evolving documents, persistent memory, provenance and selective repair.
 
 ## Executive finding
 
-AXIOM V4 must not claim that it is the first system to maintain evolving knowledge, track source validity, or reconcile facts as a RAG corpus changes. Those broad areas are already represented in prior work, including ERASE (Findings of NAACL 2025) and the 2026 preprint EvoLog. AXIOM's defensible research question is narrower: whether explicit qualifier-sensitive, claim-level lineage reconciliation across answer revisions can distinguish semantic continuity from material proposition changes and preserve auditable claim/evidence relationships, including one-to-many and many-to-one transitions.
+The broad problem of maintaining answers or persistent knowledge as sources change is established prior art. AXIOM V4 must not claim novelty for source versioning, provenance graphs, stale-memory detection, selective repair, or version-aware retrieval in isolation.
 
-This is a scope distinction to test experimentally, not proof of novelty or superiority. A final novelty claim requires a broader primary-source review and direct feature-level comparison.
+The closest overlaps now include:
 
-## Primary sources reviewed
+- **VersionRAG**, accepted for Findings of EACL 2027, which models document/version/change lineage and performs version-aware RAG.
+- **EvoLog**, which records source Add/Replace/Delete/Restore operations and constrains retrieval by source-version applicability.
+- **When Does a Memory Descendant Need Repair?**, which studies structural lineage versus material-support provenance and stale-state repair in persistent agent memory.
+- **From Faulty Memories to Corrected Actions**, which builds memory-to-action dependency graphs, checks independent support, and selectively replays affected execution.
+
+These works substantially overlap AXIOM's motivation and parts of its architecture. The defensible AXIOM V4 scope is narrower: **qualifier-sensitive reconciliation of successive claims in persistent RAG answers**, with explicit separation of claim lineage, proposition version and answer occurrence; a transition taxonomy including split/merge; and version-specific evidence-support correspondence for selective revalidation. Whether that combination is sufficiently distinct must be established by direct feature-level comparison against the closest released artifacts. This document does not assert a universal “first” claim.
+
+## Primary and closely related work reviewed
 
 ### 1. ERASE — Language Modeling with Editable External Knowledge
 
-- Authors: Belinda Z. Li, Emmy Liu, Alexis Ross, Abbas Zeitoun, Graham Neubig, Jacob Andreas.
-- Venue: Findings of the Association for Computational Linguistics: NAACL 2025.
-- Primary source: https://aclanthology.org/2025.findings-naacl.168/
-- PDF: https://aclanthology.org/2025.findings-naacl.168.pdf
+- Authors: Belinda Z. Li, Emmy Liu, Alexis Ross, Abbas Zeitoun, Graham Neubig and Jacob Andreas.
+- Venue: Findings of NAACL 2025.
+- Paper: https://aclanthology.org/2025.findings-naacl.168/
 
-ERASE updates external knowledge at document acquisition time by finding related stored facts and deciding whether to keep, edit or delete them. It evaluates evolving factual QA with CLARK-News and CLARK-Conversations, including single-hop and multi-hop edits. This overlaps with AXIOM's broad motivation of maintaining answer-relevant knowledge as sources evolve. The paper describes fact-level updates to a knowledge base; AXIOM's proposed distinction is explicit reconciliation of successive answer claims, qualifier-aware transition labels, persistent claim lineage, and evidence-version correspondence. These differences need implementation- and evaluation-level verification rather than assertion.
+ERASE updates external knowledge at document acquisition time by locating related stored facts and deciding whether to keep, edit or delete them. It evaluates evolving factual QA on CLARK-News and CLARK-Conversations. This is direct prior art for fact-level knowledge editing and answer maintenance as external documents change. AXIOM must not present editable knowledge, fact updates or source-grounded QA as novel. The narrower distinction to test is whether AXIOM's persistent answer-claim model and qualifier-sensitive transition graph add a separate reconciliation layer beyond fact-store editing.
 
-### 2. EvoLog — Tracking Knowledge Evolution with Logs for Retrieval-Augmented Generation
+### 2. VersionRAG — Version-Aware Retrieval-Augmented Generation for Evolving Documents
 
-- Authors: Yuan Ren, Gang Zhou, Nan Yang, Feifei Li, Mingxue Liao, Pin Lv.
-- Primary source: https://arxiv.org/abs/2612.30707
-- Preprint first posted: 2026-11-05 (as shown on the arXiv record).
+- Authors: Linus Stuhlmann, Kajaluxan Mathitharan, Daniel Huwiler, Kurt Stockinger and Jonathan Fürst.
+- arXiv: https://arxiv.org/abs/2510.08109
+- Status: Findings of EACL 2027, to appear.
+- Public implementation: https://github.com/danielhuwiler/versionrag
 
-EvoLog explicitly models source evolution using Add, Replace, Delete and Restore operation logs, preserves original passages, tracks source-version active states, and constrains retrieval by query scope and source applicability. It evaluates dynamic RAG settings including stale-evidence interference, deletion/restoration and version evolution. This is a particularly close neighboring system for AXIOM's broad source-evolution and auditability framing.
+VersionRAG is a particularly close RAG comparator. Its released design builds a typed graph over Category, Document, Version, Content and Change nodes; consecutive versions are connected by NEXT edges, and Change nodes store diffs. It routes version-specific content, version-listing and change queries to version-aware retrieval paths. Its VersionQA-Software and VersionQA-Legal datasets cover hundreds of document versions and questions.
 
-The paper's described state model is source-version / passage oriented. The AXIOM V4 differentiation to investigate is claim-lineage reconciliation across answer versions, qualifier-sensitive distinctions (numeric, temporal, geographic, scope, condition, polarity and modality), explicit proposition-transition taxonomy, split/merge claim graph edges, and support-group-aware evidence correspondence. A direct comparison should determine whether EvoLog or cited related work also implements any of these at claim granularity. Do not state that EvoLog lacks a capability solely because the inspected sections do not mention it.
+This overlaps AXIOM's source-version lineage, change history, version-specific retrieval and RAG framing. The proposed distinction is the unit of reconciliation: VersionRAG's central graph is document/version/change oriented, while AXIOM V4 persists claim lineage, proposition versions and answer occurrences separately, then classifies qualifier-sensitive transitions between answer revisions and associates those claims with evidence-support groups. This is a scope distinction, not proof that VersionRAG cannot represent claim-level state. The released code and datasets require direct feature-level inspection before publication claims are finalized.
 
-### 3. VersionRAG — Version-Aware Retrieval-Augmented Generation for Evolving Documents
+### 3. EvoLog — Tracking Knowledge Evolution with Logs for Retrieval-Augmented Generation
 
-- Primary source: https://arxiv.org/abs/2510.08109
-- Authors in the expanded paper text: Linus Stuhlmann, Kajaluxan Mathitharan, Daniel Huwiler, Kurt Stockinger and Jonathan Fürst.
-- Preprint first posted: 2025-10-09; expanded version available before this audit.
+- Authors: Yuan Ren, Gang Zhou, Nan Yang, Feifei Li, Mingxue Liao and Pin Lv.
+- arXiv: https://arxiv.org/abs/2612.30707
 
-VersionRAG models document/category/version/content/change nodes, materializes explicit and implicit change facts between document versions, and routes version-specific content, version-listing and change queries through specialized retrieval paths. It reports two version-aware QA datasets: VersionQA-Software (869 questions over 882 document versions) and VersionQA-Legal (547 questions over 355 legal versions). Its work directly overlaps AXIOM's broad framing around document version lineage, source evolution and changes across versions.
+EvoLog explicitly models source evolution through Add, Replace, Delete and Restore operation logs, preserves original passages, tracks active source versions and constrains retrieval by query scope and source applicability. It is close prior art for source-operation history, stale-evidence avoidance and dynamic RAG. AXIOM should not claim source evolution logs or applicability-aware retrieval as novel. The distinction to investigate is whether EvoLog maintains persistent answer-claim lineage and qualifier-sensitive transitions across answer revisions, rather than primarily modeling source-version state and retrieval.
 
-The key distinction to investigate is the unit and purpose of reconciliation: VersionRAG's central task is version-aware retrieval and QA over document versions, with materialized document change facts; AXIOM V4's intended task is persistent answer-claim reconciliation, separating claim lineage, proposition version and answer occurrence, and classifying qualifier-sensitive claim transitions while tracking evidence support for those answer claims. This distinction is plausible from the published problem formulation, but it is not by itself evidence that no VersionRAG component handles claim-level or qualifier-sensitive reasoning. Inspect its full implementation and datasets and run a direct feature-level comparison before asserting separation.
+### 4. When Does a Memory Descendant Need Repair? Structural Lineage vs. Stale State in Persistent Agent Memory
 
+- Authors: Joongwon Chae, Lihui Luo, Wenjie Li, Yang Liu, Zichen Liang, Peter E. Lobie and Peiwu Qin.
+- arXiv: https://arxiv.org/abs/2611.35443
 
-### 4. Structural Alignment as the Basis to Improve Significant Change Detection in Versioned Sentences
+This is among the closest adjacent works for lineage and repair. It distinguishes historical dependency, update sensitivity and stored-state error, and compares structural descendants with LLM-attributed material-support provenance. It introduces support certificates to explain when a conclusion can remain valid without retaining every structural edge. AXIOM's evidence-support groups and selective revalidation overlap strongly with this problem. AXIOM's proposed difference is its focus on successive persistent RAG answer claims, qualifier-sensitive proposition transitions, and explicit answer-occurrence/proposition-version separation. That difference needs a direct comparison of schemas, algorithms and evaluation tasks; it must not be asserted from abstracts alone.
 
-- Authors: Tan Ping Ping, Karin Verspoor, Timothy Miller.
-- Primary source: https://aclanthology.org/U15-1.pdf
+### 5. From Faulty Memories to Corrected Actions: Dependency-Guided Rollback Repair for Memory-Augmented Agents
 
-This work studies versioned sentence change significance and structural alignment. It is relevant to the general task of distinguishing stylistic rewriting from meaning-changing revisions. AXIOM must acknowledge prior semantic change detection and explain its own proposition/qualifier taxonomy and persistent lineage scope.
+- Authors: Caili Yu, Yiqi Wang, Jiaqi Zhang, Yiqun Duan, Mingkai Zheng, Zhangkai Wu, Kaize Shi and Taotao Cai.
+- arXiv: https://arxiv.org/abs/2608.10502
+- Public code: https://github.com/xiaoqi-7/memory-rollback
 
-### 5. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
+This work constructs a typed memory-to-action dependency graph, traces downstream effects from diagnosed faulty memories, preserves nodes with independent trusted support, and selectively replays answer-relevant affected computation. It evaluates answer recovery, state repair, preservation and cost. This is strong adjacent prior art for dependency-guided invalidation and selective repair. AXIOM must not claim dependency graphs, support checks or selective repair in general as novel. Its intended scope is narrower and answer-version specific: qualifier-sensitive claim transition reconciliation and version-specific support correspondence in persistent RAG answers.
+
+### 6. Remembering Through Change — Provenance-Preserving Hypergraph Memory for Multimodal Agents (MHG-Mem)
+
+- Authors: Jielong Tang et al.
+- arXiv: https://arxiv.org/abs/2610.29995
+
+MHG-Mem represents entity mentions, observed facts, state evolution and provenance to original visual evidence using typed hyperedges. It is relevant prior art for entity-state evolution, evidence provenance and higher-order memory structure. Its primary setting is multimodal agent memory and entity evolution, rather than textual answer-version reconciliation. AXIOM should not claim provenance-preserving state history or evidence-linked memory as unique.
+
+### 7. Respecting Temporal-Causal Consistency — Entity-Event RAG
+
+- Authors: Ze Yu Zhang, Zitao Li, Yaliang Li, Bolin Ding and Bryan Kian Hsiang Low.
+- Venue: EACL 2026.
+- Paper: https://aclanthology.org/2026.eacl-long.90/
+
+This work uses separate entity and event subgraphs to preserve temporal and causal context in narrative RAG. It is relevant to temporal consistency and version-aware reasoning, though its focus is narrative entity/event retrieval rather than persistent answer-claim lineage.
+
+### 8. Structural Alignment as the Basis to Improve Significant Change Detection in Versioned Sentences
+
+- Authors: Tan Ping Ping, Karin Verspoor and Timothy Miller.
+- Paper: https://aclanthology.org/U15-1.pdf
+
+This work studies structural alignment and significant semantic change in versioned sentences. AXIOM must acknowledge prior semantic change detection and explain its distinct proposition/qualifier taxonomy and persistent-answer scope.
+
+### 9. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks
 
 - Authors: Patrick Lewis et al.
-- Primary source: https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf
+- Venue: NeurIPS 2020.
+- Paper: https://proceedings.neurips.cc/paper_files/paper/2020/file/6b493230205f780e1bc26945df7481e5-Paper.pdf
 
-The foundational RAG paper already identifies provenance and knowledge updating as open issues. AXIOM should not present source-grounded answers or answer provenance alone as novel.
+The foundational RAG work already identifies provenance and knowledge updating as open challenges. Source-grounded answers and retrieval provenance alone are not novel contributions.
 
-## Preliminary comparison matrix
+## Feature-level comparison
 
-| Dimension | ERASE | EvoLog | AXIOM V4 implementation |
-|---|---|---|---|
-| Evolving external knowledge | Yes | Yes | Yes |
-| Explicit update/state history | Knowledge-base fact edits | Source operation logs and active states | Source/evidence and claim transition ledgers |
-| Original evidence preservation | Knowledge-base facts are edited/managed | Original passages retained | Source/evidence versions retained |
-| Retrieval-time validity filtering | Knowledge-base consistency maintenance | Explicit validity-constrained retrieval | Evidence support/revalidation path |
-| Claim-level answer lineage | Not the central framing in reviewed paper | Not the central framing in reviewed sections | Explicit answer claim and lineage records |
-| Qualifier-sensitive transition taxonomy | Not established in reviewed paper | Not established in reviewed sections | Implemented heuristically; evaluation outstanding |
-| Explicit split/merge claim edges | Not established in reviewed paper | Not established in reviewed sections | Implemented in reconciliation prototype |
-| Independent held-out evaluation for AXIOM | N/A | N/A | Not yet available |
+“Not central in reviewed formulation” means the cited work's inspected problem statement and implementation materials do not make that feature its central task. It does **not** prove the feature is absent from every component or artifact.
 
-“Not established in reviewed paper/sections” is deliberately not a claim of absence from the full system. Confirm each cell against complete primary papers, supplements and released code before publication.
+| Dimension | ERASE | VersionRAG | EvoLog | Memory Descendant Repair | Faulty Memories Repair | AXIOM V4 |
+|---|---|---|---|---|---|---|
+| Evolving source/document versions | Yes | Yes | Yes | Source facts in memory lifecycle | Diagnosed faulty memory state | Yes |
+| Explicit update/change history | Fact edits | Version and Change graph | Add/Replace/Delete/Restore logs | Correction lifecycle | Fault-to-descendant tracing | Source/evidence transition ledgers |
+| Persistent claim/answer lineage | Not central | Not central | Not central in reviewed formulation | Persistent memory descendants | Claim/action/answer trace | Explicit claim lineage and answer occurrences |
+| Qualifier-sensitive claim transition taxonomy | Not central | Not central | Not central | Not central | Not central | Implemented heuristically |
+| Split/merge answer-claim transitions | Not central | Not central | Not central | Not central | Not central | Implemented heuristically |
+| Evidence-support provenance | Fact/source links | Document/version/content/change | Source passages and applicability | Material-support provenance and certificates | Independent-support checks | AND/OR support groups and evidence correspondence |
+| Selective revalidation/repair | Fact editing | Version-aware retrieval | Retrieval filtering | Selective memory repair | Selective replay | Claim-level revalidation and repair proposal path |
+| End-to-end RAG answer-version evaluation | Evolving QA | Version-aware QA | Dynamic RAG | Agent memory lifecycle | Agent execution recovery | Not yet; current answer-maintenance score is a synthetic proxy |
 
-## Required next prior-art checks
+## AXIOM V4 implementation and evaluation boundary
 
-1. Obtain and inspect the full VersionRAG primary paper and artifact.
-2. Inspect EvoLog's complete method, appendix, benchmark protocol and code if released.
-3. Inspect ERASE's CLARK benchmark and fact-editing annotation schema.
-4. Search claim alignment, proposition tracking, semantic textual change, fact lineage, temporal knowledge graphs, source-version provenance, and answer-maintenance systems.
-5. Compare AXIOM's actual implementation—not just its design documents—against every overlapping capability.
-6. Record publication dates, versions, venues, artifacts, and exact feature evidence.
-7. Update this audit before writing the final paper's novelty/contribution statements.
+The current V4 implementation contains:
 
-## Safe contribution framing pending further review
+- Typed heuristic proposition representations with numeric, clock-time, temporal, geographic, scope, condition, polarity and modality signals.
+- Identifier-aware tokenization that preserves technical acronyms and distinguishes embedded identifiers from meaningful version values.
+- Separate persistent claim-lineage, proposition-version and answer-occurrence records.
+- Deterministic candidate scoring, global one-to-one assignment, ambiguity abstention and explicit transition labels.
+- Heuristic split/merge transitions with multi-endpoint persistence.
+- Explicit retirement evidence for WITHDRAWAL; absence alone is insufficient.
+- Append-only reconciliation, source-evidence transition and repair ledgers.
+- Version-specific evidence correspondence, AND/OR support groups and stale-support marking.
 
-A cautious working formulation is:
+The current CI evaluation reports 100% transition-edge micro/macro F1 on the 85-example synthetic fixture, the 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes. These are regression/development results, not a sealed test result. The five-episode answer-maintenance evaluation is explicitly a synthetic source-evolution proxy, not full RAG generation.
 
-> AXIOM V4 investigates qualifier-sensitive reconciliation of persistent answer claims across source and answer revisions, with explicit claim-lineage transitions and version-specific evidence-support records.
+## Safe contribution formulation
 
-Do not claim “first,” “unique,” “0.001% novelty,” or comparative superiority without complete prior-art verification and independent experiments.
+> AXIOM V4 implements a qualifier-sensitive claim-lineage reconciliation layer for persistent RAG answers. It separates answer occurrences from proposition versions, classifies transitions across answer revisions—including split and merge—and records version-specific evidence-support correspondence to support selective revalidation.
+
+Do not claim that AXIOM is the first system to track evolving knowledge, preserve provenance, maintain memory lineage, detect stale facts or perform selective repair. Do not claim superiority from the current development-set results.
+
+## Required remaining prior-art work
+
+1. Inspect VersionRAG's complete released implementation, schemas, datasets and evaluation scripts against AXIOM's actual claim-occurrence and proposition-version model.
+2. Inspect EvoLog's complete method, appendix, released artifacts and source-applicability semantics.
+3. Compare the support certificates and material-support graph in *When Does a Memory Descendant Need Repair?* with AXIOM's AND/OR support groups and stale-support revalidation.
+4. Compare the memory-to-action graph and independent-support checks in *From Faulty Memories to Corrected Actions* with AXIOM's repair proposal and answer-occurrence lineage.
+5. Search additional work on proposition tracking, temporal knowledge graphs, claim revision, fact lineage, source-version provenance and RAG answer maintenance.
+6. Record exact feature evidence, versions, dates and code paths before final paper contribution claims.
+
+## Threats to validity and publication boundary
+
+The present evidence is limited by researcher-authored/researcher-labelled development episodes, two same-model AI review passes, a small number of public-source-derived examples, heuristic extraction and matching, and a synthetic answer-maintenance proxy. There is no sealed source-disjoint test set, independent human annotation, calibrated probability score or full generated-RAG evaluation. The 100% development results establish regression consistency on the current corpus; they do not establish generalization or superiority.
+
+The engineering implementation can be closed out independently of these research-validity requirements. A publication-ready claim requires the additional collection, annotation, code-level prior-art comparison and end-to-end evaluation above.
