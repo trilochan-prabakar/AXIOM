@@ -103,6 +103,20 @@ jobs:
             /tmp/axiom-v4-natural-language-manifest.json
             /tmp/axiom-v4-natural-language-evaluation.json
           if-no-files-found: error
+      - name: Run optional provider-backed V4 answer-maintenance experiment
+        if: ${{ vars.AXIOM_LLM_BASE_URL != '' && vars.AXIOM_LLM_MODEL != '' }}
+        env:
+          AXIOM_LLM_BASE_URL: ${{ vars.AXIOM_LLM_BASE_URL }}
+          AXIOM_LLM_MODEL: ${{ vars.AXIOM_LLM_MODEL }}
+          AXIOM_LLM_API_KEY: ${{ secrets.AXIOM_LLM_API_KEY }}
+        run: python scripts/run_v4_answer_maintenance_experiment.py --output /tmp/axiom-v4-answer-maintenance.json
+      - name: Publish optional provider-backed V4 answer-maintenance result
+        if: ${{ vars.AXIOM_LLM_BASE_URL != '' && vars.AXIOM_LLM_MODEL != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-v4-answer-maintenance
+          path: /tmp/axiom-v4-answer-maintenance.json
+          if-no-files-found: error
       - name: Run V3 retrieval performance smoke benchmark
         run: python scripts/benchmark_v3.py --chunks 1000 --iterations 100 --output /tmp/axiom-v3-performance.json
       - name: Publish V3 performance smoke results
