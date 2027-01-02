@@ -202,6 +202,29 @@ Every method must receive identical episode inputs and the same source/context i
 
 Required baselines are exact normalized matching, fuzzy matching, embedding similarity, NLI-based matching, LLM-as-judge, existing V2 lineage, a fair hybrid, and ablations of AXIOM V4. Do not report an optional baseline as evaluated unless it actually ran on the same examples.
 
+### Implemented adapter capability audit
+
+The current adapters do not all solve the same transition-graph task. Their output spaces must be disclosed alongside aggregate scores; a low score from a method that cannot emit a gold relation is not a clean comparison of semantic matching quality.
+
+| Adapter | Pairing strategy | Relations it can emit | Structural split/merge | Abstention |
+|---|---|---|---|---|
+| Exact normalized | Greedy exact normalized one-to-one | UNCHANGED, WITHDRAWAL, NEW | No | No |
+| Fuzzy greedy | Greedy lexical/sequence one-to-one | PARAPHRASE, WITHDRAWAL, NEW | No | No |
+| Existing V2 lineage | Existing V2 candidate lineage | UNCHANGED, PARAPHRASE, SPLIT, MERGE, WITHDRAWAL, NEW (as adapted) | Yes, when V2 emits structural edges | No explicit INCONCLUSIVE edge |
+| Hybrid exact + V2 | Exact one-to-one first, then V2 on leftovers | Same as adapted V2 | Yes, when V2 emits structural edges | No explicit INCONCLUSIVE edge |
+| NLI semantic | Maximum-weight one-to-one assignment | CONTRADICTION, PARAPHRASE, QUALIFICATION, INCONCLUSIVE, WITHDRAWAL, NEW | No | Pair-level INCONCLUSIVE only when assigned |
+| Embedding similarity | Cosine-threshold one-to-one assignment | PARAPHRASE, WITHDRAWAL, NEW | No | No |
+| LLM-as-judge | Confidence-threshold one-to-one assignment | Judge-returned pair relation, plus WITHDRAWAL and NEW for unmatched endpoints | No | Depends on judge relation vocabulary; no multi-endpoint assignment |
+| AXIOM V4 | Qualifier-sensitive reconciliation with multi-endpoint transitions | Full V4 transition taxonomy, including INCONCLUSIVE and structural transitions | Yes | Yes |
+
+The matrix describes the current code paths, not an intrinsic limit of the underlying model families. In particular, the NLI, embedding and LLM adapters use one-to-one maximum-weight matching, while exact and fuzzy adapters are intentionally simple controls. The V2 adapter can produce split/merge edges, but inherits V2's candidate-generation and relation taxonomy. The current aggregate benchmark therefore mixes methods with unequal relation coverage and different assignment constraints.
+
+For this reason:
+- Report per-relation metrics and each adapter's supported output space, not only pooled micro/macro-F1.
+- Treat zero split/merge recall as uninformative for adapters that cannot emit those relations, and do not compare their structural capability as though they had been tested.
+- Do not claim V4 superiority from the current 20-episode diagnostic: labels are provisional, the sample has no gold split/merge cases, and several baseline adapters have narrower output spaces.
+- A fair follow-up should add a clearly specified structural-capable comparator or ablation, and evaluate all methods on relation-balanced, independently reviewed episodes. Any adapter extension must be frozen before the next untouched test partition is labelled or scored.
+
 ## 11. Metrics and reporting
 
 Report, at minimum:
