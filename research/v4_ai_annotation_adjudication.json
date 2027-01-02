@@ -1,5 +1,5 @@
 {
-  "report_version": "1.0",
+  "report_version": "1.1",
   "dataset": "AXIOM V4 existing 30-episode development corpus",
   "status": "provisional_ai_review_consensus",
   "episodes": 30,
@@ -28,8 +28,8 @@
         0
       ],
       "relation": "PARAPHRASE",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The wording changes but the duration and subject remain equivalent."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p02",
@@ -40,8 +40,8 @@
         0
       ],
       "relation": "UNCHANGED",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The claim is identical."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p03",
@@ -52,8 +52,8 @@
         0
       ],
       "relation": "REFINEMENT",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim adds a compatible mechanism without changing the broader assertion."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p04",
@@ -64,8 +64,8 @@
         0
       ],
       "relation": "QUALIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim narrows the population scope."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p05",
@@ -76,8 +76,8 @@
         0
       ],
       "relation": "FACTUAL_MODIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The asserted interval changes from 24 to 12 hours."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p06",
@@ -88,8 +88,8 @@
         0
       ],
       "relation": "FACTUAL_MODIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The unit changes and therefore the asserted capacity changes materially."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p07",
@@ -100,8 +100,8 @@
         0
       ],
       "relation": "QUALIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim adds geographic scope."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p08",
@@ -112,8 +112,8 @@
         0
       ],
       "relation": "QUALIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim adds a condition that restricts when the assertion holds."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p09",
@@ -124,8 +124,8 @@
         0
       ],
       "relation": "POLARITY_OR_MODALITY_CHANGE",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The modal force changes from permission to obligation."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p10",
@@ -136,8 +136,8 @@
         0
       ],
       "relation": "CONTRADICTION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "Under the same endpoint and request scope, the access requirements are incompatible."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p11",
@@ -148,8 +148,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current source explicitly retires the earlier support state and names its replacement."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p12",
@@ -161,8 +161,8 @@
         1
       ],
       "relation": "SPLIT",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The single prior proposition is represented by two current claims covering its two coordinated actions."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p13",
@@ -174,8 +174,8 @@
         0
       ],
       "relation": "MERGE",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim combines both prior propositions without dropping either."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p14",
@@ -184,8 +184,8 @@
       ],
       "target_indices": [],
       "relation": "WITHDRAWAL",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The episode context explicitly records removal of the CSV export feature from the current product specification."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p15",
@@ -194,8 +194,8 @@
         0
       ],
       "relation": "NEW",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "No prior claim in the compared set describes scheduled PDF exports; the current feature is newly introduced."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p16",
@@ -206,8 +206,8 @@
         0
       ],
       "relation": "INCONCLUSIVE",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The qualitative duration terms are underspecified; without a defined threshold or source context, equivalence versus modification cannot be resolved."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p17",
@@ -218,8 +218,8 @@
         0
       ],
       "relation": "QUALIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim adds an authentication-scope qualifier."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p18",
@@ -230,8 +230,8 @@
         0
       ],
       "relation": "FACTUAL_MODIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The stated start time changes."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p19",
@@ -242,8 +242,8 @@
         0
       ],
       "relation": "CONTRADICTION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "Under the same system and retention scope, the positive and negative assertions are incompatible."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "p20",
@@ -254,8 +254,8 @@
         0
       ],
       "relation": "REFINEMENT",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The current claim adds a compatible implementation detail."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "nist-csf11-20-prip-split-001",
@@ -268,8 +268,8 @@
         2
       ],
       "relation": "SPLIT",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "NIST states that PR.IP was decomposed and its subcategories moved across Govern, Identify, and Protect."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "nist-csf11-20-prac-supersession-001",
@@ -280,8 +280,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "NIST explicitly describes PR.AC as moved to PR.AA, revised, and re-sequenced; the old identifier is replaced in the new framework."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "nist-csf11-20-govern-new-001",
@@ -290,8 +290,8 @@
         0
       ],
       "relation": "NEW",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "NIST states that Govern was added as a new function in CSF 2.0."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "nist-csf11-20-prds3-move-001",
@@ -302,8 +302,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "NIST gives PR.DS-3 moving to ID.AM-08 as an example of a prior subcategory whose meaning is carried under a new identifier."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-cronjob-api-retirement-001",
@@ -314,8 +314,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The migration guide says batch/v1beta1 stopped being served in v1.25 and directs clients to batch/v1, which had been available since v1.21."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-hpa-field-decomposition-001",
@@ -327,8 +327,8 @@
         1
       ],
       "relation": "SPLIT",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The guide explicitly states that targetAverageUtilization is replaced by target.averageUtilization together with target.type: Utilization; the prior combined field meaning is represented across the two current field claims."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-event-field-rename-001",
@@ -339,8 +339,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The guide explicitly identifies involvedObject as renamed to regarding in events.k8s.io/v1."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-psp-replacement-001",
@@ -351,8 +351,8 @@
         0
       ],
       "relation": "SUPERSESSION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The guide states that the PodSecurityPolicy API is no longer served and its admission controller is removed, directing users to Pod Security Admission or a third-party admission webhook."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-pdb-empty-selector-reversal-001",
@@ -363,8 +363,8 @@
         0
       ],
       "relation": "CONTRADICTION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The migration guide explicitly contrasts the old and new behavior for the same empty selector: no pods in policy/v1beta1 versus all namespace pods in policy/v1."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     },
     {
       "episode_id": "k8s-webhook-default-change-001",
@@ -375,15 +375,15 @@
         0
       ],
       "relation": "FACTUAL_MODIFICATION",
-      "adjudication_status": "AI_review_consensus_provisional",
-      "rationale": "The guide explicitly records a default-value change from Ignore to Fail for the v1 API."
+      "adjudication_status": "provisional_ai_review_consensus",
+      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
     }
   ],
   "limitations": [
-    "The assistant had already inspected the repository's researcher-labelled source rows and annotation implementation before producing these passes; this is not a blinded evaluation.",
+    "The assistant had already inspected the repository's researcher-labelled source rows and annotation implementation before producing these passes; this was not a blinded evaluation.",
     "Both passes use the same model and shared conversation context; they are not independent annotators.",
-    "The original labels were not overwritten. This AI review is provisional and cannot establish semantic gold correctness.",
+    "The original labels were visible during the workflow and the AI labels are not independent gold truth.",
     "All 30 episodes remain development-only; no calibration or test performance is claimed.",
-    "The WITHDRAWAL case p14 relies on retirement/absence context not represented in the blind claim arrays; the source context should be added to future episode schema."
+    "The WITHDRAWAL case p14 relies on retirement/absence context not represented in the claim arrays; future episode schema should carry that context explicitly."
   ]
 }
