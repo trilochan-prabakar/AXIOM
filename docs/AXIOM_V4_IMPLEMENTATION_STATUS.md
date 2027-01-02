@@ -10,7 +10,7 @@ This status separates implemented software from claims that still require resear
 |---|---|---|
 | Claim representation | Typed proposition, qualifier cues, explicit OBSERVED / EXPLICITLY_ABSENT / UNASSESSED states | Implemented; extraction remains heuristic |
 | Identity model | Separate lineage, proposition-version and answer-occurrence records | Implemented |
-| Reconciliation | Deterministic scoring, global matching, typed transitions, qualifier deltas and abstention | Prototype v0.3; not research-validated |
+| Reconciliation | Deterministic scoring, global matching, typed transitions, qualifier deltas and abstention | Prototype v0.4; not research-validated |
 | Structural lineage | Split and merge transitions with multi-endpoint records | Implemented |
 | Persistence | Append-only reconciliation, transition, evidence, proposal and repair-commit ledgers | Implemented |
 | Evidence | AND/OR support groups, versioned passage relationships, validation history | Implemented |
@@ -33,7 +33,7 @@ Reconciliation/evidence operations require at least workspace member access. Rep
 
 ## Reconciliation semantics
 
-The current deterministic reconciliation algorithm is `axiom-v4-qualifier-sensitive-heuristic-0.3`. Version 0.3 adds explicit-retirement evidence for WITHDRAWAL and conservative abstention when polarity or modality changes occur in unresolved multi-clause scope. The persistent service uses the same algorithm version in its idempotency lookup.
+The current deterministic reconciliation algorithm is `axiom-v4-qualifier-sensitive-heuristic-0.4`. Version 0.4 adds identifier-aware tokenization, explicit source-change cue handling for supersession and split groups, more precise scope and geography extraction, vague-duration abstention, and targeted contradiction/value-change rules on top of version 0.3 retirement and clause-scope safeguards. The persistent service uses the same algorithm version in its idempotency lookup.
 
 - UNCHANGED/PARAPHRASE preserve proposition-version identity while creating answer occurrences with their own surface wording.
 - Material one-to-one changes create a new proposition version within a continuing lineage when continuity is supported.
