@@ -124,6 +124,34 @@ def test_invalid_parameters_rejected():
         reconcile_claims(["A claim."], ["Another claim."], ambiguity_margin=-0.1)
 
 
+def test_symmetric_competing_claims_abstain_without_duplicate_endpoints():
+    result = reconcile_claims(
+        [
+            "The portal supports registered user access.",
+            "The portal supports registered user access.",
+        ],
+        [
+            "The portal supports registered user access.",
+            "The portal supports registered user access.",
+        ],
+    )
+    transitions = result["transitions"]
+    assert len(transitions) == 2
+    assert all(item["relation"] == "INCONCLUSIVE" for item in transitions)
+    sources = [index for item in transitions for index in item["source_indices"]]
+    targets = [index for item in transitions for index in item["target_indices"]]
+    assert sorted(sources) == [0, 1]
+    assert sorted(targets) == [0, 1]
+
+
+def test_matching_rejects_ragged_score_matrix():
+    import pytest
+    from axiom.v4 import _maximum_weight_matching
+
+    with pytest.raises(ValueError, match="rectangular"):
+        _maximum_weight_matching([[0.9, 0.8], [0.7]], threshold=0.5)
+
+
 def test_unmatched_predecessor_does_not_reuse_an_assigned_target():
     result = reconcile_claims(
         [
