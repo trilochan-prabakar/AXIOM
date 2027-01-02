@@ -76,6 +76,10 @@ The JSONL validator now requires every `public_source_derived` episode to carry 
 
 The regression tests check structural validity, label coverage, source traceability, split assignment and deterministic manifest generation. They do not verify that the gold labels are semantically correct.
 
+## Related-work audit
+
+A preliminary primary-source audit has been added in `docs/AXIOM_V4_RELATED_WORK_AUDIT.md`. It identifies ERASE (Findings of NAACL 2025) and EvoLog (2026 preprint) as close neighboring work on evolving knowledge and RAG source validity. The working V4 contribution is therefore constrained to qualifier-sensitive claim-lineage reconciliation and answer/evidence correspondence; novelty remains unproven pending full feature-level comparison, further primary-source review and independent evaluation. No first/unique/superiority claim is made.
+
 ## Research phases
 
 | Phase | Status |
