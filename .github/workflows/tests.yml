@@ -95,8 +95,12 @@ jobs:
         run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_postgresql_source_disjoint_test.jsonl --manifest-output /tmp/axiom-v4-postgresql-test-manifest.json
       - name: Evaluate V4 PostgreSQL source-disjoint test dataset
         run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_postgresql_source_disjoint_test.jsonl --output /tmp/axiom-v4-postgresql-test-evaluation.json
+      - name: Validate V4 Go source-disjoint test dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input data/v4_go_source_disjoint_test.jsonl --manifest-output /tmp/axiom-v4-go-test-manifest.json
+      - name: Evaluate V4 Go source-disjoint test dataset
+        run: axiom --db /tmp/axiom-v4-ci.db v4-benchmark-evaluate --input data/v4_go_source_disjoint_test.jsonl --output /tmp/axiom-v4-go-test-evaluation.json
       - name: Assemble combined V4 source-disjoint test corpus
-        run: cat data/v4_openssl_source_disjoint_test.jsonl data/v4_ietf_http_caching_source_disjoint_test.jsonl data/v4_postgresql_source_disjoint_test.jsonl > /tmp/axiom-v4-source-disjoint-test.jsonl
+        run: cat data/v4_openssl_source_disjoint_test.jsonl data/v4_ietf_http_caching_source_disjoint_test.jsonl data/v4_postgresql_source_disjoint_test.jsonl data/v4_go_source_disjoint_test.jsonl > /tmp/axiom-v4-source-disjoint-test.jsonl
       - name: Validate combined V4 source-disjoint test corpus
         run: axiom --db /tmp/axiom-v4-ci.db v4-dataset-validate --input /tmp/axiom-v4-source-disjoint-test.jsonl --manifest-output /tmp/axiom-v4-source-disjoint-test-manifest.json
       - name: Evaluate combined V4 source-disjoint test corpus
@@ -128,6 +132,8 @@ jobs:
             /tmp/axiom-v4-ietf-test-evaluation.json
             /tmp/axiom-v4-postgresql-test-manifest.json
             /tmp/axiom-v4-postgresql-test-evaluation.json
+            /tmp/axiom-v4-go-test-manifest.json
+            /tmp/axiom-v4-go-test-evaluation.json
             /tmp/axiom-v4-source-disjoint-test-manifest.json
             /tmp/axiom-v4-source-disjoint-test-evaluation.json
             /tmp/axiom-v4-full-development-plus-test-manifest.json
