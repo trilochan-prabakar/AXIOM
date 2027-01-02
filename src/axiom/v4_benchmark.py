@@ -412,6 +412,21 @@ def _validate_prediction_graph(example: dict, predicted: list[dict], example_ind
         seen_sources.update(source)
         seen_targets.update(target)
 
+    expected_sources = set(range(len(previous)))
+    expected_targets = set(range(len(current)))
+    if seen_sources != expected_sources:
+        missing = sorted(expected_sources - seen_sources)
+        raise ValueError(
+            f"prediction graph {example_index} does not account for every source endpoint; "
+            f"missing indices: {missing}"
+        )
+    if seen_targets != expected_targets:
+        missing = sorted(expected_targets - seen_targets)
+        raise ValueError(
+            f"prediction graph {example_index} does not account for every target endpoint; "
+            f"missing indices: {missing}"
+        )
+
 def _scores(examples: list[dict], predictions: list[list[dict]]) -> dict:
     if len(examples) != len(predictions):
         raise ValueError(
