@@ -71,6 +71,19 @@ def test_split_is_structural_not_forced_to_one_to_one():
     assert any(item["relation"] == "SPLIT" for item in result["transitions"])
 
 
+
+def test_split_excludes_redundant_similar_target():
+    result = reconcile_claims(
+        ["The portal is available in Chennai and Bengaluru."],
+        [
+            "The portal is available in Chennai.",
+            "The portal is available in Bengaluru.",
+            "The portal is available in Mumbai.",
+        ],
+    )
+    split = next(item for item in result["transitions"] if item["relation"] == "SPLIT")
+    assert split["target_indices"] == (0, 1) or split["target_indices"] == [0, 1]
+
 def test_merge_is_structural_not_forced_to_one_to_one():
     result = reconcile_claims(
         ["The portal is available in Chennai.", "The portal is available in Bengaluru."],
