@@ -203,6 +203,22 @@ def test_qualifier_assessment_status_change_is_preserved_in_delta():
     },)
 
 
+def test_unchanged_claim_retains_qualifier_assessment_delta():
+    before = represent_claim(
+        "The service is available.",
+        qualifier_status={"temporal": "UNASSESSED"},
+    )
+    after = represent_claim(
+        "The service is available.",
+        qualifier_status={"temporal": "EXPLICITLY_ABSENT"},
+    )
+    relation, _, delta = _classify_pair(before, after, 1.0)
+    assert relation == "UNCHANGED"
+    assert len(delta) == 1
+    assert delta[0]["before_status"] == "UNASSESSED"
+    assert delta[0]["after_status"] == "EXPLICITLY_ABSENT"
+
+
 def test_qualifier_assessment_change_is_not_misreported_as_semantic_qualification():
     before = represent_claim(
         "The service is available.",
