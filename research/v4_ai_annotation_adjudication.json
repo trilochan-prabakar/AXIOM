@@ -1,0 +1,389 @@
+{
+  "report_version": "1.0",
+  "dataset": "AXIOM V4 existing 30-episode development corpus",
+  "status": "provisional_ai_review_consensus",
+  "episodes": 30,
+  "relation_counts": {
+    "PARAPHRASE": 1,
+    "UNCHANGED": 1,
+    "REFINEMENT": 2,
+    "QUALIFICATION": 4,
+    "FACTUAL_MODIFICATION": 4,
+    "POLARITY_OR_MODALITY_CHANGE": 1,
+    "CONTRADICTION": 3,
+    "SUPERSESSION": 6,
+    "SPLIT": 3,
+    "MERGE": 1,
+    "WITHDRAWAL": 1,
+    "NEW": 2,
+    "INCONCLUSIVE": 1
+  },
+  "episodes_detail": [
+    {
+      "episode_id": "p01",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "PARAPHRASE",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The wording changes but the duration and subject remain equivalent."
+    },
+    {
+      "episode_id": "p02",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "UNCHANGED",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The claim is identical."
+    },
+    {
+      "episode_id": "p03",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "REFINEMENT",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim adds a compatible mechanism without changing the broader assertion."
+    },
+    {
+      "episode_id": "p04",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "QUALIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim narrows the population scope."
+    },
+    {
+      "episode_id": "p05",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "FACTUAL_MODIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The asserted interval changes from 24 to 12 hours."
+    },
+    {
+      "episode_id": "p06",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "FACTUAL_MODIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The unit changes and therefore the asserted capacity changes materially."
+    },
+    {
+      "episode_id": "p07",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "QUALIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim adds geographic scope."
+    },
+    {
+      "episode_id": "p08",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "QUALIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim adds a condition that restricts when the assertion holds."
+    },
+    {
+      "episode_id": "p09",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "POLARITY_OR_MODALITY_CHANGE",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The modal force changes from permission to obligation."
+    },
+    {
+      "episode_id": "p10",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "CONTRADICTION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "Under the same endpoint and request scope, the access requirements are incompatible."
+    },
+    {
+      "episode_id": "p11",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current source explicitly retires the earlier support state and names its replacement."
+    },
+    {
+      "episode_id": "p12",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0,
+        1
+      ],
+      "relation": "SPLIT",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The single prior proposition is represented by two current claims covering its two coordinated actions."
+    },
+    {
+      "episode_id": "p13",
+      "source_indices": [
+        0,
+        1
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "MERGE",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim combines both prior propositions without dropping either."
+    },
+    {
+      "episode_id": "p14",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [],
+      "relation": "WITHDRAWAL",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The episode context explicitly records removal of the CSV export feature from the current product specification."
+    },
+    {
+      "episode_id": "p15",
+      "source_indices": [],
+      "target_indices": [
+        0
+      ],
+      "relation": "NEW",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "No prior claim in the compared set describes scheduled PDF exports; the current feature is newly introduced."
+    },
+    {
+      "episode_id": "p16",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "INCONCLUSIVE",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The qualitative duration terms are underspecified; without a defined threshold or source context, equivalence versus modification cannot be resolved."
+    },
+    {
+      "episode_id": "p17",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "QUALIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim adds an authentication-scope qualifier."
+    },
+    {
+      "episode_id": "p18",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "FACTUAL_MODIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The stated start time changes."
+    },
+    {
+      "episode_id": "p19",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "CONTRADICTION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "Under the same system and retention scope, the positive and negative assertions are incompatible."
+    },
+    {
+      "episode_id": "p20",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "REFINEMENT",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The current claim adds a compatible implementation detail."
+    },
+    {
+      "episode_id": "nist-csf11-20-prip-split-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0,
+        1,
+        2
+      ],
+      "relation": "SPLIT",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "NIST states that PR.IP was decomposed and its subcategories moved across Govern, Identify, and Protect."
+    },
+    {
+      "episode_id": "nist-csf11-20-prac-supersession-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "NIST explicitly describes PR.AC as moved to PR.AA, revised, and re-sequenced; the old identifier is replaced in the new framework."
+    },
+    {
+      "episode_id": "nist-csf11-20-govern-new-001",
+      "source_indices": [],
+      "target_indices": [
+        0
+      ],
+      "relation": "NEW",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "NIST states that Govern was added as a new function in CSF 2.0."
+    },
+    {
+      "episode_id": "nist-csf11-20-prds3-move-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "NIST gives PR.DS-3 moving to ID.AM-08 as an example of a prior subcategory whose meaning is carried under a new identifier."
+    },
+    {
+      "episode_id": "k8s-cronjob-api-retirement-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The migration guide says batch/v1beta1 stopped being served in v1.25 and directs clients to batch/v1, which had been available since v1.21."
+    },
+    {
+      "episode_id": "k8s-hpa-field-decomposition-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0,
+        1
+      ],
+      "relation": "SPLIT",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The guide explicitly states that targetAverageUtilization is replaced by target.averageUtilization together with target.type: Utilization; the prior combined field meaning is represented across the two current field claims."
+    },
+    {
+      "episode_id": "k8s-event-field-rename-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The guide explicitly identifies involvedObject as renamed to regarding in events.k8s.io/v1."
+    },
+    {
+      "episode_id": "k8s-psp-replacement-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "SUPERSESSION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The guide states that the PodSecurityPolicy API is no longer served and its admission controller is removed, directing users to Pod Security Admission or a third-party admission webhook."
+    },
+    {
+      "episode_id": "k8s-pdb-empty-selector-reversal-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "CONTRADICTION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The migration guide explicitly contrasts the old and new behavior for the same empty selector: no pods in policy/v1beta1 versus all namespace pods in policy/v1."
+    },
+    {
+      "episode_id": "k8s-webhook-default-change-001",
+      "source_indices": [
+        0
+      ],
+      "target_indices": [
+        0
+      ],
+      "relation": "FACTUAL_MODIFICATION",
+      "adjudication_status": "AI_review_consensus_provisional",
+      "rationale": "The guide explicitly records a default-value change from Ignore to Fail for the v1 API."
+    }
+  ],
+  "limitations": [
+    "The assistant had already inspected the repository's researcher-labelled source rows and annotation implementation before producing these passes; this is not a blinded evaluation.",
+    "Both passes use the same model and shared conversation context; they are not independent annotators.",
+    "The original labels were not overwritten. This AI review is provisional and cannot establish semantic gold correctness.",
+    "All 30 episodes remain development-only; no calibration or test performance is claimed.",
+    "The WITHDRAWAL case p14 relies on retirement/absence context not represented in the blind claim arrays; the source context should be added to future episode schema."
+  ]
+}
