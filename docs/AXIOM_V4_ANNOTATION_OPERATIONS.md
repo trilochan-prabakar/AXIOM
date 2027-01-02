@@ -84,6 +84,7 @@ AI-assisted review is an accepted **engineering consistency check** when indepen
 5. Compare exact episode transition graphs and report nominal Cohen's kappa only as a same-model consistency statistic. Report relation counts and all disagreements.
 6. Adjudicate disagreements against the episode text and cited source context; preserve both raw passes and the adjudicated record.
 7. State explicitly whether the model saw existing labels, previous pass outputs or implementation code. If it did, the review is not blinded.
+8. Mark each episode created solely through this process with `annotation_status: "ai_assisted_provisional"` and an `annotation_method` value describing the same-model review workflow. Do not reuse `researcher_labelled`, `independently_annotated` or `adjudicated` for labels that do not meet those definitions.
 
 ### Current AI-assisted pilot
 
