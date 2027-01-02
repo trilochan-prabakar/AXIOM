@@ -165,7 +165,7 @@ Before annotation is complete, assign source groups and scenario families to par
 - calibration: threshold and abstention calibration only;
 - test: sealed until the method, label mapping and thresholds are frozen.
 
-Group related source documents, paraphrase families, entities, scenario authors and transformation templates so near-duplicates cannot cross partitions. Where feasible, use domain-disjoint and source-disjoint grouping. Document unavoidable overlap explicitly.
+Group related source documents, paraphrase families, entities, scenario authors and transformation templates so near-duplicates cannot cross partitions. Where feasible, use domain-disjoint and source-disjoint grouping. Document unavoidable overlap explicitly. The dataset validator enforces disjointness not only for declared source-group and scenario-family IDs, but also for canonicalized source URLs and case-folded, whitespace-normalized claim text across partitions. These automated checks catch common relabeling and exact-text leakage paths; they do not establish semantic independence or detect every paraphrase/template overlap.
 
 The test set must not be used to choose thresholds, features, prompts, model versions or label mappings. Any test-driven change creates a new method version and requires a new held-out test set.
 
