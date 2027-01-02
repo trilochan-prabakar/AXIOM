@@ -87,6 +87,7 @@ _STOP = {
     "of", "to", "for", "and", "or", "but", "in", "on", "at", "by", "with",
     "as", "that", "this", "it", "its", "from", "into", "their", "there",
     "has", "have", "had", "does", "do", "did", "will", "would",
+    "v", "beta", "alpha", "rc", "version",
 }
 
 
@@ -203,6 +204,22 @@ def _unique_qualifiers(text: str) -> tuple[V4Qualifier, ...]:
     return tuple(sorted(found, key=lambda item: (item.start, item.end, item.kind)))
 
 
+def _identifier_tokens(text: str) -> list[str]:
+    """Tokenize camelCase and version-like identifiers without losing field names."""
+    expanded = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    expanded = re.sub(r"([A-Za-z])(\d)", r"\1 \2", expanded)
+    expanded = re.sub(r"(\d)([A-Za-z])", r"\1 \2", expanded)
+    return [token.lower() for token in _TOKEN.findall(expanded)]
+
+
+def _structural_tokens(text: str) -> set[str]:
+    """Return lexical structure while excluding stopwords and numeric values."""
+    return {
+        _canonical_token(token) for token in _identifier_tokens(text)
+        if token not in _STOP and not token.isdigit()
+    }
+
+
 def _canonical_token(token: str) -> str:
     """Apply a deliberately small, deterministic inflection normalization."""
     irregular = {
@@ -252,12 +269,12 @@ def represent_claim(
     modality = tuple(sorted({match.group(0).lower() for match in _MODALITY.finditer(text)}))
     qualifier_tokens = set()
     for item in qualifiers:
-        qualifier_tokens.update(_TOKEN.findall(item.surface.lower()))
-    qualifier_tokens.update(_TOKEN.findall(" ".join(polarity_hits)))
+        qualifier_tokens.update(_identifier_tokens(item.surface))
+    qualifier_tokens.update(_identifier_tokens(" ".join(polarity_hits)))
     qualifier_tokens.update(modality)
     content = tuple(sorted(
-        _canonical_token(token) for token in _TOKEN.findall(text.lower())
-        if token not in _STOP and token not in qualifier_tokens
+        _canonical_token(token) for token in _identifier_tokens(text)
+        if token not in _STOP and token not in qualifier_tokens and not token.isdigit()
     ))
     warnings = []
     if re.search(r"\b(?:it|they|this|that|he|she|they)\b", text, re.I):
@@ -374,7 +391,7 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
         if left.text != right.text:
             return "INCONCLUSIVE", ("vague temporal duration language changes without a defined comparison boundary",), delta
     left_scope, right_scope = set(_qualifier_map(left).get("scope", ())), set(_qualifier_map(right).get("scope", ()))
-    if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and set(left.content_tokens) == set(right.content_tokens):
+    if (("no" in left_scope and "all" in right_scope) or ("all" in left_scope and "no" in right_scope)) and _jaccard(left.content_tokens, right.content_tokens) >= 0.80:
         return "CONTRADICTION", ("the same selector scope changes between selecting no items and all items",), delta
     if _VALUE_CHANGE.search(right.text):
         return "FACTUAL_MODIFICATION", ("source text explicitly states that an attribute value changed",), delta
@@ -424,6 +441,23 @@ def _classify_pair(left: V4Proposition, right: V4Proposition, score: float) -> t
     return "INCONCLUSIVE", ("insufficient structured evidence for continuity",), delta
 
 
+def _explicit_split_group(
+    old: V4Proposition, candidates: list[int], current: list[V4Proposition]
+) -> tuple[int, ...] | None:
+    """Recognize source-explicit decompositions while requiring distinct target content."""
+    if len(candidates) < 2 or not all(_EXPLICIT_SPLIT_GROUP.search(current[index].text) for index in candidates):
+        return None
+    old_tokens = _structural_tokens(old.text)
+    target_sets = [_structural_tokens(current[index].text) for index in candidates]
+    if any(_jaccard(old_tokens, target) < 0.20 for target in target_sets):
+        return None
+    for position, target in enumerate(target_sets):
+        other_union = set().union(*(items for i, items in enumerate(target_sets) if i != position))
+        if not (target - other_union - old_tokens):
+            return None
+    return tuple(candidates)
+
+
 def _split_merge_candidates(
     previous: list[V4Proposition], current: list[V4Proposition], threshold: float
 ) -> tuple[list[V4Transition], set[int], set[int]]:
@@ -442,7 +476,18 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        old_tokens = set(tokens(old.text))
+        old_tokens = _structural_tokens(old.text)
+        explicit_group = _explicit_split_group(old, candidates, current)
+        if explicit_group is not None:
+            group_tokens = set(token for index in explicit_group for token in _structural_tokens(current[index].text))
+            coverage = _jaccard(old_tokens, group_tokens)
+            transitions.append(V4Transition(
+                (old_index,), explicit_group, "SPLIT", round(coverage, 4), "explicit_source_change_cue",
+                ("source text explicitly identifies a decomposition or multi-field replacement across the target group",),
+            ))
+            used_old.add(old_index)
+            used_new.update(explicit_group)
+            continue
         best_group = None
         # Prefer the smallest qualifying group. This prevents an extra,
         # merely similar target from being swept into a split after two
@@ -451,14 +496,14 @@ def _split_merge_candidates(
         for group_size in range(2, len(candidates) + 1):
             qualifying = []
             for group in combinations(candidates, group_size):
-                combined = set(token for index in group for token in tokens(current[index].text))
+                combined = set(token for index in group for token in _structural_tokens(current[index].text))
                 distinct = all(
-                    _jaccard(tokens(current[a].text), tokens(current[b].text)) < 0.82
+                    _jaccard(_structural_tokens(current[a].text), _structural_tokens(current[b].text)) < 0.82
                     for pos, a in enumerate(group) for b in group[pos + 1:]
                 )
                 coverage = _jaccard(old_tokens, combined)
                 best_single_coverage = max(
-                    (_jaccard(old_tokens, tokens(current[index].text)) for index in group),
+                    (_jaccard(old_tokens, _structural_tokens(current[index].text)) for index in group),
                     default=0.0,
                 )
                 if distinct and coverage >= 0.50 and coverage - best_single_coverage >= 0.05:
@@ -485,20 +530,20 @@ def _split_merge_candidates(
         ]
         if len(candidates) < 2:
             continue
-        target_tokens = set(tokens(new.text))
+        target_tokens = _structural_tokens(new.text)
         best_group = None
         from itertools import combinations
         for group_size in range(2, len(candidates) + 1):
             qualifying = []
             for group in combinations(candidates, group_size):
-                combined = set(token for index in group for token in tokens(previous[index].text))
+                combined = set(token for index in group for token in _structural_tokens(previous[index].text))
                 distinct = all(
-                    _jaccard(tokens(previous[a].text), tokens(previous[b].text)) < 0.82
+                    _jaccard(_structural_tokens(previous[a].text), _structural_tokens(previous[b].text)) < 0.82
                     for pos, a in enumerate(group) for b in group[pos + 1:]
                 )
                 coverage = _jaccard(target_tokens, combined)
                 best_single_coverage = max(
-                    (_jaccard(target_tokens, tokens(previous[index].text)) for index in group),
+                    (_jaccard(target_tokens, _structural_tokens(previous[index].text)) for index in group),
                     default=0.0,
                 )
                 if distinct and coverage >= 0.50 and coverage - best_single_coverage >= 0.05:
