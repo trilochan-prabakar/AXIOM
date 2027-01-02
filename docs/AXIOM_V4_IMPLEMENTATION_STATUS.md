@@ -27,7 +27,7 @@ This is an engineering and development-evaluation result, not a publication-read
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
 | Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split-group integrity checks. |
-| AI-assisted annotation record | Complete, provisional | Two separately phrased same-model passes; internal consistency only. |
+| AI-first annotation and adjudication | Protocol adopted; tooling extended | Two blind AI passes plus a separately prompted AI adjudication pass; model provenance and same-model dependence must be recorded. |
 
 ## Algorithm 0.4 hardening
 
@@ -89,7 +89,7 @@ The separate five-episode source-evolution proxy reports:
 
 This is explicitly a synthetic source-evolution proxy, not full LLM-generated RAG regeneration or production end-to-end repair. The simple claim-level fuzzy selective baseline also reaches 100% on all four correctness metrics and processes the same 10 proxy claims. AXIOM therefore shows fewer proxy operations than full regeneration, but no correctness or efficiency advantage over the simple fuzzy selective baseline on this fixture.
 
-### AI-assisted annotation
+### AI-first annotation and adjudication
 
 - Corpus: 30 development episodes (20 researcher-authored, four NIST source-derived, six Kubernetes source-derived).
 - Review passes: `research/v4_ai_annotation_pass_a.jsonl` and `research/v4_ai_annotation_pass_b.jsonl`.
