@@ -22,11 +22,11 @@ This is an engineering and development-evaluation result, not a publication-read
 | Reconciliation | Complete | Deterministic scoring, global one-to-one assignment, ambiguity handling and explicit INCONCLUSIVE outcomes. |
 | Split/merge transitions | Complete | Multi-endpoint edges, conservative structural candidate checks and regression coverage. |
 | Withdrawal semantics | Complete | WITHDRAWAL requires explicit per-claim retirement evidence; claim-set absence alone is insufficient. |
-| Evidence correspondence | Complete | Version-specific evidence links, support groups and stale-support marking. |
+| Evidence correspondence | Complete | Version-specific evidence links, support groups, stale-support marking and workspace isolation between source documents and reconciliation runs. |
 | Selective revalidation/repair | Complete | Proposal path with evidence checks, current-source checks and audit records. |
 | Durable audit records | Complete | Append-only reconciliation, evidence-transition and repair ledgers. |
 | CLI/API integration | Complete | V4 reconciliation, evidence and repair endpoints are integrated with the V3 platform. |
-| Dataset validation | Complete | Endpoint range, one-edge-per-claim coverage, provenance, retirement-context and split-group integrity checks. |
+| Dataset validation | Complete | Endpoint range, complete one-edge-per-claim coverage, no endpoint reuse across edges, exact retirement-context coverage, provenance and split-group integrity checks. |
 | AI-assisted annotation record | Complete, provisional | Two separately phrased same-model passes; internal consistency only. |
 
 ## Algorithm 0.4 hardening
@@ -41,6 +41,8 @@ The 0.4 revision includes:
 - Conservative no-items/all-items contradiction handling, including explicit versioned contrasts such as the Kubernetes policy/v1beta1 versus policy/v1 empty-selector behavior.
 - Vague-duration abstention and qualifier-state precedence.
 - Strict finite numeric validation for reconciliation thresholds and ambiguity margins.
+- Complete transition-graph validation: every prior/current claim endpoint is covered exactly once, endpoints cannot be reused across separate edges, and retirement context must exactly match withdrawn source indices.
+- Source-evidence reconciliation rejects a source document whose workspace differs from the associated reconciliation run.
 
 Heuristic scores remain ranking scores, not calibrated probabilities. The extractor does not resolve every implicit qualifier, entity relation, clause scope or semantic split/merge.
 
@@ -98,10 +100,10 @@ Both passes were produced by the same assistant model in a shared workflow after
 
 The full CI workflow passed:
 
-- [PR workflow #71385033](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
-- [Push workflow #71380462](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
+- [PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
+- [Push workflow #72747412](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272747412)
 
-Recorded checks include Python compile, 246-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes dataset validation and evaluation, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
+Recorded checks include Python compile, 250-test suite, demo workflow, reference evaluation, V2 benchmark, V4 benchmark generation/evaluation, researcher/NIST/Kubernetes dataset validation and evaluation, V3 performance smoke and source-evolution evaluations, PostgreSQL backup/restore, Docker Compose configuration and Docker image build.
 
 The single pytest warning is from the installed Starlette TestClient integration: use of `httpx` with `starlette.testclient` is deprecated and the upstream message recommends `httpx2`. It is not a V4 test failure.
 
