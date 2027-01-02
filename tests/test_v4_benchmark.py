@@ -280,11 +280,11 @@ def test_score_accepts_valid_split_merge_and_withdrawal_new_graphs():
     }]])["micro_f1"] == 0.0
     assert _scores([merge], [[{
         "source_indices": [0, 1], "target_indices": [0], "relation": "MERGE",
-    }]])["examples"] == 1
+    }]])["micro_f1"] == 0.0
     assert _scores([withdrawal_new], [[
         {"source_indices": [0], "target_indices": [], "relation": "WITHDRAWAL"},
         {"source_indices": [], "target_indices": [0], "relation": "NEW"},
-    ]])["examples"] == 1
+    ]])["micro_f1"] == 0.0
 
 
 def test_score_accepts_mixed_list_and_tuple_endpoint_sequences():
