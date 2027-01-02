@@ -57,7 +57,8 @@ The latest CI artifact is `axiom-v4-development-evaluations.zip`. Results:
 | Researcher-authored pilot | 20 | 1.000 | 1.000 | 1.000 |
 | NIST CSF 1.1-to-2.0 source-derived seed | 4 | 1.000 | 1.000 | 1.000 |
 | Kubernetes deprecation source-derived seed | 6 | 1.000 | 1.000 | 1.000 |
-| Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |\n| Terraform Kubernetes provider v4.0.0-beta1 seed | 8 | Pending CI | Pending CI | Pending CI |
+| Python 3.12/3.13 source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
+| Terraform Kubernetes provider v4.0.0-beta1 seed | 8 | Pending CI | Pending CI | Pending CI |
 
 The 85-example controlled fixture has 51 development, 17 calibration and 17 test examples, but the evaluator explicitly marks it as a **diagnostic synthetic fixture, not a held-out test result**. The 20 researcher-authored pilot episodes, 10 NIST/Kubernetes source-derived episodes, 11 Python release-history episodes and eight Terraform provider release-note episodes are development-only. The Python and Terraform episodes are AI-assisted provisional labels; they are not independent annotations. Their development scores must not be described as independent generalization performance.
 
@@ -113,7 +114,11 @@ This is explicitly a synthetic source-evolution proxy, not full LLM-generated RA
 
 Both passes were produced by the same assistant model in a shared workflow after the model had inspected the repository labels. They are not independent human annotators, statistically independent model samples or blinded evaluation. The original researcher labels remain the dataset labels. Episode p14 carries explicit researcher-supplied retirement context; this does not independently verify the removal event. The 11 Python episodes and eight Terraform provider episodes now also have two recorded pass rows and separate provisional AI adjudication records in `research/v4_ai_annotation_python_adjudication.json` and `research/v4_ai_annotation_terraform_adjudication.json`. `scripts/validate_v4_ai_annotation_records.py` checks complete 49/49 pass coverage, graph agreement, partitioned adjudication coverage and provenance disclosure in CI.
 
-## Terraform Kubernetes provider source-derived seed (added 2027-01-02)\n\n`data/v4_terraform_provider_seed.jsonl` adds eight development-only episodes from the HashiCorp Kubernetes Terraform provider v4.0.0-beta1 release notes. They cover provider state rollback, HPA default semantics, removal of the beta2 resource, null metadata values, PriorityClass range validation, Role name/generate_name validation, IngressClass state consolidation and block-to-object schema changes. All eight labels are `ai_assisted_provisional`; the same-model, retrospective, non-blind review passes and separate provisional synthesis record are retained. This is internal consistency evidence only. License/reuse review remains pending. CI validates and evaluates this seed separately; scores must be treated as development-label diagnostics.\n\n## CI and reproducibility
+## Terraform Kubernetes provider source-derived seed (added 2027-01-02)
+
+`data/v4_terraform_provider_seed.jsonl` adds eight development-only episodes from the HashiCorp Kubernetes Terraform provider v4.0.0-beta1 release notes. They cover provider state rollback, HPA default semantics, removal of the beta2 resource, null metadata values, PriorityClass range validation, Role name/generate_name validation, IngressClass state consolidation and block-to-object schema changes. All eight labels are `ai_assisted_provisional`; the same-model, retrospective, non-blind review passes and separate provisional synthesis record are retained. This is internal consistency evidence only. License/reuse review remains pending. CI validates and evaluates this seed separately; scores must be treated as development-label diagnostics.
+
+## CI and reproducibility
 
 The latest full PR CI workflow passed:
 
