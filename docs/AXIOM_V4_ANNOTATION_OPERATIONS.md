@@ -54,7 +54,7 @@ For each packet row, fill `gold` with one or more transition edges using the can
 
 An unmentioned qualifier is not automatically EXPLICITLY_ABSENT. Use UNASSESSED when the available text does not support a safe decision.
 
-For WITHDRAWAL, claim-set absence is insufficient. The episode must include a retirement_context object with non-empty provenance and evidence fields. Packets preserve this context and submissions may not modify it. If explicit retirement evidence is unavailable, label the transition INCONCLUSIVE rather than WITHDRAWAL.
+For WITHDRAWAL, claim-set absence is insufficient. The episode must include a retirement_context object with non-empty provenance and evidence fields plus the exact previous-claim source_indices it covers. Packets preserve this context and submissions may not modify it. If explicit retirement evidence is unavailable, label the transition INCONCLUSIVE rather than WITHDRAWAL.
 
 ## 4. Validate and compare submissions
 
