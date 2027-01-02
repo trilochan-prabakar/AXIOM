@@ -130,12 +130,13 @@ def test_framework_and_namespace_references_are_not_geographic_qualifiers():
 
 
 def test_source_explicit_supersession_cues_are_recognized():
-    for current in (
-        "The old field was renamed to the regarding field.",
-        "The old API stopped being served and migrated to the new API.",
-        "The prior category was moved to the revised and re-sequenced category.",
-    ):
-        item = _single(reconcile_claims(["The old field or API or category exists."], [current]))
+    cases = (
+        ("The Event uses the involvedObject field.", "The Event field involvedObject was renamed to regarding."),
+        ("Kubernetes serves CronJob through batch/v1beta1.", "The batch/v1beta1 CronJob API stopped being served; clients must use batch/v1."),
+        ("CSF 1.1 identifies the access-control category as PR.AC.", "CSF 2.0 moves PR.AC to the revised and re-sequenced PR.AA category."),
+    )
+    for previous, current in cases:
+        item = _single(reconcile_claims([previous], [current]))
         assert item["relation"] == "SUPERSESSION"
 
 
