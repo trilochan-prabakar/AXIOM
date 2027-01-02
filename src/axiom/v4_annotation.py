@@ -188,16 +188,45 @@ def compare_annotation_submissions(
     second: Iterable[dict[str, Any]],
 ) -> dict[str, Any]:
     """Compute exact graph agreement and nominal Cohen's kappa by episode."""
-    left = {row["episode_id"]: row for row in first}
-    right = {row["episode_id"]: row for row in second}
-    if not left or set(left) != set(right):
+    first_rows = list(first)
+    second_rows = list(second)
+    if not first_rows or not second_rows:
         raise V4DatasetValidationError("annotator submissions must cover the same non-empty episode set")
-    left_ids = {row.get("annotator_id") for row in left.values()}
-    right_ids = {row.get("annotator_id") for row in right.values()}
+    if any(not isinstance(row, dict) for row in first_rows + second_rows):
+        raise V4DatasetValidationError("annotator submission rows must be objects")
+
+    def index_submission(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        ids = [row.get("episode_id") for row in rows]
+        if any(not isinstance(value, str) or not value.strip() for value in ids):
+            raise V4DatasetValidationError("submission episode_id must be a non-empty string")
+        if len(ids) != len(set(ids)):
+            raise V4DatasetValidationError("submission contains duplicate episode IDs")
+        for row in rows:
+            if row.get("packet_version") != PACKET_VERSION:
+                raise V4DatasetValidationError("submission contains unsupported packet_version")
+            if not isinstance(row.get("episode_sha256"), str):
+                raise V4DatasetValidationError("submission contains missing episode hash")
+            if not isinstance(row.get("annotator_id"), str) or not row["annotator_id"].strip():
+                raise V4DatasetValidationError("submission contains missing annotator ID")
+            if not isinstance(row.get("gold"), list) or not row["gold"]:
+                raise V4DatasetValidationError(f"{row['episode_id']}: gold transition edges are required")
+            _graph_label(row)
+        return {row["episode_id"]: row for row in rows}
+
+    left = index_submission(first_rows)
+    right = index_submission(second_rows)
+    if set(left) != set(right):
+        raise V4DatasetValidationError("annotator submissions must cover the same non-empty episode set")
+    left_ids = {row["annotator_id"] for row in left.values()}
+    right_ids = {row["annotator_id"] for row in right.values()}
     if len(left_ids) != 1 or len(right_ids) != 1 or left_ids == right_ids:
         raise V4DatasetValidationError("agreement requires two distinct annotator IDs")
+    for episode_id in left:
+        if left[episode_id]["episode_sha256"] != right[episode_id]["episode_sha256"]:
+            raise V4DatasetValidationError(f"{episode_id}: annotators did not receive the same episode")
+
     labels_a = [_graph_label(left[key]) for key in sorted(left)]
-    labels_b = [_graph_label(right[key]) for key in sorted(right)]
+    labels_b = [_graph_label(right[key]) for key in sorted(left)]
     n = len(labels_a)
     observed = sum(a == b for a, b in zip(labels_a, labels_b)) / n
     categories = set(labels_a) | set(labels_b)
@@ -212,3 +241,4 @@ def compare_annotation_submissions(
         "kappa_status": "defined" if kappa is not None else "undefined_perfect_marginal_agreement",
         "interpretation_note": "Agreement statistic only; does not establish annotator expertise, independence, or gold-label correctness.",
     }
+
