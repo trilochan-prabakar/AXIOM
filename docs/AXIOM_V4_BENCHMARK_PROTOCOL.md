@@ -278,3 +278,27 @@ The manifest also reports corpus-wide unique source-group and source-URL totals.
 ## 14. Initial source-disjoint test seed
 
 A six-episode OpenSSL 3.0 migration seed is assigned to the `test` partition and is stored separately at `data/v4_openssl_source_disjoint_test.jsonl`. Its source group and official source URL do not occur in the current development corpus. The seed is AI-assisted provisional, not independently adjudicated; do not call it a sealed gold test set or report its scores as independent generalization. The repository regression suite validates the combined development-plus-test corpus with cross-partition checks for declared source groups, scenario families, canonical source URLs and normalized claim text. Semantic source independence, factual review and independent annotation remain open requirements.
+
+
+## 14. Current source-disjoint diagnostic snapshot (2027-01-02)
+
+The current source-disjoint test seed contains 20 episodes across four source groups: OpenSSL (6), IETF HTTP caching (5), PostgreSQL (5) and Go (4). The latest passing CI artifact is from [push workflow #1134](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53316484724); the latest documentation-closeout CI runs are [push #1140](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53318842412) and [PR #1141](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53318849420).
+
+All 20 labels are AI-assisted provisional. The corpus is source-disjoint from the development corpus under automated structural checks, but it is not a sealed independently adjudicated gold test set. Its current V4 metrics are exact episode-graph match 5/20 (0.2500), micro precision 0.1852, micro recall 0.2500, micro-F1 0.2128, macro-F1 0.1292, qualifier-sensitive recall 0.2632 and false-paraphrase rate 1.0000. Split and merge recall are both 0.0000, but the source-disjoint seed contains no gold SPLIT or MERGE transitions; these metrics therefore provide no meaningful coverage of structural transformations. The corpus also does not provide representative explicit WITHDRAWAL/NEW-only episodes. Do not interpret absent relation coverage as a successful capability test or as a representative failure-rate estimate.
+
+The five exact graph matches and 15 mismatches are detailed in [Source-disjoint Evaluation Error Analysis](AXIOM_V4_SOURCE_DISJOINT_ERROR_ANALYSIS.md). The current diagnostic is weak and does not support a generalization or superiority claim. Keep the source-disjoint seed frozen; do not tune features, thresholds, prompts or label mappings against it. A future held-out study requires a new untouched source-group partition after method changes, independent cross-model annotation and explicit relation coverage targets for SPLIT, MERGE, WITHDRAWAL and NEW.
+
+## 15. Evidence gates and current completion status
+
+| Evidence gate | Current status | What can be claimed |
+|---|---|---|
+| Implementation and regression suite | CI passed | Engineering implementation is regression-tested on the recorded CI commit. |
+| 20-episode source-disjoint diagnostic | Evaluated; provisional labels | Diagnostic only; no independent-gold generalization claim. |
+| Split/merge source-disjoint coverage | Missing | Synthetic regression tests exist; natural-language source-disjoint performance is unknown. |
+| Independent model-family annotation | Not completed | Blind packet exporter exists; no completed cross-model review result. |
+| Real-provider answer-maintenance experiment | Not run | Harness exists; provider experiment is not evidenced. |
+| Broader baseline comparison | Partial / needs fair review | Existing baseline outputs are diagnostic; zero scores do not establish superiority. |
+| External independent reproduction | Not completed | Hosted CI success is not external reproduction. |
+| Publication-level validation | Not completed | No publication-ready generalization or novelty claim is supported. |
+
+This table separates engineering completion from research validation. It must not be converted into a single completion percentage. External dependencies and missing evidence remain open until the corresponding artifacts are committed and independently inspected.
