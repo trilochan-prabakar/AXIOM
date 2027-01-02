@@ -1,8 +1,8 @@
 # AXIOM V4 — Natural-Language Benchmark Protocol
 
 **Research title:** Qualifier-Sensitive Claim-Lineage Reconciliation for Persistent RAG Answers under Source Evolution.  
-**Protocol version:** 0.1  
-**Status:** Pre-registration-style protocol; no benchmark results are claimed by this document.  
+**Protocol version:** 0.2  
+**Status:** Protocol updated after the 30-episode development pilot and AI-assisted review. The 600-episode collection target and independent/sealed evaluation requirements remain unmet.  
 **Target branch:** `v4-development`
 
 ## 1. Purpose
@@ -86,7 +86,7 @@ Annotators must not invent new top-level labels. If a case is outside the taxono
 ### 4.5 New, withdrawn and inconclusive
 
 - NEW: no supported predecessor exists in the compared prior set.
-- WITHDRAWAL: no supported continuation exists in the current set and the episode context supports retirement/absence. Do not use WITHDRAWAL as a fallback for a difficult match.
+- WITHDRAWAL: no supported continuation exists in the current set and explicit retirement/absence evidence supports the removal. The episode must carry a `retirement_context` object with provenance, evidence and the exact previous-claim indices it covers. Absence from the current claim array alone is insufficient. Do not use WITHDRAWAL as a fallback for a difficult match.
 - INCONCLUSIVE: evidence is insufficient, ambiguous or conflicting. Annotators must state what additional context would resolve the case.
 
 ## 5. Qualifier annotation fields
@@ -169,6 +169,8 @@ The test set must not be used to choose thresholds, features, prompts, model ver
 
 ## 9. Annotation and adjudication
 
+### Human annotation path
+
 1. Publish and version this guideline before annotation.
 2. Train annotators on development examples only.
 3. Have at least two annotators independently label each calibration and test episode without seeing model predictions or each other's labels.
@@ -176,9 +178,23 @@ The test set must not be used to choose thresholds, features, prompts, model ver
 5. Adjudicate disagreements using a third reviewer or documented consensus procedure.
 6. Preserve both original labels, the adjudicated label, disagreement category and rationale.
 7. Report raw agreement and an appropriate chance-corrected agreement statistic, with confidence intervals where feasible.
-8. If independent annotators are unavailable, mark the dataset researcher-labelled and treat results as preliminary; do not claim independent ground truth.
 
-Adjudicators must not see AXIOM predictions before their initial decisions are locked.
+### AI-assisted provisional path
+
+When independent human reviewers are unavailable, two separately phrased AI review passes may be used for engineering consistency checks. This path is **not** a substitute for independent human annotation or independent ground truth.
+
+- Freeze the corpus revision, taxonomy and annotation guideline before each pass.
+- Record model identifier/family, prompt version, run date, decoding settings where available, corpus revision and whether the model saw existing labels or prior outputs.
+- Preserve both raw pass files and a separate adjudication record.
+- Report exact episode-graph agreement and nominal Cohen's kappa as same-model consistency only.
+- Explicitly disclose shared model/context, prior label visibility and lack of blinding.
+- Do not call the result independent inter-annotator reliability or sealed test performance.
+- Keep researcher labels authoritative unless a separately documented adjudication changes them.
+
+The current AI-assisted pilot contains 30 development episodes (20 researcher-authored, four NIST source-derived and six Kubernetes source-derived). Two same-model passes agree on 30/30 episode graphs (100%; nominal kappa 1.0). The assistant had already inspected the repository labels and implementation, so this is an internal consistency check only. See `research/v4_ai_annotation_agreement.json` and `research/v4_ai_annotation_adjudication.json`.
+
+Adjudicators must not see AXIOM predictions before initial human decisions are locked. AI-assisted passes must be kept separate from human annotation records.
+
 
 ## 10. Required baseline fairness
 
@@ -228,7 +244,7 @@ The benchmark is not ready for final evaluation until:
 - the test partition is sealed before threshold selection;
 - a machine-readable dataset manifest records hashes and counts.
 
-The existing 85-example template-generated fixture remains a regression dataset and must not be relabelled as this benchmark.
+Current completed data: 20 researcher-authored pilot episodes, four NIST source-derived episodes and six Kubernetes source-derived episodes (30 natural-language development episodes total), plus a separate 85-example template-generated controlled fixture. The 30 labelled natural-language episodes are development-only. The synthetic fixture has predeclared development/calibration/test partitions, but the evaluator marks it diagnostic rather than a held-out generalization result. The 600-episode collection target remains unmet. The 85-example fixture must not be relabelled as a natural-language benchmark.
 
 ## 13. Threats to validity
 
@@ -236,12 +252,12 @@ The final report must discuss source-selection bias, domain coverage, annotator 
 
 ## 14. Immediate implementation sequence
 
-1. Add a strict JSONL schema validator and dataset manifest.
-2. Add a small, clearly marked researcher-authored pilot with provenance and annotation fields.
-3. Add duplicate, split-leakage and endpoint-integrity checks.
-4. Freeze annotation guidelines after pilot feedback.
-5. Expand collection toward the targets above.
-6. Obtain independent annotation and adjudication.
-7. Seal the test partition and evaluate frozen baselines.
+1. Add a strict JSONL schema validator and dataset manifest. **Complete.**
+2. Add a researcher-authored pilot with provenance and annotation fields. **Complete (20 episodes).**
+3. Add duplicate, split-leakage and endpoint-integrity checks. **Complete.**
+4. Freeze annotation guidelines after pilot feedback. **Complete for the current pilot.**
+5. Expand collection toward the targets above. **In progress; 30 natural-language development episodes are currently available.**
+6. Run AI-assisted provisional review when human annotators are unavailable. **Complete for the current 30-episode development corpus; same-model consistency only.**
+7. Obtain independent annotation/adjudication and seal a source-disjoint test partition. **Not complete.**
 
 No performance or novelty conclusion should be drawn from protocol completion alone.
