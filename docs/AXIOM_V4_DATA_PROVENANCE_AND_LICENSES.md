@@ -1,7 +1,7 @@
 # AXIOM V4 — Dataset Provenance and Source-License Review
 
 **Review date:** 2027-01-02  
-**Scope:** The 29 public-source-derived development episodes plus six AI-assisted provisional OpenSSL test episodes and five AI-assisted provisional IETF HTTP-caching test episodes.  
+**Scope:** The 29 public-source-derived development episodes plus six AI-assisted provisional OpenSSL test episodes, five AI-assisted provisional IETF HTTP-caching test episodes and five AI-assisted provisional PostgreSQL test episodes.  
 **Status:** Source license identified and attribution metadata recorded; this is a provenance review, not legal advice or a final legal clearance.
 
 ## Source inventory
@@ -32,3 +32,8 @@ The dataset records are paraphrased factual transition statements, not copied so
 4. Re-run provenance validation after any source or episode changes.
 
 This review identifies the applicable source terms and documents the dataset's paraphrase/attribution approach. It does not provide a legal opinion or guarantee that every element on every source page is free of third-party rights.
+
+
+| PostgreSQL 16-to-17 release-history seed | 5 | [PostgreSQL 17 Release Notes](https://www.postgresql.org/docs/17/release-17.html); [PostgreSQL 16 Resource Consumption](https://www.postgresql.org/docs/16/runtime-config-resource.html); [PostgreSQL 16 Release Notes](https://www.postgresql.org/docs/16/release-16.html) | PostgreSQL documentation is published under the PostgreSQL documentation license; consult the [PostgreSQL license page](https://www.postgresql.org/about/licence/) and retain attribution. | Five transition claims cover removal of `old_snapshot_threshold`, changed `SET SESSION AUTHORIZATION` superuser-status timing, renamed `pg_stat_statements` columns, WAL filename boundary semantics and removal of redundant `pg_stat_bgwriter` fields. Claims are paraphrased; labels remain AI-assisted provisional; final redistribution review remains outstanding. |
+
+The PostgreSQL seed is assigned exclusively to the `test` split under the distinct source group `postgresql-16-to-17-release-history`. The `old_snapshot_threshold` predecessor is directly grounded in PostgreSQL 16's resource configuration documentation; the remaining prior-version baselines are linked to the PostgreSQL 16 release documentation and the changes are described in the PostgreSQL 17 migration notes. These are candidate reference labels, not independent gold truth.
