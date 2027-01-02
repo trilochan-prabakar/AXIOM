@@ -54,7 +54,8 @@ def main() -> None:
                     f"{record['episode_id']}: non-canonical relation in {name}")
             require(record.get("annotator_id") in {"ai-review-pass-A", "ai-review-pass-B"},
                     f"{record['episode_id']}: unexpected reviewer in {name}")
-            require(record.get("source_indices") and record.get("target_indices") is not None,
+            require(isinstance(record.get("source_indices"), list)
+                    and isinstance(record.get("target_indices"), list),
                     f"{record['episode_id']}: missing endpoint arrays in {name}")
             require(all(type(i) is int and 0 <= i < len(episode["previous"])
                         for i in record["source_indices"]),
