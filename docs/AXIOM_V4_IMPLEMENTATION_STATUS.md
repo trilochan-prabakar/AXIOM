@@ -284,7 +284,7 @@ This update supersedes earlier descriptions of the combined 16-episode corpus as
 
 ## Current-head verification addendum (2027-01-02)
 
-The evaluator endpoint-coverage hardening and its regression tests are included in commit `c17a96c54a0427cf7211aceee7d163c0896a88dc5` (see the actual full SHA below; this addendum records the verified repository state). On that commit, both current-head workflows passed:
+The evaluator endpoint-coverage hardening and its regression tests are included in commit `c17a96c54a0427cf7211aceee7163c0896a88dc5` (see the actual full SHA below; this addendum records the verified repository state). On that commit, both current-head workflows passed:
 
 - [Push workflow #1188](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335589024) — passed.
 - [PR workflow #1189](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53335595411) — passed.
