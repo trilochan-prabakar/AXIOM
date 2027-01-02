@@ -302,7 +302,7 @@ def test_dataset_manifest_reports_source_and_claim_diversity_by_split(tmp_path):
         "locator": "Section 2",
     }
     path.write_text(
-        "".join(json.dumps(row) + "\\n" for row in [development, test]),
+        "".join(json.dumps(row) + "\n" for row in [development, test]),
         encoding="utf-8",
     )
 
@@ -317,7 +317,7 @@ def test_dataset_manifest_reports_source_and_claim_diversity_by_split(tmp_path):
     assert manifest["unique_source_groups"] == 2
     assert manifest["unique_source_urls"] == 2
     assert manifest["unique_claim_counts_by_split"] == {
-        "calibration": 0, "development": 2, "test": 2
+        "calibration": 0, "development": 2, "test": 1
     }
 
 
