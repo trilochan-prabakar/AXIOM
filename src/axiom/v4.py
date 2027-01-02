@@ -157,7 +157,7 @@ def _canonical_numeric_value(raw: str) -> str:
 
 def _is_identifier_number(text: str, match: re.Match) -> bool:
     """Exclude digits embedded in version, API-field and named-identifier tokens."""
-    before, after = text[:match.start()], text[match.end():]
+    before, after = text[:match.start("value")], text[match.end("value"):]
     if before and before[-1] in "._:/-":
         return True
     if after and after[0] in "._:/-":
