@@ -219,6 +219,14 @@ Report, at minimum:
 
 State whether metrics are edge-level or episode-level. Do not pool all examples as a substitute for the sealed test result. Report calibration separately from discrimination.
 
+## Real-provider answer-maintenance experiment
+
+The repository includes `scripts/run_v4_answer_maintenance_experiment.py` for a provider-backed development experiment. It generates a prior answer from prior claims used as evidence, extracts the prior answer's atomic claims, reconciles those claims against current source-derived claims, and compares V4 selective maintenance with a separately generated full-regeneration answer. The report retains per-episode answers, extracted claims, transition graphs, provider/model metadata, prompt version and dataset hashes.
+
+The provider is configured through `AXIOM_LLM_BASE_URL`, `AXIOM_LLM_MODEL` and optionally `AXIOM_LLM_API_KEY`. The script intentionally does not commit credentials or run paid/provider-dependent calls in ordinary CI. It skips episodes with an empty previous or current claim side and reports those skips.
+
+This harness is a development experiment, not a completed result. Exact normalized source-claim coverage is a surface metric, not semantic entailment; the selective path reuses unchanged prior answer claims and takes changed targets from current source-claim text. A real-provider run, independent quality assessment, multiple-run variance analysis and a source-disjoint held-out experiment are still required before making end-to-end performance claims.
+
 ## 12. Quality gates
 
 The benchmark is not ready for final evaluation until:
