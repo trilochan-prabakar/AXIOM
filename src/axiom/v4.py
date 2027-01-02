@@ -72,9 +72,9 @@ _GEO = re.compile(
 )
 _SUPERSESSION = re.compile(
     r"\b(?:supersedes|superseded by|replaces|replaced by|replaced with|"
-    r"renamed to|renamed from|moved to|moved from|migrates? to|migrated to|"
+    r"renamed to|renamed from|moved to|moves? to|moved from|migrates? to|migrated to|"
     r"deprecated|retired|no longer served|stopped being served|removed|"
-    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into)\b", re.I,
+    r"decomposed into|re-sequenced|incorporates? (?:the )?meaning into|moves? the meaning of [\w.-]+ into)\b", re.I,
 )
 _VALUE_CHANGE = re.compile(r"\b(?:changed|increased|decreased|shifted)\s+from\b", re.I)
 _VAGUE_TEMPORAL = re.compile(r"\b(?:limited|short|brief|long|extended|temporary|permanent)\s+(?:period|time|duration)\b", re.I)
