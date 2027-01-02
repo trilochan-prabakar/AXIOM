@@ -81,3 +81,27 @@ def test_nist_public_source_seed_is_structurally_valid_and_traceable():
     assert all(row["source"]["url"] == "https://www.nist.gov/cyberframework/faqs" for row in rows)
     assert summary["independent_annotation_verified"] is False
     assert summary["semantic_correctness_verified"] is False
+
+
+def test_kubernetes_public_source_seed_is_structurally_valid_and_traceable():
+    path = Path(__file__).parents[1] / "data" / "v4_kubernetes_source_seed.jsonl"
+    rows = load_jsonl(path)
+    summary = validate_examples(rows)
+
+    assert len(rows) == 6
+    assert summary["split_counts"] == {"development": 6}
+    assert summary["provenance_counts"] == {"public_source_derived": 6}
+    assert summary["annotation_status_counts"] == {"researcher_labelled": 6}
+    assert summary["relation_edge_counts"] == {
+        "CONTRADICTION": 1,
+        "FACTUAL_MODIFICATION": 1,
+        "SPLIT": 1,
+        "SUPERSESSION": 3,
+    }
+    assert all(
+        row["source"]["publisher"] == "Kubernetes Documentation"
+        and row["source"]["url"] == "https://kubernetes.io/docs/reference/using-api/deprecation-guide/"
+        for row in rows
+    )
+    assert summary["independent_annotation_verified"] is False
+    assert summary["semantic_correctness_verified"] is False
