@@ -536,24 +536,36 @@ def reconcile_claims(
     for old_index in range(len(previous)):
         if old_index in used_old:
             continue
-        ranked = sorted(
-            ((_pair_score(previous[old_index], item, threshold), new_index)
-             for new_index, item in enumerate(current)),
+        ranked_available = sorted(
+            ((_pair_score(previous[old_index], current[new_index], threshold), new_index)
+             for new_index in range(len(current)) if new_index not in used_new),
             key=lambda item: (-item[0], item[1]),
         )
-        if ranked and ranked[0][0] >= low_candidate_threshold:
-            score, new_index = ranked[0]
+        ranked_claimed = sorted(
+            ((_pair_score(previous[old_index], current[new_index], threshold), new_index)
+             for new_index in range(len(current)) if new_index in used_new),
+            key=lambda item: (-item[0], item[1]),
+        )
+        if ranked_available and ranked_available[0][0] >= low_candidate_threshold:
+            score, new_index = ranked_available[0]
             transitions.append(V4Transition(
                 (old_index,), (new_index,), "INCONCLUSIVE", round(score, 4), "heuristic_score",
-                ("best candidate is below the reconciliation threshold; abstaining rather than forcing withdrawal",),
+                ("best unassigned candidate is below the reconciliation threshold; abstaining rather than forcing withdrawal",),
                 _qualifier_delta(previous[old_index], current[new_index]),
             ))
             used_old.add(old_index)
             used_new.add(new_index)
+        elif ranked_claimed and ranked_claimed[0][0] >= low_candidate_threshold:
+            score, _ = ranked_claimed[0]
+            transitions.append(V4Transition(
+                (old_index,), (), "INCONCLUSIVE", round(score, 4), "heuristic_score",
+                ("plausible successor is already assigned to another predecessor; refusing a duplicate one-to-one link",),
+            ))
+            used_old.add(old_index)
         else:
             transitions.append(V4Transition(
                 (old_index,), (), "WITHDRAWAL", 1.0, "rule",
-                ("no plausible successor candidate was identified",),
+                ("no plausible unassigned successor candidate was identified",),
             ))
             used_old.add(old_index)
     for new_index in range(len(current)):
