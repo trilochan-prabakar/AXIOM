@@ -32,7 +32,7 @@ ERASE updates external knowledge at document acquisition time by locating relate
 - Authors: Linus Stuhlmann, Kajaluxan Mathitharan, Daniel Huwiler, Kurt Stockinger and Jonathan Fürst.
 - arXiv: https://arxiv.org/abs/2510.08109
 - Status: Findings of EACL 2027, to appear.
-- Public implementation: https://github.com/danielhuwiler/versionrag
+- Public implementation: https://github.com/jofulab/versionrag
 
 VersionRAG is a particularly close RAG comparator. Its released design builds a typed graph over Category, Document, Version, Content and Change nodes; consecutive versions are connected by NEXT edges, and Change nodes store diffs. It routes version-specific content, version-listing and change queries to version-aware retrieval paths. Its VersionQA-Software and VersionQA-Legal datasets cover hundreds of document versions and questions.
 
@@ -54,11 +54,11 @@ This is among the closest adjacent works for lineage and repair. It distinguishe
 
 ### 5. From Faulty Memories to Corrected Actions: Dependency-Guided Rollback Repair for Memory-Augmented Agents
 
-- Authors: Caili Yu, Yiqi Wang, Jiaqi Zhang, Yiqun Duan, Mingkai Zheng, Zhangkai Wu, Kaize Shi and Taotao Cai.
+- Authors: Yiqi Wang, Caili Yu, Jiaqi Zhang, Yiqun Duan, Mingkai Zheng, Zhangkai Wu, Kaize Shi and Taotao Cai.
 - arXiv: https://arxiv.org/abs/2608.10502
 - Public code: https://github.com/xiaoqi-7/memory-rollback
 
-This work constructs a typed memory-to-action dependency graph, traces downstream effects from diagnosed faulty memories, preserves nodes with independent trusted support, and selectively replays answer-relevant affected computation. It evaluates answer recovery, state repair, preservation and cost. This is strong adjacent prior art for dependency-guided invalidation and selective repair. AXIOM must not claim dependency graphs, support checks or selective repair in general as novel. Its intended scope is narrower and answer-version specific: qualifier-sensitive claim transition reconciliation and version-specific support correspondence in persistent RAG answers.
+This work constructs a typed memory-to-action dependency graph, traces downstream effects from diagnosed faulty memories, preserves nodes with independent trusted support, and selectively replays answer-relevant affected computation. It evaluates 150 controlled cases and a 50-case adapted LongMemEval-V2 stress subset; the paper reports 85.3% immediate recovery on the controlled benchmark and 68.0% on the adapted subset for its method. It also reports a trade-off in recurrence under selective replay. This is strong adjacent prior art for dependency-guided invalidation and selective repair. AXIOM must not claim dependency graphs, support checks or selective repair in general as novel. Its intended scope is narrower and answer-version specific: qualifier-sensitive claim transition reconciliation and version-specific support correspondence in persistent RAG answers.
 
 ### 6. Remembering Through Change — Provenance-Preserving Hypergraph Memory for Multimodal Agents (MHG-Mem)
 
