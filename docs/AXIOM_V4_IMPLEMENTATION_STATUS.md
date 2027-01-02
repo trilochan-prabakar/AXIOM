@@ -177,3 +177,8 @@ The V4 dataset validator and content-addressed manifest now report source-group 
 ## Combined source-disjoint test evaluation (2027-01-02)
 
 The six-episode OpenSSL seed and five-episode IETF HTTP caching seed are now evaluated together as an 11-episode test-only corpus. CI validates the combined corpus independently and validates it again when concatenated with the 49-episode development corpus, so declared source-group, source-URL, scenario-family and normalized-claim overlap checks are exercised across the full 60-episode set. The combined evaluation emits per-example predictions and per-method metrics for the 11 test episodes. These metrics remain diagnostic because the labels are AI-assisted provisional and not independently adjudicated. Passing structural validation and CI is not evidence of semantic source independence or label correctness.
+
+
+## Source-disjoint evaluation error analysis
+
+The 11-episode OpenSSL/RFC 9111 source-disjoint seed has been evaluated as a diagnostic. Its current V4 exact graph match is 1/11, micro-F1 0.0769 and macro-F1 0.0476 against AI-assisted provisional labels. The evaluation exposed RFC document identifiers being extracted as numeric claim qualifiers, low candidate recall for several paraphrased technical claims, unresolved clause-scope cases and relation-taxonomy disagreements. These findings are documented in [AXIOM V4 source-disjoint error analysis](AXIOM_V4_SOURCE_DISJOINT_ERROR_ANALYSIS.md). The result is not a held-out generalization claim; the labels are not independent gold truth. Do not tune the system or relabel examples solely to improve this score.
