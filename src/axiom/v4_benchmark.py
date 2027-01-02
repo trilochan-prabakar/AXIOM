@@ -94,10 +94,12 @@ def generate_synthetic_examples() -> list[dict]:
             [f"The policy applies to external contractors."],
             [{"source_indices": [0], "target_indices": [], "relation": "WITHDRAWAL"},
              {"source_indices": [], "target_indices": [0], "relation": "NEW"}])
+        examples[-1]["retirement_evidence"] = {"0": "The controlled synthetic scenario explicitly states that the prior availability feature was retired."}
         add("new", [], [f"The {service} is available in {first_city}."],
             [{"source_indices": [], "target_indices": [0], "relation": "NEW"}])
         add("withdrawal", [f"The {service} is available in {first_city}."], [],
             [{"source_indices": [0], "target_indices": [], "relation": "WITHDRAWAL"}])
+        examples[-1]["retirement_evidence"] = {"0": "The controlled synthetic scenario explicitly states that the prior availability feature was retired."}
     return examples
 
 
@@ -608,7 +610,10 @@ def evaluate_examples(
         "existing_v2_lineage": [_v2_lineage_baseline(row["previous"], row["current"]) for row in rows],
         "hybrid_exact_v2": [_hybrid_baseline(row["previous"], row["current"]) for row in rows],
         "axiom_v4": [
-            reconcile_claims(row["previous"], row["current"], threshold=threshold)["transitions"]
+            reconcile_claims(
+                row["previous"], row["current"], threshold=threshold,
+                retirement_evidence=row.get("retirement_evidence"),
+            )["transitions"]
             for row in rows
         ],
     }
