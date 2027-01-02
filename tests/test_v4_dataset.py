@@ -104,6 +104,25 @@ def test_dataset_validator_rejects_retirement_context_with_invalid_source_indice
         validate_examples([row])
 
 
+def test_dataset_validator_requires_exact_retirement_context_coverage():
+    row = _episode(relation="WITHDRAWAL", source_indices=[0], target_indices=[])
+    row["retirement_context"] = {
+        "provenance": "researcher_authored_episode_context",
+        "source_indices": [0, 1],
+        "evidence": "The current specification explicitly removes the prior feature.",
+    }
+    row["previous"].append("The service stores audit logs.")
+    row["current"].append("The service stores audit logs.")
+    row["gold"].append({
+        "source_indices": [1],
+        "target_indices": [1],
+        "relation": "PARAPHRASE",
+        "rationale": "The second claim remains present.",
+    })
+    with pytest.raises(V4DatasetValidationError, match="source_indices must exactly match WITHDRAWAL sources"):
+        validate_examples([row])
+
+
 def test_dataset_validator_rejects_withdrawal_without_explicit_retirement_context():
     row = _episode(relation="WITHDRAWAL", source_indices=[0], target_indices=[])
     with pytest.raises(V4DatasetValidationError, match="requires explicit retirement_context"):
@@ -122,6 +141,18 @@ def test_dataset_validator_rejects_endpoint_reuse_across_transitions():
     })
     with pytest.raises(V4DatasetValidationError, match="source endpoint is assigned to more than one transition"):
         validate_examples([row])
+
+    target_reuse = _episode()
+    target_reuse["previous"].append("The service stores audit logs.")
+    target_reuse["current"].append("The service stores audit logs.")
+    target_reuse["gold"].append({
+        "source_indices": [1],
+        "target_indices": [0],
+        "relation": "PARAPHRASE",
+        "rationale": "A second edge incorrectly reuses the first target endpoint.",
+    })
+    with pytest.raises(V4DatasetValidationError, match="target endpoint is assigned to more than one transition"):
+        validate_examples([target_reuse])
 
 
 def test_dataset_validator_rejects_uncovered_claim_endpoints():
