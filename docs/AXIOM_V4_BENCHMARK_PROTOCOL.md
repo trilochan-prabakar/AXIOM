@@ -190,6 +190,7 @@ When independent human reviewers are unavailable, two separately phrased AI revi
 - Explicitly disclose shared model/context, prior label visibility and lack of blinding.
 - Do not call the result independent inter-annotator reliability or sealed test performance.
 - Keep researcher labels authoritative unless a separately documented adjudication changes them.
+- For episodes whose labels are produced only through this provisional AI-assisted path, set `annotation_status` to `ai_assisted_provisional`; do not label them `researcher_labelled`, `independently_annotated` or `adjudicated` unless those conditions actually apply. Record `annotation_method` and retain both raw passes plus the adjudication record.
 
 The current AI-assisted pilot contains 30 development episodes (20 researcher-authored, four NIST source-derived and six Kubernetes source-derived). Two same-model passes agree on 30/30 episode graphs (100%; nominal kappa 1.0). The assistant had already inspected the repository labels and implementation, so this is an internal consistency check only. See `research/v4_ai_annotation_agreement.json` and `research/v4_ai_annotation_adjudication.json`.
 
