@@ -276,6 +276,7 @@ No open-source license has been selected. Until one is added, standard copyright
 ## AXIOM V4 research documents
 
 - [Authoritative research specification](docs/AXIOM_V4_RESEARCH_SPECIFICATION.md)
+- [Dataset provenance and source-license review](docs/AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md)
 - [Implementation status and reproducibility](docs/AXIOM_V4_IMPLEMENTATION_STATUS.md)
 - [NLI calibration procedure](docs/NLI_CALIBRATION.md)
 - [Natural-language benchmark protocol](docs/AXIOM_V4_BENCHMARK_PROTOCOL.md)
