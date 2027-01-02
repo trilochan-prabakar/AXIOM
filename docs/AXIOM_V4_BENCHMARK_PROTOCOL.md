@@ -153,7 +153,7 @@ Permitted provenance classes must remain distinct:
 
 Do not describe researcher-authored examples as independently sourced. Do not describe any labels as independently adjudicated until the adjudication has actually occurred. Do not include private, confidential or personally identifying source material.
 
-Public-source reuse and attribution handling for the current 21 source-derived episodes is summarized in [Dataset Provenance and Source-License Review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md). This is not legal advice; page-level third-party marks and final redistribution terms must still be checked.
+Public-source reuse and attribution handling for the current 29 source-derived episodes is summarized in [Dataset Provenance and Source-License Review](AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md). This is not legal advice; page-level third-party marks and final redistribution terms must still be checked.
 
 ## 8. Split design and leakage prevention
 
@@ -258,7 +258,7 @@ The final report must discuss source-selection bias, domain coverage, annotator 
 3. Add duplicate, split-leakage and endpoint-integrity checks. **Complete.**
 4. Freeze annotation guidelines after pilot feedback. **Complete for the current pilot.**
 5. Expand collection toward the targets above. **In progress; 49 natural-language development episodes are currently available, including 11 AI-assisted provisional Python release-history cases and eight AI-assisted provisional Terraform provider cases.**
-6. Run AI-assisted provisional review when human annotators are unavailable. **Complete for the current 30-episode development corpus; same-model consistency only.**
-7. Obtain independent annotation/adjudication and seal a source-disjoint test partition. **Not complete.**
+6. Run AI-assisted review and adjudication with immutable provenance. **Two retrospective, non-blind same-model review passes cover all 49 current development episodes; the original 30 retain researcher labels and the 19 Python/Terraform labels remain AI-assisted provisional. This is same-model consistency only.** Human annotators are not a project prerequisite.
+7. Obtain independent model-family AI review where available and seal a source-disjoint test partition. **Not complete.**
 
 No performance or novelty conclusion should be drawn from protocol completion alone.

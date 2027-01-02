@@ -299,7 +299,7 @@ The current V4 development branch implements `axiom-v4-qualifier-sensitive-heuri
 | NIST CSF source-derived cases | 4 | 1.0000 | 1.0000 | 1.0000 |
 | Kubernetes source-derived cases | 6 | 1.0000 | 1.0000 | 1.0000 |
 | Python release-history source-derived seed | 11 | 1.0000 | 1.0000 | 1.0000 |
-| Terraform Kubernetes provider source-derived seed | 8 | Pending CI | Pending CI | Pending CI |
+| Terraform Kubernetes provider source-derived seed | 8 | 1.0000 | 1.0000 | 1.0000 |
 
 All 49 natural-language episodes are development-only. The original 30 episodes are researcher-labelled; the 11 Python and eight Terraform episodes are AI-assisted provisional. Two same-model, retrospective, non-blind AI review passes cover all 49 episodes, with separate provisional synthesis records for the Python and Terraform additions. This is same-model consistency, not independent annotation or ground truth. CI checks the complete annotation-record bundle. The Python API-removal cases initially exposed a low-overlap matching weakness; the implementation was corrected and regression-tested, and the revised development evaluation matches all 11 provisional Python graphs. These figures are development diagnostics, not held-out generalization results.
 
@@ -307,10 +307,10 @@ The separate five-episode synthetic answer-maintenance proxy reports 100% exact 
 
 ### Engineering validation
 
-The latest completed full push workflow passed with **254 tests passed and one upstream Starlette TestClient deprecation warning**. It also completed the Python dataset evaluation, PostgreSQL backup/restore, Docker Compose validation and Docker image build.
+The latest completed full PR workflow passed with **260 tests passed and one upstream warning**. It validated the 49-episode annotation evidence bundle, all five natural-language datasets, the Terraform transition regression, and the V3/V4 evaluation and packaging checks.
 
-- [Push workflow #869](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277186345)
-- [PR workflow #870](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53277190221)
+- [PR workflow #998](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53284732267)
+- [Earlier full push workflow #995](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53284272730)
 
 ### Research limitations
 

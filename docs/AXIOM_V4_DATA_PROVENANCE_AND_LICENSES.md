@@ -1,7 +1,7 @@
 # AXIOM V4 — Dataset Provenance and Source-License Review
 
 **Review date:** 2027-01-02  
-**Scope:** The 21 public-source-derived development episodes in the NIST, Kubernetes, Python and HashiCorp Terraform provider seeds.  
+**Scope:** The 29 public-source-derived development episodes in the NIST, Kubernetes, Python and HashiCorp Terraform provider seeds.  
 **Status:** Source license identified and attribution metadata recorded; this is a provenance review, not legal advice or a final legal clearance.
 
 ## Source inventory
