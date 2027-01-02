@@ -8,9 +8,9 @@
 
 ## Executive status
 
-The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#869) passed with **254 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match** after the low-overlap API-removal correction. The eight-episode Terraform Kubernetes provider seed has been added and is awaiting its first CI evaluation. All natural-language corpora are development-only; AI-assisted provisional labels are not independent gold truth.
+The V4 engineering implementation, regression hardening and current CI closeout have passed. The code is versioned as algorithm 0.4. The latest completed full push workflow (#1007) passed with **260 tests passed and one upstream Starlette deprecation warning**. The 85-example controlled synthetic fixture, 20-episode researcher pilot, four NIST source-derived episodes and six Kubernetes source-derived episodes report perfect transition-graph metrics on their current datasets. The 11-episode Python source-derived seed reports **1.0000 micro-F1, 1.0000 macro-F1 and 1.0000 exact episode-graph match** after the low-overlap API-removal correction. The eight-episode Terraform Kubernetes provider seed has been evaluated successfully in the latest CI run. All natural-language corpora are development-only; AI-assisted provisional labels are not independent gold truth.
 
-This is an engineering and development-evaluation result, not a publication-ready research validation. The 49 natural-language episodes are all development-only: 30 researcher-labelled pilot/source cases, 11 AI-assisted provisional Python release-history cases and eight AI-assisted provisional Terraform provider release-note cases. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. No full generated-RAG answer-maintenance experiment has been completed.
+This is an engineering and development-evaluation result, not a publication-ready research validation. The 49 natural-language episodes are all development-only: 30 researcher-labelled pilot/source cases, 11 AI-assisted provisional Python release-history cases and eight AI-assisted provisional Terraform provider release-note cases. Two same-model AI review passes agree on all 30 graphs, but they are not independent annotators. The 85-example synthetic fixture has development/calibration/test partitions for controlled regression, but its report explicitly marks the result as diagnostic rather than a held-out generalization result. The provider-backed experiment harness is implemented and regression-tested, but the latest CI run skipped its optional execution because no provider endpoint/model variables were configured. No real-provider generated-RAG answer-maintenance experiment has been completed.
 
 ## Implemented system
 
@@ -120,14 +120,16 @@ The 29 public-source-derived episodes now carry explicit reuse-review metadata. 
 
 ## Terraform Kubernetes provider source-derived seed (added 2027-01-02)
 
-`data/v4_terraform_provider_seed.jsonl` adds eight development-only episodes from the HashiCorp Kubernetes Terraform provider v4.0.0-beta1 release notes. They cover provider state rollback, HPA default semantics, removal of the beta2 resource, null metadata values, PriorityClass range validation, Role name/generate_name validation, IngressClass state consolidation and block-to-object schema changes. All eight labels are `ai_assisted_provisional`; the same-model, retrospective, non-blind review passes and separate provisional synthesis record are retained. This is internal consistency evidence only. License/reuse review remains pending. CI validates and evaluates this seed separately; scores must be treated as development-label diagnostics.
+`data/v4_terraform_provider_seed.jsonl` adds eight development-only episodes from the HashiCorp Kubernetes Terraform provider v4.0.0-beta1 release notes. They cover provider state rollback, HPA default semantics, removal of the beta2 resource, null metadata values, PriorityClass range validation, Role name/generate_name validation, IngressClass state consolidation and block-to-object schema changes. All eight labels are `ai_assisted_provisional`; the same-model, retrospective, non-blind review passes and separate provisional synthesis record are retained. This is internal consistency evidence only. The source-specific license/reuse review is documented in `docs/AXIOM_V4_DATA_PROVENANCE_AND_LICENSES.md`; final redistribution checks remain outstanding. CI validates and evaluates this seed separately; scores must be treated as development-label diagnostics.
 
 ## CI and reproducibility
 
-The latest full PR CI workflow passed:
+The latest full CI workflows for head commit `2af3a7983614c4dd7621c845cbfbc4f515784c92` passed:
 
-- [Push workflow #999](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53285389371) — **passed; 260 tests passed, 1 warning**.
-- [PR workflow #1000](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53285394922) — **passed; full workflow, including Docker image build and combined 49-episode evaluation**.
+- [Push workflow #1007](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53286560249) — **passed; 260 tests passed, 1 warning**.
+- [PR workflow #1008](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53286564361) — **passed; full workflow, including Docker image build and combined 49-episode evaluation**.
+
+The optional provider-backed answer-maintenance steps were skipped in both workflows because the provider configuration is absent.
 - [Earlier push workflow #853](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275928402) — **passed; 251 tests passed, 1 warning**.
 - [Earlier push workflow #843](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53275237271) — **passed; 251 tests passed, 1 warning**.
 - [Earlier PR workflow #72753434](https://github.com/trilochan-prabakar/AXIOM/actions/runs/53272753434)
