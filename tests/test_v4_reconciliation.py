@@ -93,6 +93,14 @@ def test_no_pods_to_all_pods_is_a_contradiction_not_polarity_marker_change():
     assert item["relation"] == "CONTRADICTION"
 
 
+def test_versioned_empty_selector_contrast_is_a_contradiction():
+    item = _single(reconcile_claims(
+        ["An empty spec.selector in a policy/v1beta1 PodDisruptionBudget selects no pods."],
+        ["An empty spec.selector in a policy/v1 PodDisruptionBudget now selects all pods in the namespace, whereas in policy/v1beta1 it selected no pods."],
+    ))
+    assert item["relation"] == "CONTRADICTION"
+
+
 def test_authentication_requirement_reversal_is_a_contradiction():
     item = _single(reconcile_claims(
         ["The endpoint is publicly accessible without authentication."],
@@ -129,6 +137,14 @@ def test_tls_protocol_version_change_is_a_factual_modification():
     item = _single(reconcile_claims(
         ["The service uses TLS 1.2."],
         ["The service uses TLS 1.3."],
+    ))
+    assert item["relation"] == "FACTUAL_MODIFICATION"
+
+
+def test_clock_time_change_is_a_factual_modification():
+    item = _single(reconcile_claims(
+        ["The maintenance window starts at 01:00 UTC."],
+        ["The maintenance window starts at 02:00 UTC."],
     ))
     assert item["relation"] == "FACTUAL_MODIFICATION"
 
