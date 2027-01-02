@@ -702,6 +702,33 @@ def evaluate_examples(
         optional_baseline_status["embedding_similarity"] = "not_configured: set AXIOM_EMBEDDING_MODEL"
 
     methods = {name: _scores(rows, values) for name, values in predictions.items()}
+    provenance_values = {row.get("provenance") for row in rows}
+    natural_language_provenance = {"researcher_authored", "public_source_derived"}
+    is_natural_language = bool(provenance_values) and provenance_values.issubset(natural_language_provenance)
+    split_names = {row.get("split") for row in rows}
+    if is_natural_language:
+        benchmark_name = "AXIOM V4 natural-language development corpus"
+        benchmark_status = "natural_language_development_only_not_sealed_test_or_independent_gold"
+        if split_names == {"development"}:
+            split_design = (
+                "researcher-authored and public-source-derived natural-language episodes; "
+                "development-only with no calibration or sealed test partition"
+            )
+            pooled_metrics_scope = "development_diagnostic_only_not_held_out_test_result"
+        else:
+            split_design = (
+                "researcher-authored and public-source-derived natural-language episodes; "
+                "metrics are reported by declared split and require source-group leakage review"
+            )
+            pooled_metrics_scope = "pooled_metrics_diagnostic_only"
+    else:
+        benchmark_name = "AXIOM V4 controlled synthetic benchmark"
+        benchmark_status = "development_fixture_not_natural_language_generalization_evidence"
+        split_design = (
+            "service-entity-stratified; template families are shared across splits, "
+            "so split metrics are diagnostic and are not a leakage-resistant held-out test"
+        )
+        pooled_metrics_scope = "diagnostic_only_not_a_held_out_test_result"
     split_metrics = {}
     for split_name in ("development", "calibration", "test"):
         selected = [
@@ -720,18 +747,24 @@ def evaluate_examples(
             },
         }
     return {
-        "benchmark": "AXIOM V4 controlled synthetic benchmark",
-        "benchmark_status": "development_fixture_not_natural_language_generalization_evidence",
-        "split_design": (
-            "service-entity-stratified; template families are shared across splits, "
-            "so split metrics are diagnostic and are not a leakage-resistant held-out test"
-        ),
+        "benchmark": benchmark_name,
+        "benchmark_status": benchmark_status,
+        "dataset_provenance": sorted(str(value) for value in provenance_values),
+        "annotation_status_counts": {
+            status: sum(1 for row in rows if row.get("annotation_status") == status)
+            for status in sorted({row.get("annotation_status", "unspecified") for row in rows})
+        },
+        "source_group_counts": {
+            group: sum(1 for row in rows if row.get("source_group") == group)
+            for group in sorted({row.get("source_group", "unspecified") for row in rows})
+        },
+        "split_design": split_design,
         "examples": len(rows),
         "split_counts": {
             name: sum(1 for row in rows if row.get("split") == name)
             for name in ("development", "calibration", "test")
         },
-        "pooled_metrics_scope": "diagnostic_only_not_a_held_out_test_result",
+        "pooled_metrics_scope": pooled_metrics_scope,
         "methods": methods,
         "split_metrics": split_metrics,
         "example_diagnostics": [

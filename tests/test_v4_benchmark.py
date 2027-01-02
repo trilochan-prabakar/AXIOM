@@ -114,3 +114,16 @@ def test_macro_f1_penalizes_predicted_only_relation_labels():
     assert metrics["micro_f1"] < 1.0
     assert metrics["macro_f1"] == 0.5
     assert metrics["per_relation"]["CONTRADICTION"]["f1"] == 0.0
+
+def test_natural_language_seed_is_not_reported_as_controlled_synthetic():
+    from pathlib import Path
+    from axiom.v4_dataset import load_jsonl
+
+    path = Path(__file__).parents[1] / "data" / "v4_terraform_provider_seed.jsonl"
+    result = evaluate_examples(load_jsonl(path))
+    assert result["benchmark"] == "AXIOM V4 natural-language development corpus"
+    assert result["benchmark_status"] == "natural_language_development_only_not_sealed_test_or_independent_gold"
+    assert result["dataset_provenance"] == ["public_source_derived"]
+    assert result["examples"] == 8
+    assert "no calibration or sealed test partition" in result["split_design"]
+    assert result["pooled_metrics_scope"] == "development_diagnostic_only_not_held_out_test_result"
