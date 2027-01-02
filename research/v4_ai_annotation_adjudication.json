@@ -1,5 +1,5 @@
 {
-  "report_version": "1.1",
+  "report_version": "1.2",
   "dataset": "AXIOM V4 existing 30-episode development corpus",
   "status": "provisional_ai_review_consensus",
   "episodes": 30,
@@ -185,7 +185,7 @@
       "target_indices": [],
       "relation": "WITHDRAWAL",
       "adjudication_status": "provisional_ai_review_consensus",
-      "rationale": "Both AI review passes assigned the same transition graph. This is a consistency outcome, not proof that the label is correct."
+      "rationale": "Both AI review passes assigned the same transition graph. The episode now carries explicit researcher-supplied retirement_context for source index 0; this makes the basis visible to the evaluator but does not independently verify the removal event."
     },
     {
       "episode_id": "p15",
@@ -384,6 +384,6 @@
     "Both passes use the same model and shared conversation context; they are not independent annotators.",
     "The original labels were visible during the workflow and the AI labels are not independent gold truth.",
     "All 30 episodes remain development-only; no calibration or test performance is claimed.",
-    "The WITHDRAWAL case p14 relies on retirement/absence context not represented in the claim arrays; future episode schema should carry that context explicitly."
+    "The p14 episode now carries a separate retirement_context field mapped to prior claim index 0. Its provenance is researcher-authored episode context, not independently sourced evidence."
   ]
 }
