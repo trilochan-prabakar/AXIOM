@@ -131,3 +131,52 @@ def test_agreement_detects_disagreement_and_requires_distinct_annotators():
 
     with pytest.raises(V4DatasetValidationError, match="two distinct"):
         compare_annotation_submissions(first, first)
+
+
+def test_annotation_export_cli_writes_blind_packet(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from pathlib import Path
+    from axiom import cli
+
+    source = Path(__file__).parents[1] / "data" / "v4_researcher_pilot.jsonl"
+    output = tmp_path / "blind-packet.json"
+    monkeypatch.setattr(cli, "AXIOM", lambda _db: object())
+    monkeypatch.setattr(cli, "AXIOMV2", lambda _db: object())
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "v4-annotation-export", "--input", str(source),
+        "--annotator-id", "reviewer-1", "--output", str(output),
+    ])
+
+    cli.main()
+
+    summary = json.loads(capsys.readouterr().out)
+    packet = json.loads(output.read_text(encoding="utf-8"))
+    assert summary["episodes"] == 20
+    assert summary["gold_labels_included"] is False
+    assert all(row["gold"] is None for row in packet)
+
+
+def test_annotation_validate_cli_checks_submission(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from axiom import cli
+
+    packet = build_annotation_packet([_episode()], annotator_id="reviewer-1")
+    submission = _submission(packet, "reviewer-1")
+    packet_path = tmp_path / "packet.json"
+    submission_path = tmp_path / "submission.json"
+    packet_path.write_text(json.dumps(packet), encoding="utf-8")
+    submission_path.write_text(json.dumps(submission), encoding="utf-8")
+    monkeypatch.setattr(cli, "AXIOM", lambda _db: object())
+    monkeypatch.setattr(cli, "AXIOMV2", lambda _db: object())
+    monkeypatch.setattr(sys, "argv", [
+        "axiom", "v4-annotation-validate", "--packet", str(packet_path),
+        "--submission", str(submission_path),
+    ])
+
+    cli.main()
+
+    result = json.loads(capsys.readouterr().out)
+    assert result["structural_validation_passed"] is True
+    assert result["episodes"] == 1
